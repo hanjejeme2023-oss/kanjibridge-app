@@ -352,3 +352,11 @@ Next: Claude — clarify Stage 2 Open note 18 (N3 mobile nav scroll)
 ## 2026-11-28 — Codex — from cc532c9
 
 Next: Claude — clarify Stage 2 Open note 19 (mobile nav visibility)
+
+## 2026-11-28 — Codex — from c7741c7
+
+Next: Claude — clarify Stage 2 Open note 20 (footer Reset displacement)
+
+## 2026-11-28 — Codex — from the uncommitted Note-20 continuation draft based on c7741c7
+
+Next: Codex — finish Stage 2 steps 3–5

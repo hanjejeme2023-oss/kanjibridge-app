@@ -2,6 +2,13 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-11-28 — Codex — Stage 2: Note 20 answered; strict mobile layout conflicts
+
+- Recorded the architect's Note-20 approval, relayed by the owner. Added strict phone footer geometry and 16px gap checks for ja/en/ko to the local step-3 draft.
+- Full `npm test` attempt: 34 unit tests and 2 build checks passed, build had zero warnings; browser reached 47 passes and 2 reproducible layout failures before interruption (approximately 14 minutes, no completed-suite duration). No test timeout or tolerance changed.
+- Retained app-v2 fractional nav clipping, proven identical on both Japanese pages; documented the conflict with the strict visibility guard as Note 21. Documented the Korean footer's additional row/31.1875px height increase as Note 22, with inspected screenshots and geometry measurements.
+- Stopped under the owner's conflict rule; all step-3 implementation remains local and uncommitted. No steps 4–5 work, new dependency, setting or original app-style change. Archived replaced next-assignment text verbatim; diagnostic browsers/servers closed.
+
 ## 2026-11-28 — Codex — Stage 2: option C implemented locally; footer movement report
 
 - Recorded the owner's option C and Claude's specification under Note 19 with the requested 2026-11-27 answer date. Added synchronized responsive header/footer switches, the N3 extension and requested tests to the local draft.
