@@ -2,6 +2,12 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-11-28 — Codex — Stage 2: option C implemented locally; footer movement report
+
+- Recorded the owner's option C and Claude's specification under Note 19 with the requested 2026-11-27 answer date. Added synchronized responsive header/footer switches, the N3 extension and requested tests to the local draft.
+- 34 unit tests and the build passed. A visible Japanese phone comparison shows unchanged header/main/footer dimensions and no additional wrapping, but Reset moves 99px right to accommodate the inserted switch. Saved and inspected before/after screenshots.
+- Stopped under the owner's explicit movement condition and recorded Note 20 for confirmation of that displacement. Kept all step-3 code uncommitted; no full test run or later step started. Archived the replaced next-assignment line verbatim.
+
 ## 2026-11-27 — Codex — Stage 2: Note 18 answered; mobile visibility guard
 
 - Recorded Claude's approved N3 scroll alignment, logging and added visibility guard under Note 18 and Test-harness additions. Implemented them in the local draft.
