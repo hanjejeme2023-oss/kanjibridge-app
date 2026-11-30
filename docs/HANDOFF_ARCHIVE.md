@@ -387,3 +387,11 @@ Next: Claude — clarify Stage 2 Open note 23 (Japanese desktop nav after count 
 - **Note 18 (approved 2026-11-27):** guard full selected-nav visibility with the switch visible; save the new nav offset, hide the switch, align the new nav to the baseline for capture, then restore the switch and saved offset. Log differing original offsets for each capture/retry. This isolates the approved switch-width effect; all comparisons and tolerances remain unchanged.
 
 - **Note 17 (approved 2026-11-27):** after N3 hides the new switch, move both pointers to `(0, 0)` before every capture and screenshot retry. Guard identical non-interactive element kinds at that point. This prevents the approved header-width change from producing different hover states. No click, focus/scroll adjustment, compared-field change or tolerance change is made.
+
+## 2026-11-30 — Codex — from a4d7e52, superseded by Note 24
+
+- **Note 23 (owner/architect, 2026-11-30):** N3 hides and removes only the footer switch. The header-specific offset alignment and pointer setup of Notes 17–19 are superseded. Compare the Japanese header's geometry and nav offset directly against app v2, and retain the Note 21 visibility guard with the footer switch visible.
+
+- **Notes 21–22 (approved 2026-11-30):** `NAV_VISIBILITY_OVERFLOW_PX = 1` is shared by the parity pre-capture guard and i18n nav checks; this changes only the visibility guard, not screenshot or snapshot equality. Footer checks retain the stricter Japanese rectangle comparisons; en/ko permit at most two rows, require header/main stability, no horizontal overflow, both 16px gaps and unchanged Reset dimensions. The Korean two-row case is approved: `test-results/stage2-note21/ko-390-footer-visible.png` (baseline without switch: `ko-390-footer-without-switch.png`).
+
+Next: Claude — clarify Stage 2 Open note 24 (mobile nav after the Glyphs count grows)

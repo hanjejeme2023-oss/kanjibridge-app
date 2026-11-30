@@ -2,6 +2,12 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-11-30 — Codex — Stage 2: Note 24 applied and Reset focus conflict recorded
+
+- Recorded Note 24 and inherited mobile nav bug Note 25. The 1px visibility check follows nav clicks. The en/ko count-change tests log the measured clipping.
+- Full suite reached 84 browser passes and one About hover mismatch in 26.1 minutes. All data, unit and build checks passed. Reused Note 17's pointer setup for the affected checkpoint. The focused rerun cleared that checkpoint and found a Reset focus-path difference caused by the inserted footer select.
+- Recorded Note 26 for an explicit N3 decision. The app and test changes remain local. The checkpoint contains documentation only.
+
 ## 2026-11-30 — Codex — Stage 2: footer-only switch and inherited mobile nav conflict
 
 - Recorded the owner's Note 23 decision and implemented the footer-only switch locally. Removed the header-specific N3 setup and compared Japanese header geometry and nav offsets directly with app v2.
