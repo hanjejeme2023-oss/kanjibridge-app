@@ -368,3 +368,22 @@ Next: Claude — clarify Stage 2 Open notes 21–22 (inherited nav clipping and 
 ## 2026-11-30 — Codex — from the uncommitted Notes-21–22 continuation draft based on aab8ff8
 
 Next: Codex — finish Stage 2 steps 3–5
+
+## 2026-11-30 — Codex — from e2535a9
+
+Next: Claude — clarify Stage 2 Open note 23 (Japanese desktop nav after count changes)
+
+## 2026-11-30 — Codex — from e2535a9, superseded by Note 23
+
+- Responsive native selects share options, the exact approved marker/placeholder, one change handler and the current value. The initiating select receives focus without scrolling; language switches preserve the active learning state and progress. Hidden cached UI labels are refreshed without starting rounds or writing progress.
+  - `#lang,#lang-footer`: §5.1's prescribed quiet select styling.
+
+  - `#lang-footer`: hidden on wide screens, `font-size:12px;height:1.6em;padding:0 10px;align-self:center` fits the original footer line, preserving its height.
+
+  - `@media(max-width:760px)`: `#lang` hides and `#lang-footer` displays, as approved in Note 19. The existing `.foot-links` gap remains 16px.
+
+- **Note 19 (owner/architect, 2026-11-27):** extend N3 to remove `#lang-footer` from the body clone, hide both responsive selects during computed-style/pixel capture, skip both selects and descendants in computed styles, and restore their original inline styles afterwards. The strict selected-nav guard runs before this normalisation, with exactly one responsive switch displayed.
+
+- **Note 18 (approved 2026-11-27):** guard full selected-nav visibility with the switch visible; save the new nav offset, hide the switch, align the new nav to the baseline for capture, then restore the switch and saved offset. Log differing original offsets for each capture/retry. This isolates the approved switch-width effect; all comparisons and tolerances remain unchanged.
+
+- **Note 17 (approved 2026-11-27):** after N3 hides the new switch, move both pointers to `(0, 0)` before every capture and screenshot retry. Guard identical non-interactive element kinds at that point. This prevents the approved header-width change from producing different hover states. No click, focus/scroll adjustment, compared-field change or tolerance change is made.

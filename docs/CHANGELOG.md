@@ -2,6 +2,12 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-11-30 — Codex — Stage 2: footer-only switch and inherited mobile nav conflict
+
+- Recorded the owner's Note 23 decision and implemented the footer-only switch locally. Removed the header-specific N3 setup and compared Japanese header geometry and nav offsets directly with app v2.
+- The build passed. Focused checks passed for desktop nav in all languages, the original desktop Glyphs sequence, and all six footer layouts. The mobile Glyphs sequence reproduces 8.8125px of clipping in both Japanese app v2 and the footer-only draft. English and Korean also exceed the 1px guard.
+- Recorded Note 24 for a decision on the inherited mobile behavior. Step 3 code and tests remain local. The documentation checkpoint archives superseded handoff text.
+
 ## 2026-11-30 — Codex — Stage 2: Notes 21–22 answered; desktop nav conflict
 
 - Recorded both architect answers and implemented the named 1px nav guard and language-specific footer checks locally. All 40 i18n browser tests passed, including both viewports and all footer conditions. Added and inspected the permitted en/ko-only mute-label layout fix.
