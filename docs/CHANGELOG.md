@@ -2,6 +2,12 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-11-30 — Codex — Stage 2 screenshot review and handoff
+
+- Localized the app in English, Japanese and Korean. The language selector is in the footer at every width (D22–D27, HANDOFF Notes 23–26). The Japanese app passed the approved parity checks.
+- Generated the three static overview pages and committed 15 network-on screenshots. Reviewed the 42 viewport captures and recorded test results, layout evidence and the inherited narrow-nav bug in HANDOFF.
+- A clean install and the full suite passed, including 94 browser tests in 35.3 min. The handoff includes the §11 checklist for Claude's gate.
+
 ## 2026-11-30 — Codex — Stage 2: Note 24 applied and Reset focus conflict recorded
 
 - Recorded Note 24 and inherited mobile nav bug Note 25. The 1px visibility check follows nav clicks. The en/ko count-change tests log the measured clipping.
