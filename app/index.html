@@ -11,7 +11,7 @@
 <body>
 <header>
   <div class="bar">
-    <div class="logo" data-i18n-text="header.logo_text"><span class="han" data-i18n="header.logo_mark">{{header.logo_mark}}</span> {{header.logo_text}}</div>
+    <a class="logo" href="/" data-i18n-text="header.logo_text"><span class="han" data-i18n="header.logo_mark">{{header.logo_mark}}</span> {{header.logo_text}}</a>
     <nav id="nav">
       <button data-v="cards" class="on" data-i18n-text="nav.cards">{{nav.cards}} <span class="tabcount" id="count-cards"></span></button>
       <button data-v="rules" data-i18n-text="nav.rules">{{nav.rules}} <span class="tabcount" id="count-rules"></span></button>
@@ -106,7 +106,7 @@
 
 <footer>
   <span data-i18n="footer.storage_note">{{footer.storage_note}}</span>
-  <span class="foot-links"><button id="about" type="button" aria-expanded="false" aria-controls="aboutpanel" data-i18n="footer.about">{{footer.about}}</button><button id="reset" data-i18n="footer.reset">{{footer.reset}}</button></span>
+  <span class="foot-links"><button id="about" type="button" aria-expanded="false" aria-controls="aboutpanel" data-i18n="footer.about">{{footer.about}}</button><select id="lang-footer" aria-label="{{header.lang_label}}" data-i18n-attr="aria-label=header.lang_label"></select><button id="reset" data-i18n="footer.reset">{{footer.reset}}</button></span>
   <div class="about hidden" id="aboutpanel" role="region" aria-label="{{footer.about}}" data-i18n-attr="aria-label=footer.about"><p><b data-i18n="footer.about">{{footer.about}}</b></p><p data-i18n="about.intro">{{about.intro}}</p><p data-i18n-text="about.data_sources"><b data-i18n="about.data_label">{{about.data_label}}</b>{{about.data_sources}}</p><p data-i18n="about.edrdg">{{about.edrdg}}</p><p data-i18n-text="about.licence_before about.licence_after">{{about.licence_before}}<a href="https://github.com/hanjejeme2023-oss/kanji-bridge" target="_blank" rel="noopener">github.com/hanjejeme2023-oss/kanji-bridge</a>{{about.licence_after}}</p><p data-i18n="about.ai_note">{{about.ai_note}}</p><p data-i18n="about.privacy">{{about.privacy}}</p></div>
 </footer>
 

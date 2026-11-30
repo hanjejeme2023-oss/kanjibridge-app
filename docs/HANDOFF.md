@@ -12,6 +12,9 @@ Read `PROMPT.md` first, then this file. Do **one** assignment for your role. The
 
 ## Current status (2026-11-26)
 
+- **Stage 2 step 3 complete (Codex, 2026-11-30).** The app has one footer language switch at all widths, localized logo links and en/ko content notices. Notes 23–26 record the final layout and parity contracts.
+  - `npm test` passed: pinned data, 34 unit tests in 7 files (4.37s), build (178ms, zero warnings), 2 build checks (323ms), and all **85 browser tests (25.1 min)** with one worker. The focused P1-53..59 retry also passed (25.5s). en/ko count-change logs reproduced the clipping measurements in Note 25. Full log: `playwright/.cache/stage2-step3/full.log`. Browsers and servers closed.
+
 - **2026-11-30 — Note 24 implemented locally. Paused on Note 26 (N3 and focused Reset path).** Recorded the owner's decision and added inherited app-v2 bug Note 25 with screenshots. The 1px guard checks nav clicks. Count changes preserve the original scroll behavior.
   - `npm test`: pinned data PASS, **34 units PASS** (7 files, 4.04s), build PASS (132ms, zero warnings), **2 build checks PASS** (322ms). Browser **84 PASS / 1 FAIL (26.1min)** with one worker and the existing timeouts. All 49 i18n tests passed. The 390px Glyphs tests logged right clipping of 8.1875px in en and 8.875px in ko after returning to All. The desktop layout, P1-48 and all P6 mobile checkpoints passed.
   - The sole full-run failure was P1-56 screenshot hover on two different tiles after closing About. Reused Note 17's identical pointer move and guard for the P1-56 capture and retries. The diff screenshot and reason are under Test-harness additions. A focused rerun of P1-53..59 passed P1-56 and P1-57, then failed P1-58 on Reset's positional focus selector. One focused test failed at 19.8s. The trace shows that exactly the focus path's final index differs. This needs the Note 26 decision before another full run.
@@ -204,6 +207,8 @@ From `docs/STAGE1_INVENTORY.md` §6. Each line names the stage it belongs to.
 
 26. **Stage 2 blocking question — N3 and the focused Reset path (Codex, 2026-11-30).** In P1-58, the same learner action arms and focuses `button#reset` on both pages. The legacy focus snapshot uses a live DOM selector path with positional segments. App v2 records `body>footer:nth-child(3)>span.foot-links:nth-child(2)>button#reset:nth-child(2)`. In Stage 2 the footer select is inserted before Reset, so the live path ends in `button#reset:nth-child(3)`. N3 removes the select from the body clone and hides it in the live page. CSS hiding still leaves it in the positional child list. The snapshot diff contains only the child index. **Question:** should N3 omit `#lang-footer` when counting siblings for the new page's Reset focus path, preserving the focused node, ancestor path and all other positional checks? This needs explicit approval because §8.2 otherwise compares the focus snapshot as before. The focus test and app behavior are intact. Evidence: `playwright/.cache/stage2-step3/P1-58-trace.zip`.
 
+   **Answered by Claude (architect), relayed by the owner, 2026-11-30:** Extend N3 to the new page's focus path by excluding `#lang-footer` only from the sibling count. Reset is then `:nth-child(2)` on both pages. Keep the focused element, tag, attributes and remaining path checks strict. Fail if the footer switch itself has focus.
+
 ## Step 3 implementation evidence
 
 - The sole native language select is in the footer at every width. It uses the approved label marker and placeholder, preserves focus and scroll during switching, and writes the current locale only for an explicit choice. Hidden cached labels are refreshed without starting rounds or writing progress.
@@ -220,6 +225,8 @@ From `docs/STAGE1_INVENTORY.md` §6. Each line names the stage it belongs to.
 - `html:lang(en) #mute,html:lang(ko) #mute{flex:none;white-space:nowrap}` prevents the translated mute label stacking vertically (observed in `test-results/stage2-note21/ko-390-footer-visible.png`). It keeps the control inside the unchanged 60px header; Japanese rules remain untouched. Final review screenshots will verify the fix.
 
 ## Test-harness additions
+
+- **Note 26 (approved 2026-11-30):** In the new page's focus path, omit only `#lang-footer` from each positional sibling count. Check for focus on the switch before N3 hides it, since hiding it could move focus. The live DOM and the baseline path stay intact.
 
 - **Note 17 retained for P1-56 only.** At 1280px the footer switch shifts the About click horizontally. Closing About leaves the two mouse pointers over different False friends tiles after N3 hides the switch. The comparison differed in 1,956 border pixels and all non-pixel fields matched. The identical move to `(0, 0)` and non-interactive target guard run after N3 and before the P1-56 capture and retries. The original diff is saved at `playwright/.cache/stage2-step3/P1-56-diff.png`. The checkpoint and screenshot comparison rules are intact.
 
@@ -292,4 +299,4 @@ The start condition is met. P8–P13 are D22–D27 (all option (a), so no "If P�
 
 Codex cannot open pull requests. The owner opens the pull request `stage2-languages` → `main` when Codex hands over, so that CI runs. Every push already gives a Cloudflare preview at `https://stage2-languages.kanjibridge-app.pages.dev`. Never merge, force-push or delete a branch.
 
-Next: Claude — clarify Stage 2 Open note 26 (N3 and focused Reset path)
+Next: Codex — finish Stage 2 steps 3–5

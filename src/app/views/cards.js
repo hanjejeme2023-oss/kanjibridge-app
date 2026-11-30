@@ -53,8 +53,8 @@ function renderCards(preserve=false){
   if(!state.flipped){
     $('#cardbox').innerHTML=`<div class="stage">${front}
       <div class="answer-in">
-        ${showVi?`<label class="field"><span>${esc(t('lang.vi'))}</span><div class="tone-hint">${toneHint('vi',[w.v])}</div><input id="gvi" autocomplete="off" spellcheck="false" placeholder="${esc(t('cards.guess_placeholder'))}"></label>`:''}
-        ${showZh?`<label class="field"><span>${esc(t('lang.zh_pinyin'))}</span><div class="tone-hint">${toneHint('zh',[w.p],w.pt)}</div><input id="gzh" autocomplete="off" spellcheck="false" placeholder="${esc(t('cards.guess_placeholder'))}"></label>`:''}
+        ${showVi?`<label class="field"><span>${esc(t('lang.vi'))}</span><div class="tone-hint">${esc(toneHint('vi',[w.v]))}</div><input id="gvi" autocomplete="off" spellcheck="false" placeholder="${esc(t('cards.guess_placeholder'))}"></label>`:''}
+        ${showZh?`<label class="field"><span>${esc(t('lang.zh_pinyin'))}</span><div class="tone-hint">${esc(toneHint('zh',[w.p],w.pt))}</div><input id="gzh" autocomplete="off" spellcheck="false" placeholder="${esc(t('cards.guess_placeholder'))}"></label>`:''}
         <div><button class="pill dark" id="flip">${esc(t('cards.show_answer'))}<span class="key">Enter</span></button></div>
         <div class="sub small">${esc(t('cards.no_tone_ok'))}</div>
       </div></div>`;
@@ -76,11 +76,11 @@ function renderCards(preserve=false){
       ${cardExamples(w,showVi,showZh)}
       <div class="rate">
         <button class="pill" data-r="0"><span class="key">1</span>${esc(t('cards.rate_again'))}<small>${esc(t('cards.interval_now'))}</small></button>
-        <button class="pill" data-r="1"><span class="key">2</span>${esc(t('cards.rate_hard'))}<small>${ivLabel(1)}</small></button>
-        <button class="pill" data-r="2"><span class="key">3</span>${esc(t('cards.rate_ok'))}<small>${ivLabel(2)}</small></button>
-        <button class="pill" data-r="3"><span class="key">4</span>${esc(t('cards.rate_easy'))}<small>${ivLabel(3)}</small></button>
+        <button class="pill" data-r="1"><span class="key">2</span>${esc(t('cards.rate_hard'))}<small>${esc(ivLabel(1))}</small></button>
+        <button class="pill" data-r="2"><span class="key">3</span>${esc(t('cards.rate_ok'))}<small>${esc(ivLabel(2))}</small></button>
+        <button class="pill" data-r="3"><span class="key">4</span>${esc(t('cards.rate_easy'))}<small>${esc(ivLabel(3))}</small></button>
       </div>
-      <div class="sub small" style="margin-top:14px">${[showVi?`<span class="key">V</span>${esc(t('cards.play_vi'))}`:'',showZh?`<span class="key">C</span>${esc(t('cards.play_zh'))}`:''].filter(Boolean).join(t('cards.play_sep'))}</div>
+      <div class="sub small" style="margin-top:14px">${[showVi?`<span class="key">V</span>${esc(t('cards.play_vi'))}`:'',showZh?`<span class="key">C</span>${esc(t('cards.play_zh'))}`:''].filter(Boolean).join(esc(t('cards.play_sep')))}</div>
     </div></div>`;
   $$('.rate button').forEach(b=>b.onclick=()=>rate(+b.dataset.r));
 }

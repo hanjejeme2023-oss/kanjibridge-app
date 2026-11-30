@@ -23,11 +23,13 @@ function ffPool(lang){return orderedFFPool(model.FF,lang,state.ffstats)}
 
 function startFFRound(){const ids=newFFRoundIds(model.FF,state.fflang,state.ffstats);state.ffround={ids,queue:ids.slice()};state.ffflipped=false}
 
-function syncFFControls(){
+function syncFFControls(labelsOnly=false){
+  if(!labelsOnly){
   $$('#ffmode button').forEach(b=>b.classList.toggle('on',b.dataset.m===state.ffmode));
   $('#fffilter').style.display=state.ffmode==='list'?'flex':'none';$('#fflang').style.display=state.ffmode==='cards'?'flex':'none';
   $$('#fffilter button').forEach(b=>b.classList.toggle('on',b.dataset.f===state.fff));
   $$('#fflang button').forEach(b=>b.classList.toggle('on',b.dataset.l===state.fflang));
+  }
   $('#ffhelp').textContent=state.ffmode==='list'?t('ff.help'):'';
 }
 

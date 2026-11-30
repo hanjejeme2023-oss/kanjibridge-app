@@ -21,7 +21,7 @@ function updateCounts(){
 
 function render(preserve=false){cancelChunks();({cards:renderCards,rules:renderRules,ff:renderFF,read:renderRead,glyph:renderGlyph})[state.view](preserve);topStat();updateCounts()}
 
-function rerenderAll(){const x=window.scrollX,y=window.scrollY;syncFFControls();syncResetLabel();render(true);flushChunks();window.scrollTo(x,y)}
+function rerenderAll(){const x=window.scrollX,y=window.scrollY;syncFFControls(true);syncResetLabel();render(true);flushChunks();window.scrollTo(x,y)}
 
 function switchView(view){if(state.view==='read'&&view!=='read')markPassageRead(state.pid);state.view=view;stopSpeech();$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!=='v-'+view));render()}
 

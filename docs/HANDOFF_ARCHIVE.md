@@ -395,3 +395,7 @@ Next: Claude — clarify Stage 2 Open note 23 (Japanese desktop nav after count 
 - **Notes 21–22 (approved 2026-11-30):** `NAV_VISIBILITY_OVERFLOW_PX = 1` is shared by the parity pre-capture guard and i18n nav checks; this changes only the visibility guard, not screenshot or snapshot equality. Footer checks retain the stricter Japanese rectangle comparisons; en/ko permit at most two rows, require header/main stability, no horizontal overflow, both 16px gaps and unchanged Reset dimensions. The Korean two-row case is approved: `test-results/stage2-note21/ko-390-footer-visible.png` (baseline without switch: `ko-390-footer-without-switch.png`).
 
 Next: Claude — clarify Stage 2 Open note 24 (mobile nav after the Glyphs count grows)
+
+## 2026-11-30 — Codex — from 7225483
+
+Next: Claude — clarify Stage 2 Open note 26 (N3 and focused Reset path)
