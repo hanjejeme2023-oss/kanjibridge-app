@@ -1,15 +1,68 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{meta.html_lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{app.title}}</title>
+<title>{{overview.page_title}}</title>
+<meta name="description" content="{{overview.meta_description}}">
+<link rel="canonical" href="{{@canonical}}">
+<!--@alternates-->
 <link rel="stylesheet" href="/src/overview/styles.css">
 </head>
 <body>
+<header class="o-bar">
+  <a class="logo" href="{{@home}}"><span class="han">{{header.logo_mark}}</span> {{header.logo_text}}</a>
+  <nav class="o-langs" aria-label="{{header.lang_label}}"><!--@langlinks--></nav>
+</header>
 <main>
-  <h1>{{app.title}}</h1>
-  <a href="/app/">{{overview.start}}</a>
+  <section class="o-hero">
+    <h1>{{app.title}}</h1>
+    <p class="o-lead">{{overview.lead}}</p>
+    <p>{{overview.free}}</p>
+    <a class="o-start" href="{{@start}}">{{overview.start}}</a>
+    <!--@notice-->
+  </section>
+  <section class="o-views">
+    <h2>{{overview.views_heading}}</h2>
+    <figure>
+      <img vite-ignore src="/overview/{{@lang}}/cards.png" width="1280" height="800" loading="eager"
+           alt="{{overview.shot_alt|view=@nav.cards}}">
+      <figcaption><b>{{nav.cards}}</b> {{cards.explain}}</figcaption>
+    </figure>
+    <figure>
+      <img vite-ignore src="/overview/{{@lang}}/rules.png" width="1280" height="800" loading="lazy"
+           alt="{{overview.shot_alt|view=@nav.rules}}">
+      <figcaption><b>{{nav.rules}}</b> {{rules.explain}}</figcaption>
+    </figure>
+    <figure>
+      <img vite-ignore src="/overview/{{@lang}}/ff.png" width="1280" height="800" loading="lazy"
+           alt="{{overview.shot_alt|view=@nav.ff}}">
+      <figcaption><b>{{nav.ff}}</b> {{ff.explain}}</figcaption>
+    </figure>
+    <figure>
+      <img vite-ignore src="/overview/{{@lang}}/read.png" width="1280" height="800" loading="lazy"
+           alt="{{overview.shot_alt|view=@nav.read}}">
+      <figcaption><b>{{nav.read}}</b> {{read.explain}}</figcaption>
+    </figure>
+    <figure>
+      <img vite-ignore src="/overview/{{@lang}}/glyph.png" width="1280" height="800" loading="lazy"
+           alt="{{overview.shot_alt|view=@nav.glyph}}">
+      <figcaption><b>{{nav.glyph}}</b> {{glyph.explain}}</figcaption>
+    </figure>
+  </section>
+  <section class="o-data">
+    <h2>{{overview.sources_heading}}</h2>
+    <p><b>{{about.data_label}}</b>{{about.data_sources}}</p>
+    <p lang="en">{{about.edrdg}}</p>
+    <p>{{about.ai_note}}</p>
+    <p>{{overview.notices}} <a href="/app/NOTICE.md">NOTICE.md</a> · <a href="/app/LICENSE-DATA">LICENSE-DATA</a>
+       · <a href="/app/DATA-LICENSE.md">DATA-LICENSE.md</a></p>
+    <p>{{about.licence_before}}<a href="https://github.com/hanjejeme2023-oss/kanjibridge-app">github.com/hanjejeme2023-oss/kanjibridge-app</a>{{about.licence_after}}</p>
+  </section>
+  <section class="o-privacy">
+    <h2>{{overview.privacy_heading}}</h2>
+    <p>{{overview.privacy_text}}</p>
+  </section>
 </main>
 </body>
 </html>

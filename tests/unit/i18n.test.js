@@ -7,12 +7,6 @@ import { fillHtml, readLocales } from '../../vite/i18n-html.js';
 import { validateAppMarkers } from '../../vite/html-markers.js';
 import { templateTexts, uiTextFailures } from './lib/source-text.js';
 
-// Architect answer to HANDOFF Note 14: remove this constant and its use in step 4.
-const PENDING_OVERVIEW_KEYS = [
-  'overview.page_title', 'overview.meta_description', 'overview.lead', 'overview.free',
-  'overview.views_heading', 'overview.shot_alt', 'overview.sources_heading', 'overview.notices',
-  'overview.privacy_heading', 'overview.privacy_text',
-];
 const catalogs = readLocales();
 const startupLocale = getLocale();
 const placeholders = value => [...new Set([...value.matchAll(/\{([A-Za-z_]+)\}/g)].map(match => match[1]))].sort();
@@ -71,12 +65,13 @@ describe('locale catalogs', () => {
     }
     expect(count).toBe(130);
   });
-  it('references only existing keys and uses every implemented non-meta key', () => {
+  it('references only existing keys and uses every non-meta key', () => {
     const used = new Set();
     for (const file of sources) {
       const source = readFileSync(file, 'utf8');
       for (const match of source.matchAll(/\b(?:t|tHtml)\('([a-z0-9_.]+)'/g)) used.add(match[1]);
       for (const match of source.matchAll(/\{\{([a-z0-9_.]+)(?:\|[^{}]+)?\}\}/g)) used.add(match[1]);
+      for (const match of source.matchAll(/=[@]([a-z0-9_.]+)(?=[,}]|$)/g)) used.add(match[1]);
       for (const match of source.matchAll(/data-i18n(?:-text|-attr)?="([^"]+)"/g)) {
         const keys = match[0].startsWith('data-i18n-attr') ? match[1].split(';').map(pair => pair.split('=')[1]) : match[1].split(' ');
         keys.forEach(key => used.add(key));
@@ -87,7 +82,7 @@ describe('locale catalogs', () => {
     }
     expect([...used].filter(key => !Object.hasOwn(catalogs.en, key)), 'unknown referenced keys').toEqual([]);
     const unused = Object.keys(catalogs.en).filter(key => !key.startsWith('meta.') && !used.has(key));
-    expect(unused.sort(), 'only pending overview keys may be unused before step 4').toEqual([...PENDING_OVERVIEW_KEYS].sort());
+    expect(unused.sort(), 'unused non-meta keys').toEqual([]);
   });
   it('keeps hard-coded UI text out of source and HTML templates', () => {
     const failures = [];

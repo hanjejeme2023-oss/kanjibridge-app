@@ -12,6 +12,18 @@ Read `PROMPT.md` first, then this file. Do **one** assignment for your role. The
 
 ## Current status (2026-11-26)
 
+- **Stage 2 step 4 complete (Codex, 2026-11-30).** Generate `/`, `/ja/` and `/ko/` from one template and locale discovery. All pages have top language links, canonical/alternate URLs, sources and privacy, and work with JavaScript disabled. Removed the temporary unused-key exemption.
+  - `npm test` passed: pinned data, 34 units (4.02s), build (169ms, zero warnings), 4 build checks (445ms), **88 browser tests (22.4 min)** with one worker. Built app JS: 64,060 bytes. Full log: `playwright/.cache/stage2-step4-full.log`.
+  - `npm run shots:overview` passed **15 tests (2.1 min)** with network enabled for the app fonts. Inspected all 15 images. Dimensions: 1280×800 each. Sizes in bytes:
+
+| Language | Cards | Rules | False friends | Reading | Glyphs |
+|---|---:|---:|---:|---:|---:|
+| en | 65090 | 71138 | 103599 | 83299 | 73678 |
+| ja | 64847 | 68993 | 101090 | 84684 | 72710 |
+| ko | 61002 | 65822 | 98145 | 78816 | 69242 |
+
+- A local Vite dev probe passed for `/`, `/ja/`, `/ko/` and `/app/`. The focused production overview and assets tests also passed (4 tests, 5.9s). Browsers and servers closed.
+
 - **Stage 2 step 3 complete (Codex, 2026-11-30).** The app has one footer language switch at all widths, localized logo links and en/ko content notices. Notes 23–26 record the final layout and parity contracts.
   - `npm test` passed: pinned data, 34 unit tests in 7 files (4.37s), build (178ms, zero warnings), 2 build checks (323ms), and all **85 browser tests (25.1 min)** with one worker. The focused P1-53..59 retry also passed (25.5s). en/ko count-change logs reproduced the clipping measurements in Note 25. Full log: `playwright/.cache/stage2-step3/full.log`. Browsers and servers closed.
 
