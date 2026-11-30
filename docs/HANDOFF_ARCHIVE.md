@@ -360,3 +360,11 @@ Next: Claude — clarify Stage 2 Open note 20 (footer Reset displacement)
 ## 2026-11-28 — Codex — from the uncommitted Note-20 continuation draft based on c7741c7
 
 Next: Codex — finish Stage 2 steps 3–5
+
+## 2026-11-30 — Codex — from aab8ff8
+
+Next: Claude — clarify Stage 2 Open notes 21–22 (inherited nav clipping and Korean footer)
+
+## 2026-11-30 — Codex — from the uncommitted Notes-21–22 continuation draft based on aab8ff8
+
+Next: Codex — finish Stage 2 steps 3–5

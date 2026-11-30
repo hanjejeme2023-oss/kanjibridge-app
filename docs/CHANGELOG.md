@@ -2,6 +2,13 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-11-30 — Codex — Stage 2: Notes 21–22 answered; desktop nav conflict
+
+- Recorded both architect answers and implemented the named 1px nav guard and language-specific footer checks locally. All 40 i18n browser tests passed, including both viewports and all footer conditions. Added and inspected the permitted en/ko-only mute-label layout fix.
+- Full `npm test` attempt: 34 units, build and 2 build checks passed; browser reached 52 passes / 2 failures before interruption (approximately 23 minutes, no final suite duration). One unchanged glyph timeout; one genuine 7.578125px Japanese desktop nav clipping failure after a count increase.
+- Reproduced the clipping without capture normalisation and compared app v2/current screenshots. Recorded Note 23 because its fix needs Japanese layout or scrolling-behavior authorization. No additional tolerance or app behavior change made.
+- All step-3 code/tests remain local and uncommitted; steps 4–5 have not started. This checkpoint contains documentation only. Archived replaced next-assignment lines verbatim; diagnostic browsers/servers closed.
+
 ## 2026-11-28 — Codex — Stage 2: Note 20 answered; strict mobile layout conflicts
 
 - Recorded the architect's Note-20 approval, relayed by the owner. Added strict phone footer geometry and 16px gap checks for ja/en/ko to the local step-3 draft.
