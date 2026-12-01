@@ -2,6 +2,17 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-11-30 — Codex — Stage 2 gate fix G2-F1 and Open note 29 complete
+
+- Retained strict Japanese header parity with app v2; made Japanese absolute desktop bounds conditional on the baseline and logged ja i18n measurements. Strict en/ko checks remain. Both screenshot retries use rawSnapshot.
+- Settled fonts, chunked rendering, motion and scroll uniformly before overview captures. Opened all 15 images from the second run: no stale nav highlight. Fourteen match byte for byte; Claude accepted ja/glyph Windows text-edge antialiasing variance without a test tolerance. Regenerated images are included with the fix.
+- Full npm test passed: 34 units, 4 build checks, 94 browser tests (26.3 min); 26 min 28.43 s total, no failure or timeout. Handoff records the architect answers, logs, image sizes and next gate. CI confirmation follows after push.
+
+## 2026-11-30 — Codex — Stage 2 gate fix: overview reproducibility blocked
+
+- Prepared G2-F1 with unchanged Japanese header equality and strict en/ko desktop bounds; made both parity screenshot retry paths use rawSnapshot. These remain uncommitted and await the full suite.
+- Recorded the architect's Note 29 answer and applied the authorized capture setup uniformly. Two overview runs passed 15/15 (143.94 s and 121.36 s), but only 14/15 images were byte-identical. Japanese Glyphs still differs by 706 pixels with identical rendered counts and geometry; exact root cause remains unconfirmed. Saved both image sets and a pixel diff, and stopped as instructed. No full npm test, commit or push.
+
 ## 2026-11-30 — Claude — Stage 2 gate 2A: FAIL (attempt 1)
 
 - Gate 2A on `8eb24c0`: items 1 and 3–12 pass, with no app defect (two item 9 layout tests timed out on battery power and are repeated at attempt 2). Item 2 fails because CI `build-and-test` on PR #2 is red: a Japanese 1280 px nav assertion depends on this PC's fonts, and app v2 overflows the same way in CI. Fix G2-F1 (tests only) goes to Codex. Open notes 28–29 added; Notes 25 and 27 confirmed as inherited. Part 2B and the owner's decisions D28–D31 wait for the re-gate.

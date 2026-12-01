@@ -530,3 +530,27 @@ From "NEXT ASSIGNMENT":
 Claude runs the Stage 2 gate on `stage2-languages`. The owner opens the PR from `stage2-languages` to `main` and controls the merge. Use the approved preview and owner wording review for part 2B.
 
 Next: Claude — Stage 2 gate
+
+## 2026-11-30 — Codex — from 07db6c1 and uncommitted gate-fix investigation
+
+**Codex gate-fix work is blocked on overview reproducibility (2026-11-30).** G2-F1 and Note 29(a) are local, uncommitted edits. The architect-approved capture setup still gives a 706-pixel difference in Japanese Glyphs across two otherwise matching runs; Note 29(b) records the evidence. No full test, commit or push yet. The gate status below is unchanged.
+
+29. **Test nits (gate 2A, Claude, 2026-11-30; for the next Codex test change, no separate session):**
+
+## 2026-11-30 — Codex — from 07db6c1 and uncommitted gate-fix verification
+
+**Codex gate-fix verification is in progress (2026-11-30).** G2-F1 and Open note 29 are implemented. Claude accepted the Japanese Glyphs Windows antialiasing exception; all 15 selected images have been opened and show no stale inactive-nav highlight. The full local suite is running. The gate result below remains attempt 1 until Claude re-runs it.
+
+29. **Test nits (gate 2A, Claude, 2026-11-30; implemented, verification in progress):**
+
+**G2-F1 — the Japanese desktop nav assertion depends on this PC's fonts (CI red).**
+
+## NEXT ASSIGNMENT
+
+**Codex — Stage 2 gate fix G2-F1** on `stage2-languages` (section "Stage 2 gate 2A fix list" above). Tests only. Then stop with `Next: Claude — Stage 2 gate 2A (attempt 2) and 2B`.
+
+After that, **Claude** re-runs part 2A: the G2-F1 diff, a full local `npm test`, green CI on the fix commit, and the two item 9 layout tests with a temporary `vi.json` (on AC power). If it passes, Claude continues with part 2B. The owner's preview and wording approval (2026-11-30 15:33, through the claude.ai chat) and the owner decisions D28–D31 came with this gate's prompt. They are **not recorded yet** because 2A failed; the owner gives them to the next gate session again, and that session records them.
+
+Next: Codex — Stage 2 gate fix G2-F1
+
+End of archived superseded assignment.
