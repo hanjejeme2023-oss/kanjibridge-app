@@ -73,3 +73,16 @@ Codex cannot start Stage 2 until the owner answers these. `docs/STAGE2_SPEC.md` 
 | P13 | **The complete list of visible changes in Stage 2** (so that D12 still holds for everything else). | **(a)** exactly the list in `docs/STAGE2_SPEC.md` §5.5:<br>• the overview pages;<br>• the logo becomes a link;<br>• the language switch;<br>• the notice (en/ko);<br>• the en/ko text, with any layout fixes limited to en/ko and listed at the gate;<br>• the Korean UI font fallback;<br>• `?lang=` removed from the address bar;<br>• an English shell with JavaScript off.<br>Anything else is a defect. **(b)** the owner adds or removes items. | **(a).** In Japanese, the app stays pixel-identical to app v2, apart from the logo link and the switch. |
 
 Also for the owner (wording, not proposals): the rows marked ★ in `docs/STAGE2_STRINGS.md`. *(Decided by the owner on 2026-11-26; the changes are listed in `docs/STAGE2_STRINGS.md` §5.)*
+
+### Stage 3 proposals (Claude, 2026-12-01): open
+
+**Status:** proposed, awaiting the owner. Not decisions yet; no D-number until the owner confirms. The full table with reasons is `docs/STAGE3_SPEC.md` §18; the owner's visible choices are its questions Q1–Q10 (§19).
+
+| # | Proposal (short) |
+|---|---|
+| P14 | `ts-fsrs` 5.4.2, exact pin (FSRS-6, 21 parameters; MIT, no dependencies). |
+| P15 | Compact storage of card records and the review log, with a storage guard. |
+| P16 | Interval fuzz on. |
+| P17 | The review cap (200) and the "> 20 new" warning count per language. |
+| P18 | The minutes-estimate constants of `docs/STAGE3_SPEC.md` §6.8. |
+| P19 | The owner panel at `/app/#owner`, English only, not linked. |

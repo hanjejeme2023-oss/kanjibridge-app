@@ -585,3 +585,13 @@ From `docs/STAGE1_INVENTORY.md` §6. Each line names the stage it belongs to.
 **G2-F1 — DONE (`991f77c`), local full suite and CI green.** The Japanese desktop nav assertion depended on this PC's fonts (attempt 1 CI red).
 Claude re-runs Stage 2 gate 2A attempt 2: review G2-F1 and the Test-harness additions, full local npm test, green CI on the fix, and the two item 9 layout tests with a temporary vi.json on mains. Then continue with 2B. The owner's preview/wording approval and D28–D31 are still for that gate session to record, as described in the archived assignment. No merge or main-branch work was performed.
 Next: Claude — Stage 2 gate 2A attempt 2 and 2B.
+
+## 2026-12-01 — Claude — from 73211ca
+
+## NEXT ASSIGNMENT
+
+1. **Owner:** wait until `build-and-test` is green on the last commit of PR #2 (this docs-only gate commit; public API `/repos/hanjejeme2023-oss/kanjibridge-app/commits/<sha>/check-runs`, or the PR page). Then merge PR #2 (`stage2-languages` → `main`) and open `https://kanjibridge-app.pages.dev/` and `/app/` to see that production works. Report the merge commit under "Owner answers".
+2. **Claude:** Stage 2 gate item 15 (production): the item 13 checks on `https://kanjibridge-app.pages.dev` against a local build of the merge commit, plus `build-and-test` and "Cloudflare Pages" green on it. Then Stage 2 is complete; archive the answered Stage 2 notes (14–24, 26, 29) and the Stage 2 harness sections under the archive rule.
+3. **Claude:** the Stage 3 (learning system, FSRS) specification on a new branch, after the owner hands over `claude/srs-design-notes.md` (D28). Follow D32: measure and run small trials first; state Codex's decision limits in the assignment. Include Open note 25 (D30) and the per-target-language record shape that Stage 4 sync will use.
+
+Next: Owner — merge PR #2 after `build-and-test` is green on its last commit, then Claude — Stage 2 item 15 (production) and the Stage 3 specification.

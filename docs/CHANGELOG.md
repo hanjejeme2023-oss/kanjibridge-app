@@ -2,6 +2,11 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-01 — Claude — Stage 3 specification draft
+
+- Measured and prototyped before writing (D32): ts-fsrs versions, licence and bundle size; FSRS intervals; box → FSRS migration; one-year load and storage simulation; header, button and answer-side room; word-order data; speech voices; false friends; Open note 25 (reproduced, fix prototyped). 102 mock screenshots outside the repo.
+- Added `docs/STAGE3_DESIGN_NOTES.md` (SRS-1 … SRS-23), `docs/STAGE3_SPEC.md` (draft, questions Q1–Q10, proposals P14–P19) and `docs/STAGE3_STRINGS.md` (draft). No D-number added. Next: the owner answers.
+
 ## 2026-12-01 — Claude — Stage 2 item 15 PASS; Stage 3 started
 
 - Stage 2 gate item 15 (production): CI green on the merge commit `5cb96b9`; production byte-identical to a local build of it; footer switch, `kb_lang` after reload and 0 console errors checked at 390/768/1280. Stage 2 is complete. Branch `stage3-learning` created. Open note 31 (build quirk when the clone folder is named `app`).

@@ -14,7 +14,7 @@ Read `PROMPT.md` first, then this file. Do **one** assignment for your role. The
 
 **Stage 2 item 15 (production): PASS. Stage 2 is complete** (Claude, 2026-12-01; evidence in `docs/GATES.md`, "Item 15: production"). The owner merged PR #2 as `5cb96b9`. CI `build-and-test` and "Cloudflare Pages" are green on it. `https://kanjibridge-app.pages.dev` `/`, `/ja/`, `/ko/`, `/app/` and their hashed assets are byte-identical to a local build of `5cb96b9`. In Chromium at 390, 768 and 1280 px, the switch is in the footer, `kb_lang` survives a reload, and there are 0 console errors.
 
-**Stage 3 (learning system):** in progress on branch `stage3-learning` (from `5cb96b9`). See "Stage 3 progress" below.
+**Stage 3 (learning system): specification drafted, waiting for the owner** (Claude, 2026-12-01, branch `stage3-learning` from `5cb96b9`). `docs/STAGE3_DESIGN_NOTES.md` (the owner's decisions SRS-1 … SRS-23 in English), `docs/STAGE3_SPEC.md` (draft; ten questions in §19, proposals P14–P19 in §18) and `docs/STAGE3_STRINGS.md` (draft; 40 new keys, 4 changed, 3 removed). Mock screenshots of every proposed visible change: `C:\Users\Anna Tran\kb-stage3-shots\` (outside the repo). No D-number is added until the owner answers. Codex does not start yet. See "Stage 3 progress" below.
 
 **Stage 2 gate 2A: PASS (attempt 2), and 2B items 13–14: PASS** (Claude, 2026-11-30, commit `e896550`, PR #2). Details are in `docs/GATES.md` ("Stage 2 gate, 2A attempt 2 and 2B").
 - **2A:** only tests, the overview capture script, 5 overview images and docs changed since `8eb24c0`; no app code, strings, CSS, configuration or CI. G2-F1 and Note 29 are done as specified, and no check was weakened. Claude's full `npm ci && npm test` on `e896550` passed (34 unit, 4 build checks, 94 browser tests in 24.0 min; 24 min 11 s total; no build warning). CI `build-and-test` and "Cloudflare Pages" are green on `991f77c` and `e896550`. Item 9's two layout tests passed with a temporary `vi.json` on AC power.
@@ -77,7 +77,7 @@ Stage 2 implementation and local review are complete on branch `stage2-languages
   - D14–D20 are the confirmed proposals P1–P7, recorded at gate 1A. D17 (was P4: 0 required approvals) is what the ruleset uses.
   - D21 (2026-11-26) takes the domain out of Stage 2.
   - D22–D27 (2026-11-26) are the confirmed Stage 2 proposals P8–P13. D26 supersedes D19 from Stage 2 on and partly D15. D24 refines D11.
-  - No proposal is open.
+  - Open: Stage 3 proposals **P14–P19** (proposed, 2026-12-01; `docs/DECISIONS.md` §B, `docs/STAGE3_SPEC.md` §18).
 
 ## Rules in force
 
@@ -193,7 +193,8 @@ From `docs/STAGE1_INVENTORY.md` §6. Each line names the stage it belongs to. St
 
 - **2026-12-01, Claude:** Part A (Stage 2 item 15) done: PASS. Branch `stage3-learning` created from `origin/main` (`5cb96b9`).
 - **2026-12-01, Claude:** `docs/STAGE3_DESIGN_NOTES.md` added (SRS-1 … SRS-23, English).
-- **2026-12-01, Claude:** measurements and trials done (D32 (3)), in a throwaway clone outside the repo (`C:\Users\Anna Tran\kb-stage3-scratch\kbapp`, scripts in `s3/`). 102 mock screenshots and a legend (`README.txt`) are in `C:\Users\Anna Tran\kb-stage3-shots\`. Results feed `docs/STAGE3_SPEC.md` §2 ("Measured facts"). Headlines: ts-fsrs **5.4.2** (MIT, no dependencies, FSRS-6, 21 parameters, +6.4 kB gzip); ts-fsrs 6.x defaults to FSRS-7 and depends on a BSD-3-Clause package. One heavy year (10 new/day in both languages, with listening cards) needs about 2.4 M characters of localStorage in the compact format, against about 5.2 M available. The header count is hidden at ≤760 px since app v2. `freq_vi` alone gives a poor order (obscure words first). The Note 25 fix prototype leaves ≤0.94 px.
+- **2026-12-01, Claude:** measurements and trials done (D32 (3)), in a throwaway clone outside the repo (`C:\Users\Anna Tran\kb-stage3-scratch\kbapp`, scripts in `s3/`). 102 mock screenshots and a legend (`README.txt`) are in `C:\Users\Anna Tran\kb-stage3-shots\`. Results feed `docs/STAGE3_SPEC.md` §2 ("Measured facts"). Headlines: ts-fsrs **5.4.2** (MIT, no dependencies, FSRS-6, 21 parameters, +6.4 kB gzip); ts-fsrs 6.x defaults to FSRS-7 and depends on a BSD-3-Clause package. One heavy year (10 new/day in both languages, with listening cards) needs about 3.6 M characters of localStorage in the proposed compact format (spec §3.3–§3.4), against about 5.2 M available; one language with reading cards only, about 0.9 M. The header count is hidden at ≤760 px since app v2. `freq_vi` alone gives a poor order (obscure words first). The Note 25 fix prototype leaves ≤0.94 px.
+- **2026-12-01, Claude:** `docs/STAGE3_SPEC.md` and `docs/STAGE3_STRINGS.md` written (drafts). Self-check passed: every decision SRS-1 … SRS-23 appears in the traceability table (spec §17) and none is contradicted (two measured issues are asked, not changed: Q8 on the `freq_vi` order and the answer-side readings in Q4); no personal content in the diff or commit messages; the diff touches only `docs/`.
 
 ## Step 3 implementation evidence
 
@@ -330,8 +331,8 @@ Fix **only** this item. Commit with the prefix `[Codex] Stage 2 gate fix:` and p
 
 ## NEXT ASSIGNMENT
 
-1. **Owner:** wait until `build-and-test` is green on the last commit of PR #2 (this docs-only gate commit; public API `/repos/hanjejeme2023-oss/kanjibridge-app/commits/<sha>/check-runs`, or the PR page). Then merge PR #2 (`stage2-languages` → `main`) and open `https://kanjibridge-app.pages.dev/` and `/app/` to see that production works. Report the merge commit under "Owner answers".
-2. **Claude:** Stage 2 gate item 15 (production): the item 13 checks on `https://kanjibridge-app.pages.dev` against a local build of the merge commit, plus `build-and-test` and "Cloudflare Pages" green on it. Then Stage 2 is complete; archive the answered Stage 2 notes (14–24, 26, 29) and the Stage 2 harness sections under the archive rule.
-3. **Claude:** the Stage 3 (learning system, FSRS) specification on a new branch, after the owner hands over `claude/srs-design-notes.md` (D28). Follow D32: measure and run small trials first; state Codex's decision limits in the assignment. Include Open note 25 (D30) and the per-target-language record shape that Stage 4 sync will use.
+1. **Owner:** read `docs/STAGE3_SPEC.md` §19 (questions Q1–Q10, with Claude's recommendation for each) next to the screenshots in `C:\Users\Anna Tran\kb-stage3-shots\` (legend `README.txt`), and the ★ rows of `docs/STAGE3_STRINGS.md`. Answer with the number and letter (for example "Q1 a, Q2 b …") or in your own words. The proposals P14–P19 (§18) are confirmed together unless you say otherwise.
+2. **Claude:** record the answers as D-numbers, finalise `docs/STAGE3_SPEC.md` and `docs/STAGE3_STRINGS.md`, and write the first Codex prompt (step 1 of §15). Still open from Stage 2 (no hurry): archive the answered Stage 2 notes (14–24, 26, 29) and the Stage 2 harness sections under the archive rule.
+3. **Codex:** Stage 3, step by step as in `docs/STAGE3_SPEC.md` §15, under §16 (CODEX DECISION RULES). Not before step 2.
 
-Next: Owner — merge PR #2 after `build-and-test` is green on its last commit, then Claude — Stage 2 item 15 (production) and the Stage 3 specification.
+Next: Owner answers the questions → Claude finalises the spec → Codex builds.
