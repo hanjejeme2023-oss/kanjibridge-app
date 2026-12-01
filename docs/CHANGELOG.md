@@ -2,6 +2,10 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-11-30 — Claude — Stage 2 gate 2A: FAIL (attempt 1)
+
+- Gate 2A on `8eb24c0`: items 1 and 3–12 pass, with no app defect (two item 9 layout tests timed out on battery power and are repeated at attempt 2). Item 2 fails because CI `build-and-test` on PR #2 is red: a Japanese 1280 px nav assertion depends on this PC's fonts, and app v2 overflows the same way in CI. Fix G2-F1 (tests only) goes to Codex. Open notes 28–29 added; Notes 25 and 27 confirmed as inherited. Part 2B and the owner's decisions D28–D31 wait for the re-gate.
+
 ## 2026-11-30 — Codex — Stage 2 screenshot review and handoff
 
 - Localized the app in English, Japanese and Korean. The language selector is in the footer at every width (D22–D27, HANDOFF Notes 23–26). The Japanese app passed the approved parity checks.

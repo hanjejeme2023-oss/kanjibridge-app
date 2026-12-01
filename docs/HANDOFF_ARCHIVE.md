@@ -518,3 +518,15 @@ The start condition is met. P8–P13 are D22–D27 (all option (a), so no "If P�
 Codex cannot open pull requests. The owner opens the pull request `stage2-languages` → `main` when Codex hands over, so that CI runs. Every push already gives a Cloudflare preview at `https://stage2-languages.kanjibridge-app.pages.dev`. Never merge, force-push or delete a branch.
 
 Next: Codex — finish Stage 2 steps 3–5
+
+## 2026-11-30 — Claude — from 8eb24c0, Stage 2 gate 2A attempt 1
+
+From "Current status (2026-11-30)":
+
+Stage 2 implementation and local review are complete on branch `stage2-languages`. The code is ready for Claude's gate. The owner opens the PR at the gate.
+
+From "NEXT ASSIGNMENT":
+
+Claude runs the Stage 2 gate on `stage2-languages`. The owner opens the PR from `stage2-languages` to `main` and controls the merge. Use the approved preview and owner wording review for part 2B.
+
+Next: Claude — Stage 2 gate

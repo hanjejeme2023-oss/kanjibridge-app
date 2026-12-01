@@ -12,7 +12,9 @@ Read `PROMPT.md` first, then this file. Do **one** assignment for your role. The
 
 ## Current status (2026-11-30)
 
-Stage 2 implementation and local review are complete on branch `stage2-languages`. The code is ready for Claude's gate. The owner opens the PR at the gate.
+**Stage 2 gate 2A: FAIL, attempt 1** (Claude, 2026-11-30, commit `8eb24c0`, PR #2). CI `build-and-test` on PR #2 is red. 21 browser tests fail on one Japanese 1280 px nav assertion. That assertion depends on this PC's fonts, and app v2 overflows the same way in CI. Locally every test passes, and no app defect was found. Items 1, 3–8 and 10–12 pass. Item 9 passes except two layout tests that timed out because the PC was on battery power (they also time out without `vi.json`); they are repeated at attempt 2. Codex fixes **G2-F1** (below; tests only). Then Claude re-runs 2A and does 2B. Details are in `docs/GATES.md`.
+
+Stage 2 implementation and local review are complete on branch `stage2-languages` (Codex, `8eb24c0`).
 
 | Step | Commit | Local `npm test` |
 |---|---|---|
@@ -147,6 +149,14 @@ From `docs/STAGE1_INVENTORY.md` §6. Each line names the stage it belongs to.
 
 27. **App v2 layout observation (inherited):** at 390px the Japanese mute label wraps onto two lines inside the unchanged header. The app-v2 example is `playwright/.cache/stage2-note24/ja-v2-390-glyph.png`. The Stage 2 screenshot is `test-results/stage2-shots/ja-390-glyph.png`. Keep the original Japanese layout in Stage 2.
 
+   *(Gate 2A, Claude, 2026-11-30: Notes 25 and 27 confirmed as inherited. At 390×844 with the network on, app v2 and the Stage 2 Japanese app give identical numbers: `#mute` 47×49.6 px with line height 20.8 px (two lines); Glyphs → quiz → levels 1–7 → All → list → quiz leaves the selected tab clipped by 9.9375 px on both, `scrollLeft` 306.)*
+
+28. **Later (fonts, with Open note 4): Korean serif fallback for some hanja (gate 2A observation, Claude, 2026-11-30).** The Korea column uses app v2's `.ko{font-family:"Noto Serif KR",serif}`. A hanja that Noto Serif KR lacks (seen: 爸 in the Glyphs list) falls back to the generic `serif`. Under `<html lang="ko">` that is the system's Korean serif, which is thinner than in ja and en. Seen in `public/overview/ko/glyph.png` and `test-results/stage2-shots/ko-390-glyph.png`. This is a side effect of the approved `<html lang>` change (D27), and the owner approved the preview look. Candidate fix when the fonts are self-hosted: a serif fallback that covers these characters.
+
+29. **Test nits (gate 2A, Claude, 2026-11-30; for the next Codex test change, no separate session):**
+   - (a) `parity.js` screenshot retries re-shoot the new page through `rawSnapshot` (which first toggles `body` display and waits two frames) but the baseline with a plain `page.screenshot`. Equality is unchanged; the two pages should still be treated the same way.
+   - (b) `shots:overview` does not wait for every transition to finish. `ja/read.png` and `ko/read.png` show a faint highlight left on the Cards tab, and a re-run changed 4 of the 15 committed images (`en/read`, `ja/ff`, `ja/read`, `ko/read`). Wait for the nav buttons' transitions to end before each capture, then regenerate the images in the same commit.
+
 ## Step 3 implementation evidence
 
 - The sole native language select is in the footer at every width. It uses the approved label marker and placeholder, preserves focus and scroll during switching, and writes the current locale only for an explicit choice. Hidden cached labels are refreshed without starting rounds or writing progress.
@@ -245,8 +255,28 @@ Owner answers (2026-11-26 10:31, relayed to Claude through the claude.ai chat):
 | 14. Wording approval | **Pending owner.** The ★ decisions are recorded. Review the remaining en/ko wording using the screenshots and preview, then record approval. |
 | 15. Production | **Pending owner merge and Claude verification.** Compare production with the approved preview. |
 
+**Gate status (Claude, 2026-11-30, 2A attempt 1 on `8eb24c0`):** items 1, 3–8 and 10–12 **PASS**; item 9 **PASS** except two layout tests that timed out on battery power (repeat at attempt 2); item 2 **FAIL** (CI red, G2-F1); items 13–15 not started. Evidence: `docs/GATES.md`.
+
+## Stage 2 gate 2A fix list (for Codex)
+
+Fix **only** this item. Commit with the prefix `[Codex] Stage 2 gate fix:` and push `stage2-languages`.
+
+**G2-F1 — the Japanese desktop nav assertion depends on this PC's fonts (CI red).**
+- **What fails:** in CI (run `46506773676` on `8eb24c0`), 21 tests fail on the 1280 px checks "`scrollLeft` is 0" and "`scrollWidth <= clientWidth`" for **Japanese**. The places are `tests/browser/lib/parity.js` `withCaptureSetup` (lines 124–127; 19 parity tests) and `tests/browser/i18n.spec.js` `assertNavLayout` (lines 81–84; ja in "translated initial views and card back layout at 1280" and "Glyphs filter and reopen nav layout in ja at 1280"). CI blocks the font hosts, and Linux's fallback fonts make the Japanese nav content 532 px in a 525 px box (`scrollLeft` 7 after a Glyphs click). The strict equality with app v2 at `parity.js:123` passed in every case, so **app v2 overflows the same way**. This is inherited behaviour, not an app defect.
+- **Change (tests only; no app, CSS, string, tolerance or CI change):**
+  1. `parity.js`: keep line 123 (the Japanese header geometry and nav offset equal app v2) exactly as it is. Apply the two absolute 1280 px checks to the new page only when the **baseline page** meets them at the same checkpoint. When the baseline does not, log one line with the checkpoint name and both pages' `scrollWidth`, `clientWidth` and `scrollLeft`, and rely on the equality. Add a comment that cites G2-F1.
+  2. `i18n.spec.js`: keep the absolute 1280 px checks for **en and ko** unchanged. For **ja**, do not assert them (the parity suite compares the Japanese header with app v2); log the measured values instead, with a comment that cites G2-F1.
+  3. Change nothing else. The nav-click visibility guard (`NAV_VISIBILITY_OVERFLOW_PX`), the header equality, the en/ko checks, the pixel rules, checkpoints and timeouts stay as they are. This amends Note 24's "unscrolled and fully visible nav at 1280px" for Japanese only: Japanese must equal app v2, and en/ko must fit absolutely.
+- **Proof:**
+  - the full local `npm test` passes with unchanged timeouts;
+  - after the push, CI `build-and-test` is green on the fix commit. Read it from the public API (`/commits/<sha>/check-runs`) and record it in this file;
+  - the en and ko parts of "translated initial views and card back layout at 1280" did not run in CI before. If one of them now fails in CI, do not loosen it: stop and write the measurements here.
+- Add a Test-harness additions entry for G2-F1, a CHANGELOG entry, and follow the archive rule.
+
 ## NEXT ASSIGNMENT
 
-Claude runs the Stage 2 gate on `stage2-languages`. The owner opens the PR from `stage2-languages` to `main` and controls the merge. Use the approved preview and owner wording review for part 2B.
+**Codex — Stage 2 gate fix G2-F1** on `stage2-languages` (section "Stage 2 gate 2A fix list" above). Tests only. Then stop with `Next: Claude — Stage 2 gate 2A (attempt 2) and 2B`.
 
-Next: Claude — Stage 2 gate
+After that, **Claude** re-runs part 2A: the G2-F1 diff, a full local `npm test`, green CI on the fix commit, and the two item 9 layout tests with a temporary `vi.json` (on AC power). If it passes, Claude continues with part 2B. The owner's preview and wording approval (2026-11-30 15:33, through the claude.ai chat) and the owner decisions D28–D31 came with this gate's prompt. They are **not recorded yet** because 2A failed; the owner gives them to the next gate session again, and that session records them.
+
+Next: Codex — Stage 2 gate fix G2-F1
