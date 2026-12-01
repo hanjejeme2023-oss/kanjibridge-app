@@ -78,6 +78,8 @@ Machine safety:
 
 ## 5. Stages (each ends with a Claude gate)
 
+Stage order as of D28 (2026-11-26). Older records use the earlier numbers: their "Stage 3" (sign-in and sync) is today's Stage 4, and their "Stage 4" (security, privacy, launch) is today's Stage 5.
+
 **Stage 1 — Foundation (2–3 days).**
 - New repository; Vite setup; `scripts/import_data` with checksum; the app split into modules with **no visible change**.
 - All UI strings extracted to `src/i18n/ja.json` (today's wording).
@@ -93,7 +95,7 @@ Done when:
 - An **overview page**, opened by the logo:
   - what the app is;
   - the five views, one line and one screenshot each;
-  - "Start" and (from Stage 3) "Sign in";
+  - "Start" and (from Stage 4) "Sign in";
   - sources, licences, privacy.
 - UI text: Claude drafts en/ko/ja; **the owner reviews ja and ko**.
 - A one-line notice that meanings and examples are in Japanese in this version.
@@ -104,7 +106,13 @@ Done when:
 - no hard-coded UI text is left;
 - the owner has approved the wording.
 
-**Stage 3 — Sign-in and sync (about 5 days).**
+**Stage 3 — Learning system (D28).**
+- Spaced repetition with **FSRS**.
+- Progress is recorded per target language (word × target language × card type), with a review history.
+- Fix the inherited tab clipping of Open note 25 (D30).
+- The detailed design is the owner's `claude/srs-design-notes.md` (claude.ai project), handed over at the start of Stage 3. The Stage 3 specification sets "Done when".
+
+**Stage 4 — Sign-in and sync (about 5 days).**
 - Google sign-in with Supabase (dev first).
 - Tables and RLS (§6); the sync engine (§7); first-sign-in migration of the existing localStorage progress; sign-out keeps a local copy.
 
@@ -113,7 +121,7 @@ Done when:
 - the sync tests cover two browsers, offline edits, the first-sign-in cases and conflicts;
 - the owner has signed in on two devices and seen the same progress.
 
-**Stage 4 — Security, privacy, launch (3–4 days).**
+**Stage 5 — Security, privacy, launch (3–4 days).**
 - Privacy policy (en/ja/ko); account deletion and data export in settings.
 - Security headers (CSP etc.) via Cloudflare `_headers`; dependency and secret scanning; branch protection.
 - A threat-model note in `docs/SECURITY.md`; the prod Supabase setup by the owner; the final gate; launch.
@@ -122,7 +130,7 @@ Done when:
 - the gate passes;
 - the owner has done one full sign-up, sync, export and delete on prod.
 
-## 6. Data model (draft; Stage 3 finalises it)
+## 6. Data model (draft; Stage 4 finalises it, on the record shape set in Stage 3 — D28)
 
 ```sql
 -- one row per user

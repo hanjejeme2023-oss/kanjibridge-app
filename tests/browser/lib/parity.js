@@ -1,3 +1,4 @@
+import { assertClickedNavVisible } from './layout.js';
 import { expect, test } from '@playwright/test';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -8,7 +9,7 @@ const playwrightCoreDirectory = path.dirname(require.resolve('playwright-core'))
 const { PNG } = require(path.join(playwrightCoreDirectory, 'lib/utilsBundle.js'));
 
 const BASELINE_URL = 'http://127.0.0.1:4174/index.html';
-const NEW_URL = 'http://127.0.0.1:4173/app/';
+const NEW_URL = 'http://127.0.0.1:4173/app/?lang=ja';
 const FIXED_TIME = '2026-11-24T10:00:00+09:00';
 
 function initScript({ seed, speech = 'voices', storage = {}, storageUnavailable = false }) {
@@ -68,8 +69,8 @@ async function quiet(page) {
   }));
 }
 
-async function selectorPath(page) {
-  return page.evaluate(() => {
+async function selectorPath(page, normalise) {
+  return page.evaluate(normalise => {
     const element = document.activeElement;
     if (!element || element === document.body) return 'body';
     const parts = [];
@@ -78,15 +79,76 @@ async function selectorPath(page) {
       let part = current.tagName.toLowerCase();
       if (current.id) part += `#${current.id}`;
       if (current.classList.length) part += `.${[...current.classList].join('.')}`;
-      if (current.parentElement) part += `:nth-child(${[...current.parentElement.children].indexOf(current) + 1})`;
+      if (current.parentElement) {
+        // N3 / Note 26: count siblings as if the new footer switch were removed.
+        const siblings = [...current.parentElement.children]
+          .filter(sibling => !normalise || sibling.id !== 'lang-footer');
+        part += `:nth-child(${siblings.indexOf(current) + 1})`;
+      }
       parts.unshift(part);
       current = current.parentElement;
     }
     return `body>${parts.join('>')}`;
-  });
+  }, normalise);
 }
 
-async function snapshot(page, styles, captureScreenshot) {
+// Note 17 remains necessary for P1-56: closing About can leave the pointer
+// over different false-friend tiles because the footer switch moves About.
+async function neutralPointer(pages) {
+  for (const page of pages) await page.mouse.move(0, 0);
+  const targets = await Promise.all(pages.map(page => page.evaluate(() => {
+    const element = document.elementFromPoint(0, 0);
+    return {
+      tag: element?.tagName ?? null,
+      namespace: element?.namespaceURI ?? null,
+      interactive: !!element?.closest('a,button,input,select,textarea,option,optgroup,fieldset,output,datalist,[role="link"],[role="button"]'),
+    };
+  })));
+  expect(targets[0].tag, 'Note 17 neutral-pointer guard: no baseline element').not.toBeNull();
+  expect(targets[1], 'Note 17 neutral-pointer guard: different element kinds').toEqual(targets[0]);
+  expect(targets[0].interactive, 'Note 17 neutral-pointer guard: interactive element').toBe(false);
+}
+
+async function withCaptureSetup(pages, name, capture) {
+  const [baseline, current] = await Promise.all(pages.map(page => page.evaluate(() => {
+    const nav = document.querySelector('#nav');
+    const rect = element => element?.getBoundingClientRect().toJSON() ?? null;
+    return {
+      header: [...document.querySelector('header').querySelectorAll('*')].map(rect),
+      nav: rect(nav), selected: rect(nav.querySelector('button.on')),
+      scrollLeft: nav.scrollLeft, scrollWidth: nav.scrollWidth, clientWidth: nav.clientWidth,
+      viewport: innerWidth,
+    };
+  })));
+  expect(current, `${name}: Japanese header geometry and nav offset`).toEqual(baseline);
+  // G2-F1: enforce absolute desktop bounds only when app v2 meets them here.
+  // Japanese fallback-font overflow must still match the baseline exactly.
+  if (current.viewport === 1280 && (baseline.scrollLeft !== 0 || baseline.scrollWidth > baseline.clientWidth)) {
+    const metrics = ({ scrollWidth, clientWidth, scrollLeft }) => ({ scrollWidth, clientWidth, scrollLeft });
+    console.log(`[G2-F1] ${name}: inherited Japanese desktop nav; baseline=${JSON.stringify(metrics(baseline))}; current=${JSON.stringify(metrics(current))}`);
+  } else if (current.viewport === 1280) {
+    expect(current.scrollLeft, `${name}: desktop nav offset`).toBe(0);
+    expect(current.scrollWidth, `${name}: desktop nav fits`).toBeLessThanOrEqual(current.clientWidth);
+  }
+  // N3 now hides only the footer switch and preserves its inline style.
+  const prior = await pages[1].locator('#lang-footer').evaluate(select => {
+    if (document.activeElement === select) throw new Error('N3: app v2 has no focused footer switch');
+    const style = select.getAttribute('style');
+    select.style.display = 'none';
+    return style;
+  });
+  try {
+    if (name.split('-retry-')[0] === 'P1-56') await neutralPointer(pages);
+    return await capture();
+  } finally {
+    await pages[1].locator('#lang-footer').evaluate((select, style) => {
+      if (style === null) select.removeAttribute('style');
+      else select.setAttribute('style', style);
+    }, prior);
+  }
+}
+
+async function rawSnapshot(page, styles, captureScreenshot, normalise) {
   await page.evaluate(async () => {
     const position = [scrollX, scrollY];
     const prior = document.body.getAttribute('style');
@@ -98,9 +160,21 @@ async function snapshot(page, styles, captureScreenshot) {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     document.getAnimations().forEach((animation) => animation.finish());
   });
-  const value = await page.evaluate(({ styles }) => {
+  const value = await page.evaluate(({ styles, normalise }) => {
     const clone = document.body.cloneNode(true);
     clone.querySelectorAll('script').forEach((node) => node.remove());
+    if (normalise) {
+      // N1: invisible translation markers only.
+      clone.querySelectorAll('*').forEach(element => {
+        ['data-i18n', 'data-i18n-text', 'data-i18n-attr', 'data-i18n-params'].forEach(name => element.removeAttribute(name));
+      });
+      // N2: only the header logo changes element type.
+      const logo = clone.querySelector('.bar > a.logo');
+      if (logo) { const div = document.createElement('div'); div.className = 'logo'; div.append(...logo.childNodes); logo.replaceWith(div); }
+      clone.querySelectorAll('#lang-footer').forEach(element => element.remove());
+      // N4: Japanese has no content notice, including in the live page.
+      if (document.querySelector('.content-note')) throw new Error('N4: Japanese content notice must not exist');
+    }
     const footer = clone.querySelector('footer');
     if (footer) {
       let node = footer.nextSibling;
@@ -113,6 +187,15 @@ async function snapshot(page, styles, captureScreenshot) {
     const css = [...document.styleSheets]
       .filter((sheet) => !sheet.href || new URL(sheet.href).origin === location.origin)
       .flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText));
+    // N6: additional rules may style only the explicitly approved additions/locales.
+    // Chromium also exposes an empty cssRules list on ordinary CSSStyleRule
+    // objects (CSS nesting API); only CSSMediaRule is an allowed grouping rule.
+    const allowedRule = rule => rule.constructor.name === 'CSSMediaRule'
+      ? [...rule.cssRules].every(allowedRule)
+      : !!rule.selectorText && !rule.cssRules?.length && rule.selectorText.split(',').every(selector => /^(?:a\.logo|#lang|\.content-note|html:lang\()/.test(selector.trim()));
+    const cssAllowed = normalise ? [...document.styleSheets]
+      .filter(sheet => !sheet.href || new URL(sheet.href).origin === location.origin)
+      .flatMap(sheet => [...sheet.cssRules].map(allowedRule)) : null;
     const metadata = [...document.head.querySelectorAll('meta,title,link[rel="preconnect"],link[href*="fonts.googleapis.com"]')]
       .map((element) => element.outerHTML);
     const forms = [...document.querySelectorAll('input')].map((input) => [
@@ -129,15 +212,18 @@ async function snapshot(page, styles, captureScreenshot) {
     const bad = (document.querySelector('main').innerText + document.querySelector('header').innerText)
       .match(/undefined|NaN|\bnull\b|\[object/g) || [];
     let computed = null;
+    const logoStyleIndices = [];
     if (styles) {
       const elements = [
         ...document.querySelectorAll('header *'),
         ...[...document.querySelectorAll('main *')].slice(0, 400),
         ...document.querySelectorAll('footer *'),
       ];
-      computed = elements.map((element) => {
+      const compared = normalise ? elements.filter(element => !element.closest('#lang-footer')) : elements;
+      computed = compared.map((element, index) => {
+        if (normalise && element.closest('.logo')) logoStyleIndices.push(index);
         const style = getComputedStyle(element);
-        return [element.tagName, [...style].sort().map((property) => [property, style.getPropertyValue(property)])];
+        return [normalise && element.matches('a.logo') ? 'DIV' : element.tagName, [...style].sort().map((property) => [property, style.getPropertyValue(property)])];
       });
     }
     return {
@@ -152,9 +238,11 @@ async function snapshot(page, styles, captureScreenshot) {
       css,
       bad,
       computed,
+      cssAllowed,
+      logoStyleIndices,
     };
-  }, { styles });
-  value.focus = await selectorPath(page);
+  }, { styles, normalise });
+  value.focus = await selectorPath(page, normalise);
   value.screenshot = captureScreenshot ? await page.screenshot({ animations: 'disabled', caret: 'hide' }) : null;
   return value;
 }
@@ -252,7 +340,7 @@ export async function createParity(browser, options = {}) {
     await context.addInitScript(initScript, {
       seed: 20261124,
       speech: options.speech ?? 'voices',
-      storage: options.storage ?? {},
+      storage: { ...(options.storage ?? {}), kb_lang: JSON.stringify('ja') },
       storageUnavailable: options.storageUnavailable ?? false,
     });
     await context.route('**/*', async (route) => {
@@ -276,6 +364,7 @@ export async function createParity(browser, options = {}) {
   }
   await pages[0].goto(BASELINE_URL, { waitUntil: 'load' });
   await pages[1].goto(NEW_URL, { waitUntil: 'load' });
+  await pages[1].waitForFunction(() => document.documentElement.lang === 'ja');
   await Promise.all(pages.map(quiet));
 
   const api = {
@@ -289,9 +378,18 @@ export async function createParity(browser, options = {}) {
     },
     async checkpoint(name, { styles = false, screenshot = true } = {}) {
       await Promise.all(pages.map((page) => page.evaluate(() => document.fonts.ready)));
-      const [left, right] = screenshot
-        ? [await snapshot(pages[0], styles, true), await snapshot(pages[1], styles, true)]
-        : await Promise.all(pages.map((page) => snapshot(page, styles, false)));
+      const [left, right] = await withCaptureSetup(pages, name, async () => screenshot
+        ? [await rawSnapshot(pages[0], styles, true, false), await rawSnapshot(pages[1], styles, true, true)]
+        : await Promise.all(pages.map((page, index) => rawSnapshot(page, styles, false, index === 1))));
+      // N5: ignore cursor only on the logo subtree; every layout/colour property still compares.
+      for (const index of right.logoStyleIndices) {
+        for (const entry of right.computed[index][1]) if (entry[0] === 'cursor') entry[1] = left.computed[index][1].find(item => item[0] === 'cursor')[1];
+      }
+      expect(right.css.slice(0, left.css.length), `${name}: N6 original CSS rules`).toEqual(left.css);
+      expect(right.cssAllowed.slice(left.css.length).every(Boolean), `${name}: N6 unapproved additional CSS`).toBe(true);
+      right.css = right.css.slice(0, left.css.length);
+      delete left.cssAllowed; delete right.cssAllowed;
+      delete left.logoStyleIndices; delete right.logoStyleIndices;
       let leftShot = left.screenshot;
       let rightShot = right.screenshot;
       delete left.screenshot;
@@ -302,8 +400,11 @@ export async function createParity(browser, options = {}) {
       expect(right, `${name}: snapshot`).toEqual(left);
       for (let attempt = 0; screenshot && attempt < 5 && !comparePngPixels(leftShot, rightShot); attempt += 1) {
         await Promise.all(pages.map((page) => page.waitForTimeout(250)));
-        leftShot = await pages[0].screenshot({ animations: 'disabled', caret: 'hide' });
-        rightShot = await pages[1].screenshot({ animations: 'disabled', caret: 'hide' });
+        [leftShot, rightShot] = await withCaptureSetup(pages, `${name}-retry-${attempt + 1}`, async () => [
+          // Open note 29(a): use the same repaint and capture path on both pages.
+          (await rawSnapshot(pages[0], false, true, false)).screenshot,
+          (await rawSnapshot(pages[1], false, true, true)).screenshot,
+        ]);
       }
       const exactPixels = !screenshot || comparePngPixels(leftShot, rightShot);
       const stats = exactPixels ? { count: 0, maxDelta: 0 } : pngDifferenceStats(leftShot, rightShot);
@@ -352,4 +453,7 @@ export async function inspectBaseline(browser, callback) {
   }
 }
 
-export const nav = (page, view) => page.locator(`#nav button[data-v="${view}"]`).click();
+export async function nav(page, view) {
+  await page.locator(`#nav button[data-v="${view}"]`).click();
+  await assertClickedNavVisible(page, view);
+}

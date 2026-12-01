@@ -2,6 +2,125 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-11-30 — Claude — Stage 2 gate: 2A PASS (attempt 2), 2B items 13–14 PASS; D28–D32
+
+- Gate 2A attempt 2 on `e896550`: G2-F1 and Note 29 verified with no weakened check; full local `npm ci && npm test` green (94 browser tests, 24.0 min); CI green on `991f77c` and `e896550`; item 9's layout tests pass with a temporary `vi.json`. 2B: the preview equals a local build of `e896550` with 0 errors; the owner approved the wording and the look. Item 15 follows the merge of PR #2.
+- Recorded owner decisions D28–D32 (stage order, footer-only switch, inherited tab clipping fixed in Stage 3, footer layout, way of working). Renumbered the future stages in `PROMPT.md` and the Open notes (Stage 3 = learning system, 4 = sign-in and sync, 5 = launch). Added Open note 30 (known data problem). Repaired Open note 9, whose quoted error had status text pasted into it.
+
+## 2026-11-30 — Codex — Stage 2 gate fix: G2-F1 and Note 29 complete
+
+- Fix `991f77c`: baseline-conditional Japanese desktop bounds, unchanged strict en/ko checks, symmetric parity screenshot retries, and uniform overview settling. All 15 single-run images opened: no stale inactive-nav highlight. Fourteen reproduce exactly; Japanese Glyphs has Claude's explicit Windows text-edge antialiasing exemption, with no test tolerance added.
+- Full npm test: 34 unit tests (4.08 s), build (164 ms), 4 build checks (400 ms), 94 browser tests (26.3 min); 26 min 28.43 s wall time, no failure or timeout. CI build-and-test green (16 min 50 s; browser step 15 min 55 s) and Cloudflare Pages green on the fix. Recorded API evidence and archived superseded HANDOFF text. Next: Claude gate 2A attempt 2 and 2B.
+
+## 2026-11-30 — Codex — Stage 2 gate fix G2-F1 and Open note 29 complete
+
+- Retained strict Japanese header parity with app v2; made Japanese absolute desktop bounds conditional on the baseline and logged ja i18n measurements. Strict en/ko checks remain. Both screenshot retries use rawSnapshot.
+- Settled fonts, chunked rendering, motion and scroll uniformly before overview captures. Opened all 15 images from the second run: no stale nav highlight. Fourteen match byte for byte; Claude accepted ja/glyph Windows text-edge antialiasing variance without a test tolerance. Regenerated images are included with the fix.
+- Full npm test passed: 34 units, 4 build checks, 94 browser tests (26.3 min); 26 min 28.43 s total, no failure or timeout. Handoff records the architect answers, logs, image sizes and next gate. CI confirmation follows after push.
+
+## 2026-11-30 — Codex — Stage 2 gate fix: overview reproducibility blocked
+
+- Prepared G2-F1 with unchanged Japanese header equality and strict en/ko desktop bounds; made both parity screenshot retry paths use rawSnapshot. These remain uncommitted and await the full suite.
+- Recorded the architect's Note 29 answer and applied the authorized capture setup uniformly. Two overview runs passed 15/15 (143.94 s and 121.36 s), but only 14/15 images were byte-identical. Japanese Glyphs still differs by 706 pixels with identical rendered counts and geometry; exact root cause remains unconfirmed. Saved both image sets and a pixel diff, and stopped as instructed. No full npm test, commit or push.
+
+## 2026-11-30 — Claude — Stage 2 gate 2A: FAIL (attempt 1)
+
+- Gate 2A on `8eb24c0`: items 1 and 3–12 pass, with no app defect (two item 9 layout tests timed out on battery power and are repeated at attempt 2). Item 2 fails because CI `build-and-test` on PR #2 is red: a Japanese 1280 px nav assertion depends on this PC's fonts, and app v2 overflows the same way in CI. Fix G2-F1 (tests only) goes to Codex. Open notes 28–29 added; Notes 25 and 27 confirmed as inherited. Part 2B and the owner's decisions D28–D31 wait for the re-gate.
+
+## 2026-11-30 — Codex — Stage 2 screenshot review and handoff
+
+- Localized the app in English, Japanese and Korean. The language selector is in the footer at every width (D22–D27, HANDOFF Notes 23–26). The Japanese app passed the approved parity checks.
+- Generated the three static overview pages and committed 15 network-on screenshots. Reviewed the 42 viewport captures and recorded test results, layout evidence and the inherited narrow-nav bug in HANDOFF.
+- A clean install and the full suite passed, including 94 browser tests in 35.3 min. The handoff includes the §11 checklist for Claude's gate.
+
+## 2026-11-30 — Codex — Stage 2: Note 24 applied and Reset focus conflict recorded
+
+- Recorded Note 24 and inherited mobile nav bug Note 25. The 1px visibility check follows nav clicks. The en/ko count-change tests log the measured clipping.
+- Full suite reached 84 browser passes and one About hover mismatch in 26.1 minutes. All data, unit and build checks passed. Reused Note 17's pointer setup for the affected checkpoint. The focused rerun cleared that checkpoint and found a Reset focus-path difference caused by the inserted footer select.
+- Recorded Note 26 for an explicit N3 decision. The app and test changes remain local. The checkpoint contains documentation only.
+
+## 2026-11-30 — Codex — Stage 2: footer-only switch and inherited mobile nav conflict
+
+- Recorded the owner's Note 23 decision and implemented the footer-only switch locally. Removed the header-specific N3 setup and compared Japanese header geometry and nav offsets directly with app v2.
+- The build passed. Focused checks passed for desktop nav in all languages, the original desktop Glyphs sequence, and all six footer layouts. The mobile Glyphs sequence reproduces 8.8125px of clipping in both Japanese app v2 and the footer-only draft. English and Korean also exceed the 1px guard.
+- Recorded Note 24 for a decision on the inherited mobile behavior. Step 3 code and tests remain local. The documentation checkpoint archives superseded handoff text.
+
+## 2026-11-30 — Codex — Stage 2: Notes 21–22 answered; desktop nav conflict
+
+- Recorded both architect answers and implemented the named 1px nav guard and language-specific footer checks locally. All 40 i18n browser tests passed, including both viewports and all footer conditions. Added and inspected the permitted en/ko-only mute-label layout fix.
+- Full `npm test` attempt: 34 units, build and 2 build checks passed; browser reached 52 passes / 2 failures before interruption (approximately 23 minutes, no final suite duration). One unchanged glyph timeout; one genuine 7.578125px Japanese desktop nav clipping failure after a count increase.
+- Reproduced the clipping without capture normalisation and compared app v2/current screenshots. Recorded Note 23 because its fix needs Japanese layout or scrolling-behavior authorization. No additional tolerance or app behavior change made.
+- All step-3 code/tests remain local and uncommitted; steps 4–5 have not started. This checkpoint contains documentation only. Archived replaced next-assignment lines verbatim; diagnostic browsers/servers closed.
+
+## 2026-11-28 — Codex — Stage 2: Note 20 answered; strict mobile layout conflicts
+
+- Recorded the architect's Note-20 approval, relayed by the owner. Added strict phone footer geometry and 16px gap checks for ja/en/ko to the local step-3 draft.
+- Full `npm test` attempt: 34 unit tests and 2 build checks passed, build had zero warnings; browser reached 47 passes and 2 reproducible layout failures before interruption (approximately 14 minutes, no completed-suite duration). No test timeout or tolerance changed.
+- Retained app-v2 fractional nav clipping, proven identical on both Japanese pages; documented the conflict with the strict visibility guard as Note 21. Documented the Korean footer's additional row/31.1875px height increase as Note 22, with inspected screenshots and geometry measurements.
+- Stopped under the owner's conflict rule; all step-3 implementation remains local and uncommitted. No steps 4–5 work, new dependency, setting or original app-style change. Archived replaced next-assignment text verbatim; diagnostic browsers/servers closed.
+
+## 2026-11-28 — Codex — Stage 2: option C implemented locally; footer movement report
+
+- Recorded the owner's option C and Claude's specification under Note 19 with the requested 2026-11-27 answer date. Added synchronized responsive header/footer switches, the N3 extension and requested tests to the local draft.
+- 34 unit tests and the build passed. A visible Japanese phone comparison shows unchanged header/main/footer dimensions and no additional wrapping, but Reset moves 99px right to accommodate the inserted switch. Saved and inspected before/after screenshots.
+- Stopped under the owner's explicit movement condition and recorded Note 20 for confirmation of that displacement. Kept all step-3 code uncommitted; no full test run or later step started. Archived the replaced next-assignment line verbatim.
+
+## 2026-11-27 — Codex — Stage 2: Note 18 answered; mobile visibility guard
+
+- Recorded Claude's approved N3 scroll alignment, logging and added visibility guard under Note 18 and Test-harness additions. Implemented them in the local draft.
+- The focused mobile Cards checkpoint failed the new guard before any normalisation: a 104.625 px button cannot fit in a 98.53125 px nav. Recorded Note 19 to request a permitted mobile switch-spacing adjustment; kept the guard strict and made no layout change.
+- Closed the idle Settings window gracefully. Kept step-3 implementation uncommitted; no full test rerun or later step started. This documentation-only stop archives the replaced next-assignment line verbatim.
+
+## 2026-11-27 — Codex — Stage 2: Note 17 answered; mobile scroll clarification
+
+- Recorded Claude's Note-17 approval and standing test-input rule, relayed by the owner. Added the approved neutral-pointer setup and guard to the local draft; the guard passed throughout the full run.
+- `npm test`: 34 unit tests and 2 build checks passed; browser 57 passed / 4 failed (25.7 min). One unchanged timeout and three mobile header-only pixel differences remain. A diagnostic proved the latter are nav horizontal offsets retained after N3; matching offsets passed all three complete checkpoints (39.7 s).
+- Recorded Note 18 requesting an explicit N3 extension for that scroll normalisation. All step-3 code remains local and uncommitted; this is documentation only. Archived the replaced next-assignment line verbatim.
+
+## 2026-11-26 — Codex — Stage 2: Note 16 answered; N3 hover clarification
+
+- Recorded Claude's exact N5 comparison under Note 16, relayed by the owner, and resumed the saved step-3 draft.
+- Draft validation: 34 unit tests and 2 build checks passed; all 25 new language browser tests passed. Japanese glyph parity exposed hover displacement when N3 hides the switch. A temporary probe proved a full matching glyph snapshot with both pointers at `(0, 0)` (1 test, 37.5 s).
+- Recorded Note 17 to request explicit authorisation for that test-input setup under §8.2's strict helper-change boundary. Kept all step-3 code local and uncommitted; this is a documentation-only stop. Archived the replaced next-assignment line verbatim.
+
+## 2026-11-26 — Codex — Stage 2: N5 clarification stop
+
+- Recorded Open note 16: N5's wording says to normalise the new logo and descendant tags to DIV, but the unchanged baseline child is SPAN. Asked Claude to confirm root-only tag normalisation and subtree cursor exclusion, the current step-2 implementation.
+- Step 2 is committed and pushed as `7e81d50`, with all 36 browser tests passing (17.1 min). Preserved the uncommitted step-3 implementation and tests locally; no step-3 code or new normalisation is included in this documentation-only stop. Archived the replaced next-assignment line verbatim.
+
+## 2026-11-26 — Codex — Stage 2 step 2: i18n core
+
+- Added approved en/ja/ko catalogs, language resolution, static markers and their strict build checks, deferred data loading, and the §8.2 Japanese parity normalisations. Applied architect Note 14's intermediate overview-key exemption and placeholder correction.
+- `npm test` passed: 34 unit tests, 2 build checks and 36 browser tests (17.1 min). Build has zero warnings. The 114 original Japanese app values remain unchanged; no dependency or original app CSS changes.
+
+## 2026-11-26 — Codex — Stage 2 step 1: module split
+
+- Recorded Claude's answers to HANDOFF Notes 14–15, relayed by the owner, and resumed implementation.
+- Split the app into shared state, model instance, view, UI, navigation, keyboard and footer modules. Made translated readings and labels late-bound and added a state-preserving re-render entry point. Renamed the Chinese reading token to avoid the inherited Stage 1 translation-helper collision, restoring app-v2 behavior.
+- No tests, HTML, public assets, Vite files, original app styles or dependencies changed. Final `npm test`: 20 unit tests, 2 build checks and all 36 browser tests passed (browser: 16.6 min). An earlier run had one snapshot timeout; tests and limits stayed unchanged. Supplemental checks proved all 12,508 formatted word readings equal Stage 1 and Chinese passage/word-sheet parity equals app v2.
+
+## 2026-11-26 — Codex — Stage 2: specification clarification stop
+
+- Verified the requested branch setup at clean HEAD `6aa2a2d` and the required Git email in `kanjibridge-app`; left the sibling source repository unchanged.
+- Read the assigned documents and recorded HANDOFF Open notes 14–15: the step-2 all-keys-used requirement precedes the step-4 overview, and the prescribed select markup lacks the placeholder required by the strict marker check.
+- Stopped under the owner's explicit conflict rule before implementation. No app, test, dependency, setting or architect-owned specification changed. No tests or screenshots run. Archived the replaced HANDOFF next-assignment line verbatim.
+
+## 2026-11-26 — Claude — Stage 2: owner's answers recorded (D22–D27, ★ strings)
+
+- Recorded the owner's answers. P8–P13 are all (a), now D22–D27 (D19 superseded, D15 partly, D11 refined). The ★ strings are decided: 10 keys / 12 cells changed, listed in `docs/STAGE2_STRINGS.md` §5 ("Kanji Bridge" in en/ko, ko 거짓 짝, en Glyphs / ko 글자형, ko 힌트 표시). The other rows are reviewed on the screenshots at the gate. The STAGE2_SPEC start condition is met. HANDOFF: owner answers, status, and next assignment Codex — Stage 2; replaced text moved verbatim to the archive. Docs only.
+
+## 2026-11-26 — Claude — Stage 2: specification, strings draft and proposals P8–P13
+
+- New `docs/STAGE2_SPEC.md`, the Codex assignment. Step 1 is the module split with no visible change (Open note 10). Then come the run-time language system (bundled locale files, `data-i18n` markers, `kb_lang`, `?lang=`, data loaded after the language is applied), the switch, the logo link, the notice and the per-language overview pages with generated screenshots. Also: tests (ja parity against app v2 with the declared normalisations N1–N7, i18n behaviour, review screenshots, overview, build) and the Stage 2 Done-when list. Adding a language takes one locale file.
+- New `docs/STAGE2_STRINGS.md`: the glossary, the style rules and all 130 keys in ja/en/ko for the owner's review (Open note 6 applied). The ja column was checked by script against `src/i18n/ja.json`.
+- DECISIONS: D21 (the domain is not part of Stage 2; owner's assignment). Open proposals P8–P13 with Claude's recommendations.
+- HANDOFF: status, rules, Open notes 6/10/12 annotated, new Open note 13 (`kb_lang` and `profiles.ui_lang`), the finished owner-steps section reduced to a pointer (A11 and A13 kept), and the next assignment. Replaced text was moved verbatim to `docs/HANDOFF_ARCHIVE.md`. Docs only.
+
+## 2026-11-26 — Claude — Stage 1 gate 1B: item 13 PASS on production; Stage 1 complete
+
+- Checked production from `main` at `fa4bc35` (the merge of PR #1; its tree equals `06e9518`). `build-and-test` and the Cloudflare Pages check run are green. `https://kanjibridge-app.pages.dev` serves `/` and `/app/` byte-identical to a local build, the `/app` → `/app/` 308, the pinned `data.js` and the four attribution files; no `{{`. 0 console and page errors in all five views (Chromium, network on). The temporary script was deleted.
+- GATES: item 13 section, table row and "Stage 1 gate: PASS". HANDOFF: status and the owner's merge report. Replaced text was moved verbatim to `docs/HANDOFF_ARCHIVE.md`. Docs only.
+
 ## 2026-11-25 — Claude — Stage 1 gate 1B: items 11–12 PASS, item 13 after the merge
 
 - Checked the Cloudflare Pages preview of `b54d8f0` (`https://stage1-foundation.kanjibridge-app.pages.dev`). Both pages, the `/app` → `/app/` 308 redirect, the pinned `data.js` hash and the four attribution files are correct. No `{{`. The served HTML is byte-identical to a local build. 0 console and page errors with the network on. All five views are byte-identical screenshots to the published kanji-bridge app, using the same seeded `Math.random`. Unseeded, only the random rules example differed. CI and the Cloudflare check run on `b54d8f0` were green (read from the public GitHub API). The temporary script was deleted. The screenshots stay outside the repository.
