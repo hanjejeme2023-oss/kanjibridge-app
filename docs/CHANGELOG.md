@@ -2,6 +2,11 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-11-30 — Codex — Stage 2 gate fix: G2-F1 and Note 29 complete
+
+- Fix `991f77c`: baseline-conditional Japanese desktop bounds, unchanged strict en/ko checks, symmetric parity screenshot retries, and uniform overview settling. All 15 single-run images opened: no stale inactive-nav highlight. Fourteen reproduce exactly; Japanese Glyphs has Claude's explicit Windows text-edge antialiasing exemption, with no test tolerance added.
+- Full npm test: 34 unit tests (4.08 s), build (164 ms), 4 build checks (400 ms), 94 browser tests (26.3 min); 26 min 28.43 s wall time, no failure or timeout. CI build-and-test green (16 min 50 s; browser step 15 min 55 s) and Cloudflare Pages green on the fix. Recorded API evidence and archived superseded HANDOFF text. Next: Claude gate 2A attempt 2 and 2B.
+
 ## 2026-11-30 — Codex — Stage 2 gate fix G2-F1 and Open note 29 complete
 
 - Retained strict Japanese header parity with app v2; made Japanese absolute desktop bounds conditional on the baseline and logged ja i18n measurements. Strict en/ko checks remain. Both screenshot retries use rawSnapshot.

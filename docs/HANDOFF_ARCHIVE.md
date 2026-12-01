@@ -554,3 +554,9 @@ After that, **Claude** re-runs part 2A: the G2-F1 diff, a full local `npm test`,
 Next: Codex — Stage 2 gate fix G2-F1
 
 End of archived superseded assignment.
+
+## 2026-11-30 — Codex — from 991f77c, CI-pending status
+
+
+
+**G2-F1 — DONE locally; CI confirmation pending push.** The Japanese desktop nav assertion depended on this PC's fonts (attempt 1 CI red).
