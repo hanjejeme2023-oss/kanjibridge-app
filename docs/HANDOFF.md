@@ -192,6 +192,8 @@ From `docs/STAGE1_INVENTORY.md` §6. Each line names the stage it belongs to. St
 ## Stage 3 progress
 
 - **2026-12-01, Claude:** Part A (Stage 2 item 15) done: PASS. Branch `stage3-learning` created from `origin/main` (`5cb96b9`).
+- **2026-12-01, Claude:** `docs/STAGE3_DESIGN_NOTES.md` added (SRS-1 … SRS-23, English).
+- **2026-12-01, Claude:** measurements and trials done (D32 (3)), in a throwaway clone outside the repo (`C:\Users\Anna Tran\kb-stage3-scratch\kbapp`, scripts in `s3/`). 102 mock screenshots and a legend (`README.txt`) are in `C:\Users\Anna Tran\kb-stage3-shots\`. Results feed `docs/STAGE3_SPEC.md` §2 ("Measured facts"). Headlines: ts-fsrs **5.4.2** (MIT, no dependencies, FSRS-6, 21 parameters, +6.4 kB gzip); ts-fsrs 6.x defaults to FSRS-7 and depends on a BSD-3-Clause package. One heavy year (10 new/day in both languages, with listening cards) needs about 2.4 M characters of localStorage in the compact format, against about 5.2 M available. The header count is hidden at ≤760 px since app v2. `freq_vi` alone gives a poor order (obscure words first). The Note 25 fix prototype leaves ≤0.94 px.
 
 ## Step 3 implementation evidence
 
