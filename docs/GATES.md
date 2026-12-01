@@ -239,6 +239,8 @@ The script closed its context and the browser; afterward no headless Chromium pr
 | Part | Date | Commit | Result |
 |---|---|---|---|
 | 2A | 2026-11-30 | `8eb24c0` | **FAIL** (attempt 1): CI `build-and-test` is red on `8eb24c0` (item 2). One test fix for Codex (G2-F1 in HANDOFF). No app defect found. Items 1, 3–8 and 10–12 pass; item 9 passes except two layout tests that timed out on battery power (repeat at attempt 2). Part 2B not started. |
+| 2A | 2026-11-30 | `e896550` | **PASS** (attempt 2): G2-F1 and Note 29 verified; no app change since `8eb24c0`; local `npm ci && npm test` green; CI green on `991f77c` and `e896550`; item 9's two layout tests pass with `vi.json` on AC power. |
+| 2B | 2026-11-30 | `e896550` | **Items 13–14 PASS; item 15 after the merge.** The preview serves exactly a local build of `e896550`, with 0 errors; the owner approved the wording and the look. |
 
 ## Stage 2 gate, part 2A, attempt 1 (Claude, 2026-11-30): FAIL
 
@@ -294,3 +296,78 @@ The fix is G2-F1 in HANDOFF (tests only).
 ### Result
 
 **FAIL** (first attempt). The app shows no defect: locally every test passes, the strings match the approved table, parity holds with exactly the approved normalisations, and the probes, overview pages, screenshots and security checks are clean. The only failing criterion is CI (item 2), caused by a test assertion that depends on the fonts of this PC. Codex fixes only G2-F1. Then Claude re-runs 2A (CI on the fix commit, the changed test diff, a full local `npm test`, and the two item 9 layout tests with a temporary `vi.json`, on AC power) and continues with 2B. A second FAIL of 2A goes to the owner.
+
+## Stage 2 gate, 2A attempt 2 and 2B (Claude, 2026-11-30): 2A PASS, 2B items 13–14 PASS
+
+- **Reviewer:** Claude (Claude Code), on the owner's PC.
+- **Commit checked:** `stage2-languages` at `e896550` (after `git fetch`, `git switch` and `git pull --ff-only`: local = `origin/stage2-languages`, working tree clean). Pull request #2.
+- **Environment:** Node v24.19.0, npm 11.17.0, Playwright 1.65.1 (Chromium), Windows 11, 8 GB RAM, **on AC power** (checked). Before the full run free memory was 1.46–1.55 GB, so the owner closed applications (1.9 GB, then 3.0 GB at the start).
+- **Order of runs (one heavy job at a time):** diff review → image review → `npm ci && npm test` → CI read → item 9 in a temporary worktree → one local probe (Note 29) → preview checks (curl, then one browser run). The first attempt to start `npm test` wrote its log inside `test-results/`; the redirect failed and nothing ran. It was restarted with the log in the session scratchpad. The worktree (in the scratchpad, outside the repository) and every temporary script were deleted. Every browser and server was closed (checked at the end: nothing listening on 4173, 4174 or 5173; no headless Chromium process).
+
+### What changed since attempt 1
+
+`git diff --stat 8eb24c0 e896550`: `tests/browser/i18n.spec.js`, `tests/browser/lib/parity.js`, `scripts/shots/overview.spec.js`, five overview PNGs (`en/read`, `ja/ff`, `ja/glyph`, `ja/read`, `ko/read`) and `docs/` only. No app code, strings, CSS, HTML template, Vite config, `package.json`, lockfile or CI file changed. Items 1, 3–8 and 10–12 of attempt 1 therefore still hold and were not re-run in full; item 11 was re-checked for the new images (below).
+
+### G2-F1 (tests only)
+
+| Check | Evidence | Result |
+|---|---|---|
+| `parity.js` | The Japanese header geometry and nav-offset equality with app v2 (`withCaptureSetup`) is unchanged and still runs at every checkpoint. The two absolute 1280 px checks (`scrollLeft` 0, `scrollWidth <= clientWidth`) run on the new page whenever the **baseline** meets both; otherwise one `[G2-F1]` log line with both pages' `scrollWidth`, `clientWidth` and `scrollLeft`. Comment cites G2-F1. | PASS |
+| `i18n.spec.js` | `assertNavLayout` gained a `code` argument. For **ja** at 1280 it logs the values instead of asserting; **en and ko** keep the same absolute assertion. Both call sites pass the code. | PASS |
+| Nothing else weakened | No change to `NAV_VISIBILITY_OVERFLOW_PX`, the visibility guard, normalisations, pixel rules, checkpoints, scenarios or timeouts. | PASS |
+| Local log | Every `[G2-F1]` line in Claude's run shows the Japanese nav fitting on this PC (509/509/0; Glyphs levels 501/501/0). The parity "inherited" log line never fired here, as expected with this PC's fonts. | PASS |
+
+### Open note 29 and Test-harness additions
+
+- **(a) Retries:** both screenshot retries now go through `rawSnapshot` (`normalise` false for the baseline, true for the new page), so both pages get the same repaint, two-frame wait and capture. Equality is unchanged. **PASS.**
+- **(b) Overview captures:** `scripts/shots/overview.spec.js` applies one `settleCapture` to every shot: reduced motion, fonts ready, ten stable frames of page height, row/element counts and scroll, finished animations. It runs before the scene scroll and again after the pointer moves away. Capture setup only. **PASS.**
+- **The 15 images:** Claude opened all 15 committed PNGs. They equal the `overview-stable2` run byte for byte; 14 also equal `overview-stable1`. No inactive tab carries a highlight. Each is 1280×800 and under 400 KB.
+  - **A faint blurred shape in the three Reading images** (header, x ≈ 276–330) is **not** a tab highlight. Its header pixels are byte-identical to the attempt 1 images. It sits at the same x in en, ja and ko, while the Cards tab is at x 262–363 (en), 302–408 (ja) and 328–418 (ko). A local probe (`vite preview`, Reading view scrolled as in the shot) found no nav element at x 280–300 in ja; the shape disappears when `main` is hidden and stays when the nav is hidden. It is page content seen through app v2's translucent, blurred sticky header (`background: rgba(255,255,255,.92); backdrop-filter: … blur(10px)`), visible whenever the page is scrolled. This corrects attempt 1, which called it "a faint highlight left on the Cards tab". The real run-to-run change of attempt 1 was elsewhere: the new Reading images differ from the old ones only around the footer language select (x 828–885, y 745–758).
+  - **`ja/glyph.png` exception:** the diff `playwright/.cache/stage2-gate-fix/ja-glyph-stable-diff.png` (706 pixels, max channel delta 64) shows only outlines of text and glyphs: the logo text, a few small text marks, and the strokes of 愛, 八 and 爸 in the Japanese column. No block, no tab, no layout shift; page height, rows, elements and scroll are identical. This is text-edge antialiasing as stated. **Exception confirmed.**
+- **Other Test-harness additions:** the only new entries since attempt 1 are G2-F1, Note 29(a) and Note 29(b), checked above. None weakens a check. HANDOFF has no "Questions for Claude" section, so there is nothing to answer.
+
+### Item 2: tests and CI
+
+- **This PC, `e896550`:** `npm ci`: 38 packages, 0 vulnerabilities. `npm test`: **exit 0**; 1,451 s (24 min 11 s) wall clock including `npm ci`.
+  - `check:data`: "Imported data and baseline files match DATA-MANIFEST.json."
+  - `test:unit`: **7 files, 34 passed** (3.53 s).
+  - `build`: 39 modules, built in 146 ms, **no warning or notice**.
+  - `test:build`: **4 passed**; built app JavaScript 64,060 bytes (as at attempt 1).
+  - `test:browser`: **94 passed in 24.0 min** (1 worker; 0 failed, 0 skipped, 0 flaky, no timeout).
+- **CI** (public GitHub API `/repos/hanjejeme2023-oss/kanjibridge-app/commits/<sha>/check-runs`, no login):
+  - `991f77c`: `build-and-test` **success** (2026-12-01 01:54:23 → 02:11:13 UTC, run `46556975371`, event `pull_request`); "Cloudflare Pages" **success** (deployment `https://18d3951d.kanjibridge-app.pages.dev`).
+  - `e896550`: `build-and-test` **success** (02:14:11 → 02:35:18 UTC, run `46559509517`, event `pull_request`); "Cloudflare Pages" **success** (deployment `https://f13d908f.kanjibridge-app.pages.dev`).
+  - So the en and ko parts of "translated initial views and card back layout at 1280", which never ran in CI before, now pass in CI with their strict checks.
+- **Later docs-only commits:** this gate commit changes only `docs/` and `PROMPT.md`, so the evidence above still applies to it. Its own CI run is checked by the **owner** before merging PR #2: `build-and-test` must be green on the last commit of the pull request.
+- **Result: PASS.**
+
+### Item 9: the two layout tests with a temporary `vi.json`
+
+A temporary worktree at `e896550` in the session scratchpad (`npm ci`, 0 vulnerabilities) got `src/i18n/vi.json`: a copy of `en.json` in which only `meta.native_name` ("Tiếng Việt"), `meta.html_lang` ("vi") and `meta.number_locale` ("vi-VN") differ (checked by script). `npm run build` passed with no warning; `dist/vi/index.html` was generated, and the app JavaScript contains "Tiếng Việt". On AC power with 3.1 GB free, `npx playwright test tests/browser/i18n.spec.js -g "translated initial views and card back layout"` → **2 passed** (2.1 min): 1280 in 1.0 min, 390 in 59.6 s, with the unchanged 180 s timeout. The other item 9 checks passed at attempt 1. The worktree was removed (`git worktree remove`, `git worktree prune`); nothing was committed. **Result: PASS** (item 9 complete).
+
+### Part 2A result
+
+**PASS** (attempt 2). Items 1–12 all pass.
+
+### Part 2B
+
+**Item 13: preview** (`https://stage2-languages.kanjibridge-app.pages.dev`, network on). It is the deployment of the latest commit: the branch URL and `https://f13d908f.kanjibridge-app.pages.dev` (the Cloudflare check run on `e896550`) serve the same bytes, and those equal the local `dist/` that Claude's `npm test` built from `e896550`.
+
+| Check | Evidence | Result |
+|---|---|---|
+| `/`, `/ja/`, `/ko/`, `/app/` | 200 `text/html`; each byte-identical to `dist/index.html`, `dist/ja/index.html`, `dist/ko/index.html`, `dist/app/index.html` (SHA-256 `a742f5d6…`, `42bf14c1…`, `c210160e…`, `ddbbfc69…`); no `{{` | PASS |
+| Redirects | `/ja` → 308 `/ja/`; `/ko` → 308 `/ko/`; `/app` → 308 `/app/` | PASS |
+| `data.js` | SHA-256 `3eb99e245782a1aae7e76144bd656be9648c7b075441b70f2e1a6f7f0eb84af9` (pinned) | PASS |
+| Assets | `app-B9Q2SQ_6.js`, `app-BWWdJg1j.css`, `overview-BybKqO6t.css` byte-identical to `dist/assets/` | PASS |
+| Overview images | all 15 `/overview/<lang>/<view>.png` return 200 `image/png`, byte-identical to `public/overview/` | PASS |
+| Browser (Chromium, 1280×800, one context) | `/`, `/ja/`, `/ko/`: correct `<html lang>` and title, 5/5 images loaded. `/app/?lang=en`, `ja`, `ko`: correct `lang`, `?lang` removed from the URL, `kb_lang` stored, all five views clicked, localized tab names with counts `4,051` / `8` / `1,242` / `80` / `2,164`, no `undefined`/`NaN`/`[object`/`{{` in the text | PASS |
+| Switch remembered | Footer switch to ko: `lang` ko, nav `카드`, `kb_lang` `"ko"`; after a reload still ko, the switch shows ko, the logo goes to `/ko/`. Switch to ja and reload: ja (`カード`). | PASS |
+| Errors and hosts | **0** console errors, **0** page errors, no response ≥ 400. Hosts: the preview origin, `fonts.googleapis.com`, `fonts.gstatic.com` only. | PASS |
+
+**Item 14: wording.** The owner opened the preview on a computer and on an iPhone (2026-11-30 15:33, through the claude.ai chat) and approved the wording and the look, with nothing to change. This includes the footer effects of HANDOFF Notes 20 and 22 (D31). Recorded in HANDOFF "Owner answers". No wording changed, so items 3–4 need no re-check. **PASS.**
+
+**Item 15: production**, after the owner merges PR #2 (next Claude session, as Stage 1 item 13).
+
+### Result
+
+**2A PASS (attempt 2). 2B items 13–14 PASS; item 15 after the merge.** No app defect found. The owner merges PR #2 once `build-and-test` is green on its last commit. Then Claude checks production (item 15), and Stage 2 is complete.

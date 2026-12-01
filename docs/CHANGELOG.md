@@ -2,6 +2,11 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-11-30 — Claude — Stage 2 gate: 2A PASS (attempt 2), 2B items 13–14 PASS; D28–D32
+
+- Gate 2A attempt 2 on `e896550`: G2-F1 and Note 29 verified with no weakened check; full local `npm ci && npm test` green (94 browser tests, 24.0 min); CI green on `991f77c` and `e896550`; item 9's layout tests pass with a temporary `vi.json`. 2B: the preview equals a local build of `e896550` with 0 errors; the owner approved the wording and the look. Item 15 follows the merge of PR #2.
+- Recorded owner decisions D28–D32 (stage order, footer-only switch, inherited tab clipping fixed in Stage 3, footer layout, way of working). Renumbered the future stages in `PROMPT.md` and the Open notes (Stage 3 = learning system, 4 = sign-in and sync, 5 = launch). Added Open note 30 (known data problem). Repaired Open note 9, whose quoted error had status text pasted into it.
+
 ## 2026-11-30 — Codex — Stage 2 gate fix: G2-F1 and Note 29 complete
 
 - Fix `991f77c`: baseline-conditional Japanese desktop bounds, unchanged strict en/ko checks, symmetric parity screenshot retries, and uniform overview settling. All 15 single-run images opened: no stale inactive-nav highlight. Fourteen reproduce exactly; Japanese Glyphs has Claude's explicit Windows text-edge antialiasing exemption, with no test tolerance added.

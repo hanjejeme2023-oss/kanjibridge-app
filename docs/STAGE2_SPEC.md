@@ -282,6 +282,8 @@ No other file changes. Not part of Stage 2: whether a vi UI also needs vi conten
 
 ### 5.1 The language switch (P9 = (a), recommended)
 
+*Placement superseded by D29 (2026-11-30; HANDOFF Notes 19 and 23): the switch is `#lang-footer` in the app footer, between About and Reset, at every width. There is no header switch. The rest of this section is kept as the record.*
+
 - A native `<select id="lang">` with one `<option value="<code>">` per locale. Each option's text is that locale's `meta.native_name` (English, 日本語, 한국어), and the option has `lang="<code>"`.
 - Options are created by `applyLanguage(…, { initial: true })` from `LOCALES`. The static HTML has an empty `<select>`.
 - Its accessible name comes from `data-i18n-attr="aria-label=header.lang_label"`.
