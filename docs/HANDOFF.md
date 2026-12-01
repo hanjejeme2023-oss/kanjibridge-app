@@ -10,7 +10,11 @@ Read `PROMPT.md` first, then this file. Do **one** assignment for your role. The
 
 **Archive rule:** text removed from this file is moved **verbatim** to `docs/HANDOFF_ARCHIVE.md` **in the same commit**, under a heading with the date, the author and the commit it was taken from. Nothing is reworded on the way. Never drop an open problem, a note for a later stage or a rule that is still valid. Those stay here until they are done.
 
-## Current status (2026-11-30)
+## Current status (2026-12-01)
+
+**Stage 2 item 15 (production): PASS. Stage 2 is complete** (Claude, 2026-12-01; evidence in `docs/GATES.md`, "Item 15: production"). The owner merged PR #2 as `5cb96b9`. CI `build-and-test` and "Cloudflare Pages" are green on it. `https://kanjibridge-app.pages.dev` `/`, `/ja/`, `/ko/`, `/app/` and their hashed assets are byte-identical to a local build of `5cb96b9`. In Chromium at 390, 768 and 1280 px, the switch is in the footer, `kb_lang` survives a reload, and there are 0 console errors.
+
+**Stage 3 (learning system):** in progress on branch `stage3-learning` (from `5cb96b9`). See "Stage 3 progress" below.
 
 **Stage 2 gate 2A: PASS (attempt 2), and 2B items 13–14: PASS** (Claude, 2026-11-30, commit `e896550`, PR #2). Details are in `docs/GATES.md` ("Stage 2 gate, 2A attempt 2 and 2B").
 - **2A:** only tests, the overview capture script, 5 overview images and docs changed since `8eb24c0`; no app code, strings, CSS, configuration or CI. G2-F1 and Note 29 are done as specified, and no check was weakened. Claude's full `npm ci && npm test` on `e896550` passed (34 unit, 4 build checks, 94 browser tests in 24.0 min; 24 min 11 s total; no build warning). CI `build-and-test` and "Cloudflare Pages" are green on `991f77c` and `e896550`. Item 9's two layout tests passed with a temporary `vi.json` on AC power.
@@ -183,6 +187,12 @@ From `docs/STAGE1_INVENTORY.md` §6. Each line names the stage it belongs to. St
 
 30. **Known data problem (vi-prep D0, recorded 2026-11-30; owner decision pending).** In the pinned `data.js`, some words carry the meaning of a different word (example: 公正 công chính has the meaning 「公共事業」). How many is not known yet. Whether to import the data fixed in vi-prep is the owner's decision, because it changes the pinned `data.js` commit (PROMPT §2; Stage 1 pin `59156e1`). It is decided together with the data format, when vi-prep and the data shape are settled (around 2026-12-21). No app or data change until then.
 
+31. **Build quirk (Claude, 2026-12-01; no effect on users or CI).** `vite/i18n-html.js` treats any HTML file whose path ends in `/app/index.html` as the app page. In a clone whose own folder is named `app`, the overview `…/app/index.html` matches too, and `npm run build` fails with "i18n text marker/placeholder mismatch: header.logo_text". Workaround: do not name the clone folder `app`. A fix (compare the path relative to the Vite root) is a build-only change with no visible effect; Codex may make it in Stage 3 and record it.
+
+## Stage 3 progress
+
+- **2026-12-01, Claude:** Part A (Stage 2 item 15) done: PASS. Branch `stage3-learning` created from `origin/main` (`5cb96b9`).
+
 ## Step 3 implementation evidence
 
 - The sole native language select is in the footer at every width. It uses the approved label marker and placeholder, preserves focus and scroll during switching, and writes the current locale only for an explicit choice. Hidden cached labels are refreshed without starting rounds or writing progress.
@@ -288,7 +298,7 @@ Owner answers (2026-11-30 15:33, relayed to Claude through the claude.ai chat; r
 | 12. Security scope | **Local pass.** Pinned assets and the dist scan passed. Dependencies and the lockfile are unchanged. URL language input is looked up as a locale code. No new host, cookie or analytics. |
 | 13. Preview | **PASS (gate 2B, Claude).** The preview serves a byte-identical build of `e896550`; 0 console and page errors; the switch works and is remembered. |
 | 14. Wording approval | **PASS.** The owner approved the wording and the look on 2026-11-30 ("Owner answers"). |
-| 15. Production | **Pending owner merge and Claude verification.** Compare production with the approved preview. |
+| 15. Production | **PASS (Claude, 2026-12-01).** Production serves a byte-identical build of the merge commit `5cb96b9`; CI green; 0 console errors; footer switch and `kb_lang` checked at 390/768/1280 (`docs/GATES.md`). |
 
 **Gate status (Claude, 2026-11-30, 2A attempt 1 on `8eb24c0`):** items 1, 3–8 and 10–12 **PASS**; item 9 **PASS** except two layout tests that timed out on battery power (repeat at attempt 2); item 2 **FAIL** (CI red, G2-F1); items 13–15 not started. Evidence: `docs/GATES.md`.
 

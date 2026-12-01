@@ -371,3 +371,17 @@ A temporary worktree at `e896550` in the session scratchpad (`npm ci`, 0 vulnera
 ### Result
 
 **2A PASS (attempt 2). 2B items 13–14 PASS; item 15 after the merge.** No app defect found. The owner merges PR #2 once `build-and-test` is green on its last commit. Then Claude checks production (item 15), and Stage 2 is complete.
+
+### Item 15: production (Claude, 2026-12-01)
+
+The owner merged PR #2 as `5cb96b9` (`5cb96b9701c56935a08713ac0334597e58153f1a`). Production: `https://kanjibridge-app.pages.dev`.
+
+| Check | Evidence | Result |
+|---|---|---|
+| CI on `5cb96b9` | Public API `/commits/5cb96b9/check-runs` (no login): `build-and-test` **completed/success** (2026-12-01 03:37:00 → 03:54:19 UTC, run `46569818523`); "Cloudflare Pages" **completed/success** (deployment `https://32a31a01.kanjibridge-app.pages.dev`) | PASS |
+| Production equals `5cb96b9` | Throwaway clone outside the repo, `npm ci`, `npm run check:data` (match), `npm run build` (no warning). Production `/`, `/ja/`, `/ko/`, `/app/` are **byte-identical** to `dist/index.html`, `dist/ja/index.html`, `dist/ko/index.html`, `dist/app/index.html`. Hashed assets `overview-BybKqO6t.css`, `app-BWWdJg1j.css`, `app-B9Q2SQ_6.js` are referenced by both and byte-identical. `/app/data.js` SHA-256 `3eb99e24…84af9` (pinned). | PASS |
+| Browser (Chromium headless, network on, 390×844, 768×1024, 1280×800) | `/`, `/ja/`, `/ko/`: 200, `<html lang>` en/ja/ko, localized titles. `/app/` loads (`Today 20 · Learned 0/6983`). The language select `#lang-footer` is inside `<footer>` and visible at all three widths; no select in the header; options English / 日本語 / 한국어. Switching to ja, ko, en stores `kb_lang` and survives a reload (`lang`, select value and nav text `カード 4,051` / `카드 4,051` / `Cards 4,051`). **0** console errors and **0** page errors at every width. | PASS |
+
+**Result: item 15 PASS. Stage 2 is complete.** Scratch script: `C:\Users\Anna Tran\kb-stage3-scratch\kbapp\s3\prod-check.mjs` (outside the repo, not committed).
+
+Side finding (no effect on users or CI): the build's app-page check (`vite/i18n-html.js`) recognises the app page by a file name ending in `/app/index.html`. If the repository is cloned into a folder named `app`, the overview's `…/app/index.html` also matches and the build fails with "i18n text marker/placeholder mismatch: header.logo_text". The clone was renamed to `kbapp` and built normally. Recorded as HANDOFF Open note 31.

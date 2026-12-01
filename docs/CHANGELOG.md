@@ -2,6 +2,10 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-01 — Claude — Stage 2 item 15 PASS; Stage 3 started
+
+- Stage 2 gate item 15 (production): CI green on the merge commit `5cb96b9`; production byte-identical to a local build of it; footer switch, `kb_lang` after reload and 0 console errors checked at 390/768/1280. Stage 2 is complete. Branch `stage3-learning` created. Open note 31 (build quirk when the clone folder is named `app`).
+
 ## 2026-11-30 — Claude — Stage 2 gate: 2A PASS (attempt 2), 2B items 13–14 PASS; D28–D32
 
 - Gate 2A attempt 2 on `e896550`: G2-F1 and Note 29 verified with no weakened check; full local `npm ci && npm test` green (94 browser tests, 24.0 min); CI green on `991f77c` and `e896550`; item 9's layout tests pass with a temporary `vi.json`. 2B: the preview equals a local build of `e896550` with 0 errors; the owner approved the wording and the look. Item 15 follows the merge of PR #2.
