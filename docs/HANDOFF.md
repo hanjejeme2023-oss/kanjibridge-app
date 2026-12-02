@@ -417,7 +417,8 @@ The fix list is in `docs/STAGE3_GATE.md`. The owner answered GQ1–GQ4 on 2026-1
   - **Older commits still contain the path; owner decides later.** Git history was not rewritten.
 - **Time limit of the browser tests (§16):** `playwright.config.js` now allows 10 minutes per test on a PC and still 3 minutes in CI. Reason: on this PC on battery, 5 older tests need 3.4 to 5.9 minutes (`docs/STAGE3_GATE.md`, A). No check, tolerance, normalisation or checkpoint changed.
 - **Full `npm test`:** passed on 2026-12-02, 15:41–16:38 (56 min 24 s), on the code of `8eb8bc8` plus the time-limit line: data check, 232 unit tests, build, 4 build checks, 151 browser tests (55.6 min); 0 failed, 0 skipped. The PC was on battery for at least the start of the run (31 %) and on the charger at its end (15 %). The slowest tests took 3.0 min (`i18n.spec.js` at 1280 px and P1-35..40), so the old limit of 3 minutes was at its edge. One run only; the gate does two.
-- **CI:** green on `8eb8bc8` (`build-and-test` 20:42:51Z–21:04:06Z = 21 min 15 s, limit 30; "Cloudflare Pages" success). The browser step took 18.3 min (18.6 at the gate; §13.5 allows about 22). The commits after it change only the time limit for a PC and docs; the builder checks CI on the last one before the report.
+- **CI:** green on `8eb8bc8` (`build-and-test` 20:42:51Z–21:04:06Z = 21 min 15 s, limit 30; "Cloudflare Pages" success). The browser step took 18.3 min (18.6 at the gate; §13.5 allows about 22). Also green on `9555c73` (only the time limit for a PC and docs changed), but slow: `build-and-test` took 27 min, the browser step 26.4 min.
+- **Open question BQ1 (owner or architect): the 30-minute limit of the CI job.** The same browser tests took 18.3 min on `8eb8bc8` and 26.4 min on `9555c73`. Nothing that runs in CI changed between them, so the likely cause is the speed of the GitHub machine (not proven). 26.4 min is over the budget of §13.5 (about 16 + 6 min), and a slower run could be stopped at 30 minutes although no test fails. **Recommendation:** raise `timeout-minutes` of `build-and-test` from 30 to 45. No check changes. CI was not changed, because §13.5 says to ask first. Until then: if a run stops at 30 minutes, start it again.
 
 ## Owner test checklist for the Stage 3 preview (オーナー用チェックリスト)
 
@@ -444,6 +445,7 @@ The fix list is in `docs/STAGE3_GATE.md`. The owner answered GQ1–GQ4 on 2026-1
 1. **Claude (fresh session, not the builder):** gate attempt 2 on the last commit of `stage3-learning`. Check G3-F1 to G3-F10 and D49–D53 again, and run the full `npm test` **twice with the PC plugged in**.
 2. **Owner:** now that G3-F1 is fixed, export the real study records (`kb_srs` and the other `kb_*` keys) from the browser on the production site, for a real-data check of the migration (§14 item 7). Give the file to the gate session. Never commit it: it is personal data and the repository is public.
 3. **Owner:** go through the checklist above on the preview, and look at the review screenshots (`test-results/stage3-shots/`, 72 pictures of the last full run on this PC).
-4. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
+4. **Owner or architect:** answer BQ1 (the 30-minute limit of CI; see the end of "Stage 3 gate fixes after attempt 1").
+5. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
 Next: a fresh Claude Code session re-runs the Stage 3 gate (PC plugged in; full npm test twice)
