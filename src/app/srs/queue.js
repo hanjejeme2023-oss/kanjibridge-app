@@ -1,10 +1,10 @@
 // Today's queue per language and Together (docs/STAGE3_SPEC.md §5). Pure: no DOM access, the time is passed in.
 import { cardsOf, MINUTE } from './store.js';
 import { dayStart, nextDayStart } from './day.js';
-import { listeningOn, newPerDay } from './config.js';
+import { listeningOn } from './config.js';
 import { retrievabilityOf } from './scheduler.js';
 import { ctx, fullOrder } from './context.js';
-import { getDay, knownKeys } from './today.js';
+import { getDay, knownKeys, newPlacesLeft } from './today.js';
 
 export const REVIEW_CAP = 200; // per language per study day (§5.1 item 2, D44)
 
@@ -95,8 +95,7 @@ export function buildQueue(lang, { now, mode = 'main' } = {}) {
     out.push(item);
   }
   // A new card that was skipped or marked "Already know" does not use a place (§5.5, D47).
-  const used = ld.new.filter(newOk).length;
-  let places = Math.max(0, newPerDay(mode, lang) + ld.extra - used);
+  let places = newPlacesLeft(lang, ld, mode);
   if (places > 0) {
     for (const wordId of fullOrder(lang)) {
       if (places === 0) break;

@@ -130,14 +130,14 @@ describe('kb_srs_day reading (§3.8)', () => {
     for (const raw of ['null', '[]', '{"day":"2026-12-01"}', '{bad']) {
       env.storage.setItem('kb_srs_day', raw);
       expect(getDay(NOW)).toEqual({
-        day: '2026-12-02', zh: { new: [], extra: 0, skipped: [] }, vi: { new: [], extra: 0, skipped: [] }, ff: { batches: 0, items: [], new: [] },
+        day: '2026-12-02', zh: { new: [], extra: 0, base: 0, skipped: [] }, vi: { new: [], extra: 0, base: 0, skipped: [] }, ff: { batches: 0, items: [], new: [] },
       });
     }
   });
 
   it('drops malformed parts of today\'s record', () => {
     env.storage.setItem('kb_srs_day', JSON.stringify({ day: '2026-12-02', vi: { new: ['w0001', 5, null], extra: -2, skipped: ['w0001:zh:r', 'w0002:vi:r'] } }));
-    expect(getDay(NOW).vi).toEqual({ new: ['w0001'], extra: 0, skipped: ['w0002:vi:r'] });
+    expect(getDay(NOW).vi).toEqual({ new: ['w0001'], extra: 0, base: 0, skipped: ['w0002:vi:r'] });
   });
 
   it('treats a null known list as empty', () => {

@@ -232,6 +232,79 @@ test('completion, 5 more, the > 20 warning and practice writing nothing', async 
   } finally { await app.close(); }
 });
 
+// D53 (§6.7): the note needs "+5" and more than 20 new cards. Each row: daily number, presses of "+5", new cards, note.
+const studied = (ids) => Object.fromEntries(ids.map((id) => [`${id}:r`, [Math.floor((NOW + 5 * DAY) / 60000), 8, 5, 2, 1, 0, 0, Math.floor((NOW - 60000) / 60000)]]));
+test('the note about more reviews: the five examples of D53', async ({ browser }) => {
+  for (const [perDay, presses, total, note] of [[30, 0, 30, false], [30, 1, 35, true], [20, 1, 25, true], [10, 2, 20, false], [10, 3, 25, true]]) {
+    const first = model.SRS_ORDER.vi.slice(0, perDay);
+    const app = await openApp(browser, { storage: jsonStorage({
+      kb_auto: false, kb_srs_cfg: { v: 1, newPerDay: { main: { vi: perDay } } },
+      kb_srs_day: { day: '2026-11-24', vi: { new: first, extra: 0, skipped: [] } }, kb_fsrs_vi: studied(first),
+    }) });
+    const { page } = app, name = `${perDay} + ${presses} × 5 = ${total}`;
+    try {
+      for (let press = 0; press < presses; press += 1) {
+        await page.locator('[data-srs-act="more"]').click();
+        for (let card = 0; card < 5; card += 1) { await flip(page); await page.keyboard.press('4'); }
+      }
+      await expect(page.locator('#cardbox .done h2'), name).toHaveText(fill(ja['cards.done_title_lang'], { lang: ja['lang.vi'] }));
+      expect((await stored(page, 'kb_srs_day')).vi.new, name).toHaveLength(total);
+      await expect(page.locator('#cardbox .done', { hasText: ja['cards.more_warning'] }), name).toHaveCount(note ? 1 : 0);
+    } finally { await app.close(); }
+  }
+});
+
+test('"5 more new cards" gives 5 at the first press after the daily number was lowered (D51), and the next day goes back to the setting (D53)', async ({ browser }) => {
+  const first = model.SRS_ORDER.vi.slice(0, 10);
+  const app = await openApp(browser, { storage: jsonStorage({ kb_srs_day: { day: '2026-11-24', vi: { new: first, extra: 0, skipped: [] } }, kb_fsrs_vi: studied(first) }) });
+  const { page } = app;
+  try {
+    await page.locator('#srssettings select[data-srs-set="new"][data-lang="vi"]').selectOption('5');
+    await expect(page.locator('#cardbox .done')).toBeVisible();
+    await page.locator('[data-srs-act="more"]').click();
+    await expect(page.locator('#queueinfo')).toHaveText(/^残り 5 枚/);
+    await expect(page.locator('#cardbox .stage')).toHaveAttribute('data-card', `${model.SRS_ORDER.vi[10]}:vi:r`);
+    await page.clock.setFixedTime(new Date('2026-11-25T10:00:00+09:00'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.locator('#queueinfo'), 'the next day: 5 new cards').toHaveText(/^残り 5 枚/);
+    expect((await stored(page, 'kb_srs_day')).vi, 'nothing of "+5" is left').toMatchObject({ extra: 0, base: 0 });
+  } finally { await app.close(); }
+});
+
+test('practice mode includes listening cards and writes nothing (D52); without listening or a voice there are none', async ({ browser }) => {
+  const storage = (extra = {}) => jsonStorage({
+    kb_srs_cfg: { v: 1, newPerDay: { main: { vi: 0 } }, ...extra },
+    kb_fsrs_vi: { [`${listenId}:l`]: [Math.round((NOW + 3 * DAY) / 60000), 10, 5, 2, 3, 0, 0, Math.round((NOW - 3600000) / 60000)] },
+  });
+  const app = await openApp(browser, { storage: storage() });
+  const { page } = app;
+  try {
+    const say = model.WORD_BY_ID.get(listenId).v, before = await allStorage(page);
+    await page.locator('[data-srs-act="practice"]').click();
+    await expect(page.locator('#cardbox .stage')).toHaveAttribute('data-card', `${listenId}:vi:l`);
+    await expect(page.locator('#cardbox .stage')).toContainText(ja['cards.practice_tag']);
+    await expect(page.locator('#cardbox .stage')).toContainText(fill(ja['cards.listen_tag'], { lang: ja['lang.vi'] }));
+    expect(await spoken(page)).toEqual([say]);
+    await page.locator('#flip').click();
+    await expect(page.locator('#cardbox .rate button')).toHaveCount(2);
+    const played = (await spoken(page)).length;
+    await page.keyboard.press('1');
+    await expect(page.locator('#lplay'), 'Again: the same card, a new showing').toBeVisible();
+    expect(await spoken(page)).toHaveLength(played + 1);
+    await page.locator('#flip').click();
+    await page.keyboard.press('3');
+    await expect(page.locator('#cardbox .done')).toBeVisible();
+    expect(await allStorage(page), 'nothing is written').toEqual(before);
+  } finally { await app.close(); }
+  for (const options of [{ storage: storage({ listening: { vi: false } }) }, { storage: storage(), noVoices: true }]) {
+    const none = await openApp(browser, options);
+    try {
+      await none.page.locator('[data-srs-act="practice"]').click();
+      await expect(none.page.locator('#cardbox .done')).toBeVisible();
+    } finally { await none.close(); }
+  }
+});
+
 test('"Already know" uses no new-card place: the count stays, and it does not cause the > 20 warning (D47)', async ({ browser }) => {
   const app = await openApp(browser);
   const { page } = app;

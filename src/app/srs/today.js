@@ -2,6 +2,7 @@
 import { S } from '../storage.js';
 import { KEYS, LANGS, parseKey } from './store.js';
 import { dayKey } from './day.js';
+import { newPerDay } from './config.js';
 
 const isPlainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 const strings = (value) => (Array.isArray(value) ? [...new Set(value.filter((x) => typeof x === 'string'))] : []);
@@ -10,8 +11,8 @@ const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
 export function emptyDay(day) {
   return {
     day,
-    zh: { new: [], extra: 0, skipped: [] },
-    vi: { new: [], extra: 0, skipped: [] },
+    zh: { new: [], extra: 0, base: 0, skipped: [] },
+    vi: { new: [], extra: 0, base: 0, skipped: [] },
     ff: { batches: 0, items: [], new: [] },
   };
 }
@@ -21,7 +22,7 @@ function normalise(raw, day) {
   const out = emptyDay(day);
   for (const lang of LANGS) {
     const src = isPlainObject(raw[lang]) ? raw[lang] : {};
-    out[lang] = { new: strings(src.new), extra: count(src.extra), skipped: strings(src.skipped).filter((k) => parseKey(k)?.lang === lang) };
+    out[lang] = { new: strings(src.new), extra: count(src.extra), base: count(src.base), skipped: strings(src.skipped).filter((k) => parseKey(k)?.lang === lang) };
   }
   const ff = isPlainObject(raw.ff) ? raw.ff : {};
   out.ff = { batches: count(ff.batches), items: strings(ff.items), new: strings(ff.new) };
@@ -52,12 +53,33 @@ export function introduce(lang, wordId, now) {
   return true;
 }
 
-// §6.7: more new-card places for today.
+// New cards learned today: introduced and neither skipped nor marked "Already know" (those use no place, §5.5, D47).
+function learnedNew(lang, ld) {
+  const free = new Set([...ld.skipped, ...knownKeys()]);
+  return ld.new.filter((id) => !free.has(`${id}:${lang}:r`)).length;
+}
+
+// Today's places without "+5": the daily number, or what was already learned when "+5" was pressed, if that is more (D51).
+const regularPlaces = (lang, ld, mode = 'main') => Math.max(newPerDay(mode, lang), ld.base);
+
+// §5.1 item 5: how many more new cards may be introduced today.
+export function newPlacesLeft(lang, ld, mode = 'main') { return Math.max(0, regularPlaces(lang, ld, mode) + ld.extra - learnedNew(lang, ld)); }
+
+// §6.7: `n` more new cards for today, always (D51): also when the daily number is now lower than what was learned.
 export function addExtraNew(lang, n = 5, now) {
-  const rec = getDay(now);
-  rec[lang].extra += n;
+  const rec = getDay(now), ld = rec[lang];
+  ld.base = Math.max(ld.base, learnedNew(lang, ld) - ld.extra);
+  ld.extra += n;
   saveDay(rec);
-  return rec[lang].extra;
+  return ld.extra;
+}
+
+// §6.7, D53: "Expect more reviews from tomorrow." only when the learner added new cards with "+5" beyond the daily number
+// and more than 20 new cards were learned today in this language.
+export const NOTE_OVER = 20;
+export function moreReviewsNote(lang, now) {
+  const ld = getDay(now)[lang], learned = learnedNew(lang, ld);
+  return ld.extra > 0 && learned > regularPlaces(lang, ld) && learned > NOTE_OVER;
 }
 
 // ---- Skip today (D37) ----

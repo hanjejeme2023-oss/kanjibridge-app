@@ -22,13 +22,12 @@ import { bumpUi, cardsOf, getUi, MINUTE, parseKey, setWordFilter } from '../srs/
 import { configure, fullOrder } from '../srs/context.js';
 import { isMastered, retrievabilityOf } from '../srs/scheduler.js';
 import { runMigration } from '../srs/migrate.js';
-import { getDay, introduce } from '../srs/today.js';
+import { introduce, moreReviewsNote } from '../srs/today.js';
 import { dayKey, dayStart } from '../srs/day.js';
 import { NEW_PER_DAY_CHOICES } from '../srs/config.js';
 import { estimateDay, estimateToday } from '../srs/estimate.js';
 
 const DAY=86400000;
-const MORE_WARNING_OVER=20; // §6.7: more than 20 new cards in a day in one language
 const PRACTICE_SIZE=20;
 const LANG_ORDER=['vi','zh'];
 const TARGETS=['vi','zh','both'];
@@ -150,8 +149,8 @@ function cardExample(w,lang){const x=model.EXAMPLES.get(`${w.id}:${lang}:card`);
 
 function cardExamples(w,showVi,showZh){const rows=[showZh?cardExample(w,'zh'):'',showVi?cardExample(w,'vi'):''].filter(Boolean);return rows.length?`<div class="examples">${rows.join('')}</div>`:''}
 
-function cardTag(item){if(item.type==='l')return `<div><span style="${ST.tag}">${esc(t('cards.listen_tag',{lang:langName(item.lang)}))}</span></div>`;
-  if(state.screen==='practice')return `<div><span style="${ST.tag}">${esc(t('cards.practice_tag'))}</span></div>`;
+function cardTag(item){const tags=[item.type==='l'?t('cards.listen_tag',{lang:langName(item.lang)}):'',state.screen==='practice'?t('cards.practice_tag'):''].filter(Boolean);
+  if(tags.length)return `<div>${tags.map(text=>`<span style="${ST.tag}">${esc(text)}</span>`).join(' ')}</div>`;
   return state.target==='both'?`<div><span style="${ST.tag}">${esc(t('cards.lang_tag',{lang:langName(item.lang)}))}</span></div>`:''}
 
 function frontHead(w){return `<div class="giant han">${esc(w.j)}</div>
@@ -241,12 +240,8 @@ function bindActions(){$$('#cardbox [data-srs-act]').forEach(b=>b.onclick=()=>ac
 
 // ---------- screens ----------
 
-function moreWarning(lang){const day=getDay(now())[lang],free=new Set([...day.skipped,...knownList(lang)]); // no place used (§5.5, D47)
-  const used=day.new.filter(id=>!free.has(`${id}:${lang}:r`)).length;
-  return Math.max(used,newPerDay('main',lang)+day.extra)>MORE_WARNING_OVER}
-
 function renderDone(){const langs=langsOf(state.target),together=langs.length>1;
-  const buttons=lang=>`<div style="${ST.row}"><button class="pill dark" data-srs-act="more" data-lang="${lang}">${esc(t('cards.more_new'))}</button><button class="pill" data-srs-act="practice" data-lang="${lang}">${esc(t('cards.practice'))}</button></div>${moreWarning(lang)?`<div style="${ST.warn}">${esc(t('cards.more_warning'))}</div>`:''}`;
+  const buttons=lang=>`<div style="${ST.row}"><button class="pill dark" data-srs-act="more" data-lang="${lang}">${esc(t('cards.more_new'))}</button><button class="pill" data-srs-act="practice" data-lang="${lang}">${esc(t('cards.practice'))}</button></div>${moreReviewsNote(lang,now())?`<div style="${ST.warn}">${esc(t('cards.more_warning'))}</div>`:''}`;
   const body=together
     ?`<h2>${esc(t('cards.done_title'))}</h2><p class="sub">${esc(t('cards.done_text'))}</p>${langs.map(lang=>`<p style="margin:26px 0 0;font-weight:600">${esc(t('cards.done_title_lang',{lang:langName(lang)}))}</p>${buttons(lang)}`).join('')}`
     :`<h2>${esc(t('cards.done_title_lang',{lang:langName(langs[0])}))}</h2><p class="sub">${esc(t('cards.done_text'))}</p>${buttons(langs[0])}`;
@@ -266,9 +261,11 @@ function renderLists(){const langs=langsOf(state.target),known=langs.flatMap(lan
 
 // ---------- practice (§6.7): nothing is written ----------
 
-function practiceKeys(lang){const start=dayStart(now()),known=new Set(knownList(lang)),rows=Object.entries(cardsOf(lang))
-    .filter(([id,arr])=>id.endsWith(':r')&&arr[7]>0&&hasReading(id.slice(0,-2),lang)&&!known.has(`${id.slice(0,-2)}:${lang}:r`))
-    .map(([id,arr])=>({key:`${id.slice(0,-2)}:${lang}:r`,last:arr[7]*MINUTE,R:retrievabilityOf(arr,now())}));
+// Reading cards, and listening cards while the language has them on and has a voice (D52, §5.5).
+function practiceKeys(lang){const start=dayStart(now()),known=new Set(knownList(lang)),types=listeningOn(lang)&&pickVoice(lang)?['r','l']:['r'],rows=Object.entries(cardsOf(lang))
+    .map(([id,arr])=>({wordId:id.slice(0,-2),type:id.slice(-1),arr}))
+    .filter(({wordId,type,arr})=>types.includes(type)&&arr[7]>0&&hasReading(wordId,lang)&&!known.has(`${wordId}:${lang}:${type}`))
+    .map(({wordId,type,arr})=>({key:`${wordId}:${lang}:${type}`,last:arr[7]*MINUTE,R:retrievabilityOf(arr,now())}));
   const today=rows.filter(r=>r.last>=start).sort((a,b)=>a.last-b.last||a.key.localeCompare(b.key));
   const rest=rows.filter(r=>r.last<start).sort((a,b)=>a.R-b.R||a.key.localeCompare(b.key));
   return today.concat(rest).slice(0,PRACTICE_SIZE).map(r=>r.key)}
