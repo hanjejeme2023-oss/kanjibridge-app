@@ -10,7 +10,7 @@ import { cancelChunks, renderChunked, ensureChunk } from '../ui/chunks.js';
 import { markedTarget, intervalLabel } from './cards.js';
 import { grade, preview } from '../srs/index.js';
 import { parseKey } from '../srs/store.js';
-import { batchStatus, batchWarning, ffLearnedToday, nextBatchSize, startBatch, BATCH_SIZE } from '../srs/learn.js';
+import { batchPosition, batchStatus, batchWarning, ffLearnedToday, markGraded, nextBatchSize, startBatch, waitingCount, BATCH_SIZE } from '../srs/learn.js';
 import { updateCounts, render } from '../nav.js';
 
 function ffLine(row){const reading=row.reading?(row.meaning&&!/^（.*）$/.test(row.reading)?t('ff.reading_paren',{r:row.reading}):row.reading):'';
@@ -66,10 +66,14 @@ function ffFace(f,lang,flipped,extra=''){
 
 function ffRateRow(previews){return `<div class="rate">${['cards.rate_again','cards.rate_hard','cards.rate_ok','cards.rate_easy'].map((key,i)=>`<button class="pill" data-ff-r="${i}"><span class="key">${i+1}</span>${esc(t(key))}<small>${esc(previews?intervalLabel(previews[i]):'')}</small></button>`).join('')}</div>`}
 
-const learnWarning=()=>batchWarning(new Date(now()))?`<div style="font-size:13px;color:var(--wrong);margin-top:10px">${esc(t('ff.batch_warning'))}</div>`:'';
+const learnWarning=lang=>batchWarning(lang,new Date(now()))?`<div style="font-size:13px;color:var(--wrong);margin-top:10px">${esc(t('ff.batch_warning'))}</div>`:'';
 
-function learnButton(lang){const n=nextBatchSize(lang,model.FF,state.ffstats);
-  return n?`<div><button class="pill dark" id="ffstart" style="margin-top:16px">${esc(t('ff.learn_batch',{n:num(n)}))}</button></div>${learnWarning()}`:`<div class="sub" style="margin-top:12px">${esc(ffPool(lang).length?t('ff.all_learned'):t('ff.empty'))}</div>`}
+// "N words come back in a few minutes": every word of the language that waits for its step, also from earlier batches.
+function waitingLine(lang){const n=waitingCount(lang,now());return n?`<p class="sub">${esc(t('ff.again_soon',{n:num(n)}))}</p>`:''}
+
+function learnButton(lang){const n=nextBatchSize(lang,model.FF,state.ffstats,now());
+  if(n)return `<div><button class="pill dark" id="ffstart" style="margin-top:16px">${esc(t('ff.learn_batch',{n:num(n)}))}</button></div>${learnWarning(lang)}`;
+  return waitingCount(lang,now())?learnWarning(lang):`<div class="sub" style="margin-top:12px">${esc(ffPool(lang).length?t('ff.all_learned'):t('ff.empty'))}</div>`}
 
 function bindLearnStart(lang){const b=$('#ffstart');if(!b)return;
   b.onclick=()=>{const batch=startBatch(lang,{entries:model.FF,stats:state.ffstats,now:new Date(now()),size:BATCH_SIZE});if(!batch)return;
@@ -77,13 +81,14 @@ function bindLearnStart(lang){const b=$('#ffstart');if(!b)return;
 
 function renderFFLearn(){const box=$('#fflist'),lang=state.fflang;box.className='';
   if(!state.ffbatch||state.ffbatch.lang!==lang){
-    box.innerHTML=`<div class="done"><p class="sub" style="font-size:20px">${esc(t('ff.learned_today',{n:num(ffLearnedToday(lang,new Date(now())))}))}</p>${learnButton(lang)}</div>`;bindLearnStart(lang);return}
+    const left=nextBatchSize(lang,model.FF,state.ffstats,now());
+    box.innerHTML=`<div class="done"><p class="sub" style="font-size:20px">${esc(t('ff.learned_today',{n:num(ffLearnedToday(lang,new Date(now())))}))}</p>${left?'':waitingLine(lang)}${learnButton(lang)}</div>`;bindLearnStart(lang);return}
   const st=batchStatus(state.ffbatch.keys,now());
   if(!state.ffflipped)state.ffcur=st.next;
   if(!state.ffcur){
-    box.innerHTML=`<div class="done"><h2>${esc(t('ff.batch_done'))}</h2>${st.waiting?`<p class="sub">${esc(t('ff.again_soon',{n:num(st.waiting)}))}</p>`:''}${learnButton(lang)}</div>`;bindLearnStart(lang);return}
+    box.innerHTML=`<div class="done"><h2>${esc(t('ff.batch_done'))}</h2>${waitingLine(lang)}${learnButton(lang)}</div>`;bindLearnStart(lang);return}
   const k=parseKey(state.ffcur),f=model.FF_BY_ID.get(k.wordId);if(!f){state.ffcur=null;renderFFLearn();return}
-  const progress=`<div class="sub small" style="text-align:center;margin-bottom:14px">${esc(t('ff.batch_progress',{b:num(state.ffbatch.b),i:num(Math.min(st.total,st.graduated+1)),n:num(st.total)}))}</div>`;
+  const progress=`<div class="sub small" style="text-align:center;margin-bottom:14px">${esc(t('ff.batch_progress',{b:num(state.ffbatch.b),i:num(batchPosition(state.ffbatch)),n:num(st.total)}))}</div>`;
   box.innerHTML=`${progress}<div class="ff-card" data-ff-card="${f.id}" role="button" tabindex="0">${ffFace(f,lang,state.ffflipped,ffRateRow(state.ffprev))}</div>`;
   const card=$('[data-ff-card]');
   if(!state.ffflipped){card.onclick=flipFFCard;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flipFFCard()}};state.ffShownAt=state.ffShownAt||now()}
@@ -93,6 +98,7 @@ function flipFFCard(){if(state.ffflipped||!state.ffcur)return;state.ffRevealAt=n
 
 function rateFFLearn(index){if(!state.ffflipped||!state.ffcur)return;stopSpeech();const key=state.ffcur,k=parseKey(key);
   grade(key,index+1,{now:new Date(state.ffRevealAt),duration:(now()-(state.ffShownAt||state.ffRevealAt))/1000});
+  if(state.ffbatch)markGraded(state.ffbatch,key);
   const id=`${k.wordId}:${k.lang}`,row=state.ffstats[id]||{miss:0,ok:0};index===0?row.miss++:row.ok++;state.ffstats[id]=row;S.set('kb_ffcard',state.ffstats);
   state.ffflipped=false;state.ffcur=null;state.ffprev=null;state.ffShownAt=0;renderFF();updateCounts()}
 

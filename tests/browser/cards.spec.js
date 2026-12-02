@@ -506,21 +506,72 @@ test('False friends Learn: start screen, a batch of 10, four buttons, Again/Good
   } finally { await app.close(); }
 });
 
-test('False friends Learn: a third batch in one day shows the warning, and never blocks', async ({ browser }) => {
+test('False friends Learn: over 20 newly learned words in one day show the warning, and never block (D49)', async ({ browser }) => {
   const app = await openApp(browser);
   const { page } = app;
   try {
     await nav(page, 'ff');
     await page.locator('#ffmode button[data-m="cards"]').click();
     for (let batch = 1; batch <= 3; batch++) {
-      if (batch === 3) await expect(page.locator('#fflist')).toContainText(ja['ff.batch_warning']);
-      else await expect(page.locator('#fflist')).not.toContainText(ja['ff.batch_warning']);
+      await expect(page.locator('#fflist'), `before batch ${batch}: at most 20 words`).not.toContainText(ja['ff.batch_warning']);
       await page.locator('#ffstart').click();
       for (let i = 0; i < 10; i++) { await page.keyboard.press('Enter'); await page.keyboard.press('4'); }
       await expect(page.locator('#fflist')).toContainText(ja['ff.batch_done']);
     }
     expect((await stored(page, 'kb_srs_day')).ff.batches).toBe(3);
+    await expect(page.locator('#fflist'), '30 words').toContainText(ja['ff.batch_warning']);
     await expect(page.locator('#ffstart'), 'not blocked').toBeVisible();
+    await page.locator('#fflang button[data-l="vi"]').click();
+    await expect(page.locator('#ffstart')).toBeVisible();
+    await expect(page.locator('#fflist'), 'Vietnamese: none today').not.toContainText(ja['ff.batch_warning']);
+  } finally { await app.close(); }
+});
+
+// G3-F4 and G3-F6 (§7.1, D49, D50).
+test('False friends Learn: all 10 words waiting: the next press gives new words, the line moves, and due words come first later', async ({ browser }) => {
+  const app = await openApp(browser);
+  const { page } = app;
+  const card = () => page.locator('[data-ff-card]').getAttribute('data-ff-card');
+  const progress = async (b, i, n = 10) => expect(page.locator('#fflist > div').first()).toHaveText(fill(ja['ff.batch_progress'], { b, i, n }));
+  const good = async (b) => { for (let i = 1; i <= 10; i++) { await progress(b, i); await page.keyboard.press('Enter'); await progress(b, i); await page.keyboard.press('3'); } };
+  try {
+    await nav(page, 'ff');
+    await page.locator('#ffmode button[data-m="cards"]').click();
+    await page.locator('#ffstart').click();
+    await good(1);
+    await expect(page.locator('#fflist')).toContainText(fill(ja['ff.again_soon'], { n: 10 }));
+    await page.locator('#ffstart').click();
+    expect(await card(), 'the 11th word, not a waiting one').toBe(ffZh[10]);
+    await good(2);
+    expect((await stored(page, 'kb_srs_day')).ff.batches, 'two batches').toBe(2);
+    await expect(page.locator('#fflist')).toContainText(fill(ja['ff.again_soon'], { n: 20 }));
+    await expect(page.locator('#fflist'), '20 words: no warning').not.toContainText(ja['ff.batch_warning']);
+    await page.clock.setFixedTime(new Date(NOW + 11 * 60000));
+    await page.locator('#fflang button[data-l="vi"]').click();
+    await page.locator('#fflang button[data-l="zh"]').click();
+    await page.locator('#ffstart').click();
+    expect(await card(), 'the first word is due now').toBe(ffZh[0]);
+    await progress(3, 1);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('1'); // Again: waits 1 minute
+    expect(await card()).toBe(ffZh[1]);
+    await progress(3, 2);
+  } finally { await app.close(); }
+});
+
+test('False friends Learn: only waiting words left: the line says when they come back, and there is no empty batch', async ({ browser }) => {
+  const waiting = ffZh.slice(-2), done = [Math.round((NOW + 5 * DAY) / 60000), 8, 5, 2, 2, 0, 0, Math.round((NOW - DAY) / 60000)];
+  const app = await openApp(browser, { storage: jsonStorage({ kb_fsrs_zh: {
+    ...Object.fromEntries(ffZh.map((id) => [`${id}:f`, done])),
+    ...Object.fromEntries(waiting.map((id) => [`${id}:f`, [Math.round((NOW + 5 * 60000) / 60000), 2, 5, 1, 1, 0, 1, Math.round((NOW - 5 * 60000) / 60000)]])),
+  } }) });
+  const { page } = app;
+  try {
+    await nav(page, 'ff');
+    await page.locator('#ffmode button[data-m="cards"]').click();
+    await expect(page.locator('#fflist')).toContainText(fill(ja['ff.again_soon'], { n: 2 }));
+    await expect(page.locator('#ffstart')).toHaveCount(0);
+    await expect(page.locator('#fflist')).not.toContainText(ja['ff.all_learned']);
   } finally { await app.close(); }
 });
 

@@ -12,7 +12,7 @@ export function emptyDay(day) {
     day,
     zh: { new: [], extra: 0, skipped: [] },
     vi: { new: [], extra: 0, skipped: [] },
-    ff: { batches: 0, items: [] },
+    ff: { batches: 0, items: [], new: [] },
   };
 }
 
@@ -24,7 +24,7 @@ function normalise(raw, day) {
     out[lang] = { new: strings(src.new), extra: count(src.extra), skipped: strings(src.skipped).filter((k) => parseKey(k)?.lang === lang) };
   }
   const ff = isPlainObject(raw.ff) ? raw.ff : {};
-  out.ff = { batches: count(ff.batches), items: strings(ff.items) };
+  out.ff = { batches: count(ff.batches), items: strings(ff.items), new: strings(ff.new) };
   return out;
 }
 

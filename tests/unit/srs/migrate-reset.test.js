@@ -179,7 +179,7 @@ describe('Reset (§9)', () => {
       expect(env.storage.getItem(key), key).toBeNull();
     }
     expect(env.storage.json('kb_srs_day')).toEqual({
-      day: '2026-12-02', zh: { new: [], extra: 0, skipped: [] }, vi: { new: [], extra: 0, skipped: [] }, ff: { batches: 0, items: [] },
+      day: '2026-12-02', zh: { new: [], extra: 0, skipped: [] }, vi: { new: [], extra: 0, skipped: [] }, ff: { batches: 0, items: [], new: [] },
     });
     expect(skippedList('vi', NOW)).toEqual([]);
     expect(listeningOn('vi')).toBe(true);

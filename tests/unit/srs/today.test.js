@@ -130,7 +130,7 @@ describe('kb_srs_day reading (§3.8)', () => {
     for (const raw of ['null', '[]', '{"day":"2026-12-01"}', '{bad']) {
       env.storage.setItem('kb_srs_day', raw);
       expect(getDay(NOW)).toEqual({
-        day: '2026-12-02', zh: { new: [], extra: 0, skipped: [] }, vi: { new: [], extra: 0, skipped: [] }, ff: { batches: 0, items: [] },
+        day: '2026-12-02', zh: { new: [], extra: 0, skipped: [] }, vi: { new: [], extra: 0, skipped: [] }, ff: { batches: 0, items: [], new: [] },
       });
     }
   });
