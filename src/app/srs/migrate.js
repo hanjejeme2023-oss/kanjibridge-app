@@ -1,6 +1,6 @@
 // Migration from app v2's kb_srs (docs/STAGE3_SPEC.md §8, D41). Runs once; kb_srs and kb_newtoday stay as they are.
 import { S } from '../storage.js';
-import { appendLogBatch, getCard, KEYS, putCards, resetStoreCache, toMin } from './store.js';
+import { appendLogBatch, getCard, KEYS, lastToMin, putCards, resetStoreCache, toMin } from './store.js';
 import { ctx } from './context.js';
 import { getDay, saveDay } from './today.js';
 
@@ -50,8 +50,8 @@ export function boxToCard(entry, now) {
   const t = ms(now);
   const due = dueOf(entry, t);
   const b = boxOf(entry);
-  if (b === 0) return [toMin(due), BOX0_S, BOX0_D, 3, 1, 0, 0, toMin(due - MINUTE)];
-  return [toMin(due), V2_IV[b], MIGRATED_D, 2, b, 0, 0, toMin(due - (V2_IV[b] * DAY - HOUR))];
+  if (b === 0) return [toMin(due), BOX0_S, BOX0_D, 3, 1, 0, 0, lastToMin(due - MINUTE)];
+  return [toMin(due), V2_IV[b], MIGRATED_D, 2, b, 0, 0, lastToMin(due - (V2_IV[b] * DAY - HOUR))];
 }
 
 // Pure: what the migration writes. Returns null when there is nothing to migrate.

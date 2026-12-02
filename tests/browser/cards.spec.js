@@ -535,6 +535,25 @@ for (const code of ['en', 'ja', 'ko']) test(`settings line at 390 px in ${code}:
   } finally { await app.close(); }
 });
 
+// G3-F5: 00:00 UTC is 09:00 in Japan; here it is also the end of a UTC month.
+test('grades in the last seconds before 00:00 UTC and just after it are all saved', async ({ browser }) => {
+  const app = await openApp(browser, { storage: jsonStorage({ kb_auto: false, kb_srs_cfg: { v: 1, newPerDay: { main: { vi: 0 } } },
+    kb_fsrs_vi: { [`${model.SRS_ORDER.vi[0]}:r`]: [Math.round((NOW - DAY) / 60000), 10, 5, 2, 3, 0, 0, Math.round((NOW - 11 * DAY) / 60000)] } }) });
+  const { page } = app;
+  try {
+    for (const [index, time] of ['2026-11-30T23:59:40Z', '2026-11-30T23:59:45Z', '2026-12-01T00:00:00Z', '2026-12-01T00:00:05Z'].entries()) {
+      await page.clock.setFixedTime(new Date(time));
+      if (index === 0) { await page.reload(); await page.locator('#cardbox .stage').waitFor(); }
+      await flip(page);
+      await page.keyboard.press('1');
+      await expect(page.locator('#flip'), `graded at ${time}, shown again`).toBeVisible();
+      expect((await stored(page, 'kb_fsrs_vi'))[`${model.SRS_ORDER.vi[0]}:r`][4]).toBe(4 + index);
+    }
+    expect((await stored(page, 'kb_revlog_2026-11')).length).toBe(2);
+    expect((await stored(page, 'kb_revlog_2026-12')).length).toBe(2);
+  } finally { await app.close(); }
+});
+
 // ---------- False friends: Learn (§7, D39) ----------
 
 const ffZh = model.FF.filter((f) => f.traps.includes('zh')).map((f) => f.id);

@@ -199,7 +199,7 @@ Existing keys after Stage 3:
 ### 3.3 Card record (compact)
 
 `CardArray = [dueMin, S, D, state, reps, lapses, step, lastMin]`:
-- `dueMin`, `lastMin`: Unix time in **minutes** (UTC), integers; `lastMin` 0 when never reviewed;
+- `dueMin`, `lastMin`: Unix time in **minutes** (UTC), integers; `lastMin` 0 when never reviewed. `dueMin` is rounded to the nearest minute, `lastMin` is rounded **down**, so it is never later than the review (G3-F5);
 - `S` (stability, days) and `D` (difficulty) rounded to 4 decimals;
 - `state`: ts-fsrs `State` (0 New, 1 Learning, 2 Review, 3 Relearning);
 - `reps`, `lapses`, `step` (ts-fsrs `learning_steps`): integers.

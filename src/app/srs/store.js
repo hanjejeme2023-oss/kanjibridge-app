@@ -43,6 +43,8 @@ export function parseKey(key) {
 
 const round4 = (value) => Math.round(value * 10000) / 10000;
 export const toMin = (ms) => Math.round(ms / MINUTE);
+// The last review is rounded down: a time in the future would give ts-fsrs a negative elapsed time at 00:00 UTC (G3-F5).
+export const lastToMin = (ms) => Math.floor(ms / MINUTE);
 
 export function isCardArray(value) {
   if (!Array.isArray(value) || (value.length !== 8 && value.length !== 9)) return false;
@@ -97,7 +99,7 @@ export function toArray(card, born = false) {
   const last = card.last_review ? new Date(card.last_review).getTime() : 0;
   const arr = [
     toMin(due), round4(card.stability), round4(card.difficulty), card.state,
-    card.reps, card.lapses, card.learning_steps || 0, last ? toMin(last) : 0,
+    card.reps, card.lapses, card.learning_steps || 0, last ? lastToMin(last) : 0,
   ];
   if (born) arr.push(1);
   return arr;
