@@ -61,6 +61,7 @@ Only the owner makes decisions. Claude and Codex may **propose** one (section B)
 | D51 | **"5 more new cards" always adds 5 (GQ3).** The button adds 5 new cards for today, also after the daily number was lowered. Spec §5.1 item 5, §6.7. | 2026-12-02 | owner |
 | D52 | **Practice and `kb_ffcard` (GQ4).** (a) Practice mode also includes listening cards (owner). (b) Learn keeps writing `kb_ffcard`, which orders the pool (architect; invisible). Spec §3.2, §6.7. | 2026-12-02 | owner (a), architect (b) |
 | D53 | **When the Cards completion screen says "Expect more reviews from tomorrow."** Only when both are true: (1) the learner added extra new cards with "+5" beyond their own daily setting for that language, and (2) that day's new cards in that language are over 20. Examples: setting 30, no "+5" (30): no note; 30 + "+5" (35): note; 20 + "+5" (25): note; 10 + "+5" twice (20): no note; 10 + "+5" three times (25): note. The daily setting is saved per language and used every day; "+5" counts for today only, and the next study day goes back to the setting. This replaces the fixed "over 20" rule of SRS-5 for the Cards tab. Spec §6.7. | 2026-12-02 | owner |
+| D54 | **The time limit of the CI job `build-and-test` is 45 minutes** (was 30). The same browser tests took 18.3 and 26.4 min in two CI runs, so a slow run could be stopped although no test fails. No check changes. This replaces the 30-minute limit named in spec §13.5. Answers BQ1. | 2026-12-02 | architect |
 
 ## B. Proposals awaiting the owner
 
