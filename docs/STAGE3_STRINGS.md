@@ -2,7 +2,7 @@
 
 Claude (architect), 2026-12-01. Companion to `docs/STAGE3_SPEC.md` §12. Codex copies these values into `src/i18n/en.json`, `ja.json` and `ko.json` without changing a character. Until the Stage 3 gate this file is the source of truth for the new wording; after it, the JSON files are.
 
-**Status (2026-12-01): all rows approved.** The owner answered "all recommendations" (D33–D45), so every row of §1–§3.6 is **approved** as written. The 8 keys of §3.7 (the "Skipped today" section, D37) and §3.8 (the listening setting, D43), drafted by Claude after the answers, were approved by the owner as drafted on 2026-12-01 22:21, together with the screenshots `skipped-list-*` and `listening-toggle-*` (`C:\Users\Anna Tran\kb-stage3-shots\`, en/ja/ko at 390 and 1280 px). Every row is seen again on the Stage 3 review screenshots at the gate (`docs/STAGE3_SPEC.md` §13.4), as in Stage 2.
+**Status (2026-12-01): all rows approved.** The owner answered "all recommendations" (D33–D45), so every row of §1–§3.6 is **approved** as written. The 8 keys of §3.7 (the "Skipped today" section, D37) and §3.8 (the listening setting, D43), drafted by Claude after the answers, were approved by the owner as drafted on 2026-12-01 22:21, together with the screenshots `skipped-list-*` and `listening-toggle-*` (`<home>\kb-stage3-shots\`, en/ja/ko at 390 and 1280 px). Every row is seen again on the Stage 3 review screenshots at the gate (`docs/STAGE3_SPEC.md` §13.4), as in Stage 2.
 
 **Counts:** the catalog has **130** keys today. Stage 3 **adds 48**, **changes 4** and **removes 3**, so **175** keys after Stage 3 (§4). The owner panel (`/app/#owner`, spec §10) is English only and is not in the catalog.
 

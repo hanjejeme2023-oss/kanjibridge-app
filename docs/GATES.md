@@ -174,7 +174,7 @@ Method: a temporary script in the git-ignored `test-results/gate1b/` (deleted af
 | read | `26cbcd478b0f1c11` |
 | glyph | `1f2034c67f3b45d0` |
 
-**Visible differences from the published app: none.** The screenshots (`preview-<view>.png`, `published-<view>.png`, `preview-overview.png`; run 2) are on the owner's PC at `C:\Users\Anna Tran\kb-gate1b-shots\`. They are not committed. The owner looks at them, as §11 item 12 asks. The script closed every context and the browser; afterward no headless Chromium process was running.
+**Visible differences from the published app: none.** The screenshots (`preview-<view>.png`, `published-<view>.png`, `preview-overview.png`; run 2) are on the owner's PC at `<home>\kb-gate1b-shots\`. They are not committed. The owner looks at them, as §11 item 12 asks. The script closed every context and the browser; afterward no headless Chromium process was running.
 
 ### Item 13: production from `main` (after the merge)
 
@@ -382,7 +382,7 @@ The owner merged PR #2 as `5cb96b9` (`5cb96b9701c56935a08713ac0334597e58153f1a`)
 | Production equals `5cb96b9` | Throwaway clone outside the repo, `npm ci`, `npm run check:data` (match), `npm run build` (no warning). Production `/`, `/ja/`, `/ko/`, `/app/` are **byte-identical** to `dist/index.html`, `dist/ja/index.html`, `dist/ko/index.html`, `dist/app/index.html`. Hashed assets `overview-BybKqO6t.css`, `app-BWWdJg1j.css`, `app-B9Q2SQ_6.js` are referenced by both and byte-identical. `/app/data.js` SHA-256 `3eb99e24…84af9` (pinned). | PASS |
 | Browser (Chromium headless, network on, 390×844, 768×1024, 1280×800) | `/`, `/ja/`, `/ko/`: 200, `<html lang>` en/ja/ko, localized titles. `/app/` loads (`Today 20 · Learned 0/6983`). The language select `#lang-footer` is inside `<footer>` and visible at all three widths; no select in the header; options English / 日本語 / 한국어. Switching to ja, ko, en stores `kb_lang` and survives a reload (`lang`, select value and nav text `カード 4,051` / `카드 4,051` / `Cards 4,051`). **0** console errors and **0** page errors at every width. | PASS |
 
-**Result: item 15 PASS. Stage 2 is complete.** Scratch script: `C:\Users\Anna Tran\kb-stage3-scratch\kbapp\s3\prod-check.mjs` (outside the repo, not committed).
+**Result: item 15 PASS. Stage 2 is complete.** Scratch script: `<home>\kb-stage3-scratch\kbapp\s3\prod-check.mjs` (outside the repo, not committed).
 
 Side finding (no effect on users or CI): the build's app-page check (`vite/i18n-html.js`) recognises the app page by a file name ending in `/app/index.html`. If the repository is cloned into a folder named `app`, the overview's `…/app/index.html` also matches and the build fails with "i18n text marker/placeholder mismatch: header.logo_text". The clone was renamed to `kbapp` and built normally. Recorded as HANDOFF Open note 31.
 

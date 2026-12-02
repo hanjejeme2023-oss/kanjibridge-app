@@ -4,7 +4,7 @@ Claude (architect), 2026-12-01. Read `PROMPT.md` and `docs/HANDOFF.md` first, th
 
 **Status: FINAL (2026-12-01).** The owner answered §19 on 2026-12-01: "all recommendations". The decisions are **D33–D45** (`docs/DECISIONS.md`); the proposals P14–P19 are accepted as D44 (§18). Only two string checks remain: the ★ rows of `docs/STAGE3_STRINGS.md` (the skipped-today section, D37, and the listening setting, D43), which the owner checks on the screenshots `skipped-list-*` and `listening-toggle-*`. Codex starts with §15 after that check.
 
-**Every Codex prompt for Stage 3 starts with the working-folder check:** `C:\Users\Anna Tran\kanjibridge-app`; `git rev-parse --show-toplevel`, `git remote -v`, `git status`; stop if the top level is wrong or the tree is not clean (D32 (6)).
+**Every Codex prompt for Stage 3 starts with the working-folder check:** `<home>\kanjibridge-app`; `git rev-parse --show-toplevel`, `git remote -v`, `git status`; stop if the top level is wrong or the tree is not clean (D32 (6)).
 
 **Baseline.** `main` at `5cb96b9` (Stage 2, in production). In Stage 3 the Cards view, the header count and the False friends learning mode change on purpose. Every other view keeps its Stage 2 look and behaviour (§13.3).
 
@@ -57,7 +57,7 @@ Claude (architect), 2026-12-01. Read `PROMPT.md` and `docs/HANDOFF.md` first, th
 
 ## 2. Measured facts (the trials behind this spec)
 
-All trials ran on 2026-12-01 in a throwaway clone outside the repository (`C:\Users\Anna Tran\kb-stage3-scratch\kbapp`, scripts in `s3/`), built from `5cb96b9`. Mock screenshots: `C:\Users\Anna Tran\kb-stage3-shots\` (legend in `README.txt`; file names `<name>-<lang>-<width>.png`, en/ja/ko at 390 and 1280 px). The mocks inject draft markup into the real app; their numbers (counts, minutes) are examples, and a dashed outline marks a new element. Practice mode has no mock.
+All trials ran on 2026-12-01 in a throwaway clone outside the repository (`<home>\kb-stage3-scratch\kbapp`, scripts in `s3/`), built from `5cb96b9`. Mock screenshots: `<home>\kb-stage3-shots\` (legend in `README.txt`; file names `<name>-<lang>-<width>.png`, en/ja/ko at 390 and 1280 px). The mocks inject draft markup into the real app; their numbers (counts, minutes) are examples, and a dashed outline marks a new element. Practice mode has no mock.
 
 ### 2.1 ts-fsrs
 
@@ -699,7 +699,7 @@ The owner accepted P14–P19 on 2026-12-01 as **D44**, with one amendment to P15
 | P14–P19 | accepted; P15 amended for Stage 4 | D44 |
 | The ja 1280 nav overflow (6 px, app v2) | fixed with the Note 25 method | D45 |
 
-The questions as they were asked stay below as the record. Each points to the screenshots in `C:\Users\Anna Tran\kb-stage3-shots\` (each name exists for en/ja/ko at 390 and 1280).
+The questions as they were asked stay below as the record. Each points to the screenshots in `<home>\kb-stage3-shots\` (each name exists for en/ja/ko at 390 and 1280).
 
 **Q1 (VISIBLE) — Where today's counts are shown.**
 - (a) **Header shows the selected language only** ("Today 8 · Mastered 1,234/4,051", same shape as now), and each language button in the Cards tab shows its own count ("Vietnamese 8 · Chinese 12 · Together 20"). Files: `header-H2-*`, `toolbar-togetherA-*`.
