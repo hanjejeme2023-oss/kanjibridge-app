@@ -5,6 +5,7 @@ import { rerenderAll } from './nav.js';
 import { langName } from './ui/speech.js';
 import { ivLabel, renderCards } from './views/cards.js';
 import { state } from './state.js';
+import { renderFF } from './views/ff.js';
 
 export const overviewPath = code => code === DEFAULT_LOCALE ? '/' : `/${code}/`;
 export function applyLanguage(code, { initial = false, fromUser = false } = {}) {
@@ -58,9 +59,8 @@ function handleLanguageChange(event) {
 function syncCachedLabels() {
   // Stage 3: the Cards view (toolbar, card, labels) is re-rendered in place without choosing a new card.
   if (state.view !== 'cards') renderCards(true);
-  document.querySelectorAll('[data-ff-rate]').forEach(button => {
-    [...button.childNodes].find(node => node.nodeType === Node.TEXT_NODE).data = button.dataset.ffRate === 'miss' ? t('ff.rate_miss') : t('ff.rate_ok');
-  });
+  // Stage 3: the False friends Learn screen is re-rendered in place (no new batch, no card chosen).
+  if (state.view !== 'ff' && state.ffmode === 'cards') renderFF(true);
   document.querySelectorAll('#gvi, #gzh').forEach(input => input.placeholder = t('cards.guess_placeholder'));
   document.querySelectorAll('.spk').forEach(button => {
     const label = t('speech.play_in', { lang: langName(button.dataset.lang) });

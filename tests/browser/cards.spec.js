@@ -104,7 +104,7 @@ test('header, toolbar counts and Together alternation', async ({ browser }) => {
     await expect(count('vi'), 'Easy: the card leaves today').toHaveText('9');
     await expect(count('both')).toHaveText('19');
     await page.locator('#target button[data-t="both"]').click();
-    await expect(page.locator('#srssettings select'), 'Together: two selects').toHaveCount(2);
+    await expect(page.locator('#srssettings select[data-srs-set="new"]'), 'Together: two selects').toHaveCount(2);
     const seen = [];
     for (let index = 0; index < 4; index += 1) {
       const key = await cardKey(page);
@@ -222,7 +222,7 @@ test('new cards per day: 0 gives the completion screen without the warning; the 
     await expect(page.locator('#cardbox .done')).not.toContainText(ja['cards.more_warning']);
     await page.locator('[data-srs-act="more"]').click();
     await expect(page.locator('#queueinfo'), '5 more').toHaveText(/^残り 5 枚/);
-    await page.locator('#srssettings select[data-lang="vi"]').selectOption('5');
+    await page.locator('#srssettings select[data-srs-set="new"][data-lang="vi"]').selectOption('5');
     expect((await stored(page, 'kb_srs_cfg')).newPerDay.main.vi).toBe(5);
     await expect(page.locator('#queueinfo'), '5 per day + 5 more').toHaveText(/^残り 10 枚/);
   } finally { await app.close(); }
@@ -261,5 +261,172 @@ for (const [name, options] of [
     await expect(app.page.locator('#cardbox .stage, #cardbox .done')).toHaveCount(1);
     await flip(app.page);
     await gradeCard(app.page, '3');
+  } finally { await app.close(); }
+});
+
+// ---------- listening cards and the listening setting (§6.5, D38, D43) ----------
+
+const listenId = model.SRS_ORDER.vi[300];
+const listenStorage = (extra = {}) => jsonStorage({
+  kb_fsrs_vi: { [`${listenId}:l`]: [Math.round((NOW - DAY) / 60000), 10, 5, 2, 3, 0, 0, Math.round((NOW - 11 * DAY) / 60000)] },
+  ...extra,
+});
+const spoken = (page) => page.evaluate(() => window.__speech.map((entry) => entry[0]));
+
+test('listening card: front without input, sound on showing, Space plays again, Mute does not stop it, back has no typed lines', async ({ browser }) => {
+  const app = await openApp(browser, { storage: listenStorage({ kb_mute: true }) });
+  const { page } = app;
+  try {
+    const w = model.WORD_BY_ID.get(listenId);
+    expect(await cardKey(page)).toBe(`${listenId}:vi:l`);
+    await expect(page.locator('#cardbox .stage')).toContainText(fill(ja['cards.listen_tag'], { lang: ja['lang.vi'] }));
+    await expect(page.locator('#cardbox .stage')).toContainText(ja['cards.listen_prompt']);
+    await expect(page.locator('#cardbox input'), 'no input').toHaveCount(0);
+    await expect(page.locator('#cardbox .giant'), 'no word shown').toHaveCount(0);
+    expect(await spoken(page), 'played once on showing, also with Mute on').toEqual([w.v]);
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('Space');
+    expect(await spoken(page), 'Space plays again').toEqual([w.v, w.v]);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#cardbox .reveal')).toBeVisible();
+    await expect(page.locator('#cardbox .giant'), 'word shown on the back').toHaveText(w.j);
+    await expect(page.locator('#cardbox .you'), 'no typed-answer lines').toHaveCount(0);
+    await expect(page.locator('.rate button')).toHaveCount(4);
+    const before = Object.keys(await stored(page, 'kb_fsrs_vi')).length;
+    await page.keyboard.press('3');
+    expect((await stored(page, 'kb_fsrs_vi'))[`${listenId}:l`][4], 'graded: reps 4').toBe(4);
+    expect(Object.keys(await stored(page, 'kb_fsrs_vi')).length).toBeGreaterThanOrEqual(before);
+  } finally { await app.close(); }
+});
+
+test('listening setting: On by default, Off hides the cards and lowers counts, On brings them back, Together has two selects', async ({ browser }) => {
+  const app = await openApp(browser, { storage: listenStorage() });
+  const { page } = app;
+  try {
+    const select = page.locator('#srssettings select[data-srs-set="listen"][data-lang="vi"]');
+    await expect(select).toHaveValue('on');
+    await expect(page.locator('#srssettings')).toContainText(ja['cards.listen_setting']);
+    const countOn = (await page.locator('#target button[data-t="vi"] .tabcount').textContent()).trim();
+    await select.selectOption('off');
+    expect((await stored(page, 'kb_srs_cfg')).listening.vi).toBe(false);
+    await expect(page.locator('#cardbox .stage')).not.toHaveAttribute('data-card', `${listenId}:vi:l`);
+    const countOff = (await page.locator('#target button[data-t="vi"] .tabcount').textContent()).trim();
+    expect(Number(countOff), 'count drops by the listening card').toBe(Number(countOn) - 1);
+    await select.selectOption('on');
+    expect(await stored(page, 'kb_srs_cfg').then((cfg) => cfg.listening.vi)).toBe(true);
+    expect((await page.locator('#target button[data-t="vi"] .tabcount').textContent()).trim()).toBe(countOn);
+    await page.locator('#target button[data-t="both"]').click();
+    await expect(page.locator('#srssettings select[data-srs-set="listen"]')).toHaveCount(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { await app.close(); }
+});
+
+test('listening cards do not appear for a language without a voice (setting kept)', async ({ browser }) => {
+  const app = await openApp(browser, { storage: listenStorage(), noVoices: true });
+  const { page } = app;
+  try {
+    await expect(page.locator('#cardbox .stage')).not.toHaveAttribute('data-card', `${listenId}:vi:l`);
+    await expect(page.locator('#srssettings select[data-srs-set="listen"]'), 'select shown without a voice').toHaveValue('on');
+  } finally { await app.close(); }
+});
+
+for (const code of ['en', 'ja', 'ko']) test(`settings line at 390 px in ${code}: no horizontal overflow, at most 2 rows (3 in Together), no item split`, async ({ browser }) => {
+  const app = await openApp(browser, { code, locale: { en: 'en-US', ja: 'ja-JP', ko: 'ko-KR' }[code], viewport: { width: 390, height: 844 }, storage: listenStorage() });
+  const { page } = app;
+  try {
+    for (const target of ['vi', 'both']) {
+      await page.locator(`#target button[data-t="${target}"]`).click();
+      const m = await page.evaluate(() => {
+        const box = document.querySelector('#srssettings'), items = [...box.children];
+        const sorted = items.map((item) => item.getBoundingClientRect().top).sort((x, y) => x - y);
+        const rows = sorted.filter((top, i) => i === 0 || top - sorted[i - 1] > 12).length;
+        return { overflow: document.documentElement.scrollWidth - innerWidth, rows,
+          split: items.some((item) => item.getBoundingClientRect().height > 60), right: Math.max(...items.map((i) => i.getBoundingClientRect().right)) };
+      });
+      expect(m.overflow, `${target}: no horizontal overflow`).toBeLessThanOrEqual(0);
+      expect(m.rows, `${target}: rows`).toBeLessThanOrEqual(target === 'both' ? 3 : 2);
+      expect(m.right, `${target}: inside the viewport`).toBeLessThanOrEqual(390);
+    }
+  } finally { await app.close(); }
+});
+
+// ---------- False friends: Learn (§7, D39) ----------
+
+const ffZh = model.FF.filter((f) => f.traps.includes('zh')).map((f) => f.id);
+const nav = async (page, view) => page.locator(`#nav button[data-v="${view}"]`).click();
+
+test('False friends Learn: start screen, a batch of 10, four buttons, Again/Good steps, graduation, batch done', async ({ browser }) => {
+  const app = await openApp(browser);
+  const { page } = app;
+  try {
+    await nav(page, 'ff');
+    await page.locator('#ffmode button[data-m="cards"]').click();
+    await expect(page.locator('#ffmode button[data-m="cards"]')).toHaveText(ja['ff.mode_cards']);
+    await expect(page.locator('#fflist')).toContainText(fill(ja['ff.learned_today'], { n: 0 }));
+    await expect(page.locator('#ffstart')).toHaveText(fill(ja['ff.learn_batch'], { n: 10 }));
+    await expect(page.locator('#fflist')).not.toContainText(ja['ff.batch_warning']);
+    await page.locator('#ffstart').click();
+    await expect(page.locator('#fflist')).toContainText(fill(ja['ff.batch_progress'], { b: 1, i: 1, n: 10 }));
+    expect(await page.locator('[data-ff-card]').getAttribute('data-ff-card')).toBe(ffZh[0]);
+    await page.keyboard.press('Enter');
+    const labels = await page.locator('.ff-card .rate button small').allTextContents();
+    expect(labels, 'four intervals, Again 1m').toHaveLength(4);
+    expect(labels[0]).toBe(fill(ja['cards.interval_min'], { n: 1 }));
+    // Easy graduates the first card at once (Review, 8 days); Good moves the second to its 10 minute step.
+    await page.keyboard.press('4');
+    expect((await stored(page, 'kb_fsrs_zh'))[`${ffZh[0]}:f`][3], 'Easy: Review').toBe(2);
+    expect(await page.locator('[data-ff-card]').getAttribute('data-ff-card')).toBe(ffZh[1]);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('3');
+    expect((await stored(page, 'kb_fsrs_zh'))[`${ffZh[1]}:f`][3], 'Good: Learning').toBe(1);
+    expect((await stored(page, 'kb_srs_day')).ff, 'batch counted, items listed').toMatchObject({ batches: 1 });
+    // Finish the other 8 cards with Easy: the batch is done with one card coming back.
+    for (let i = 2; i < 10; i++) { await page.keyboard.press('Enter'); await page.keyboard.press('4'); }
+    await expect(page.locator('#fflist')).toContainText(ja['ff.batch_done']);
+    await expect(page.locator('#fflist')).toContainText(fill(ja['ff.again_soon'], { n: 1 }));
+    await expect(page.locator('#ffstart')).toBeVisible();
+    // The graduated cards are not in today's Cards tab.
+    await nav(page, 'cards');
+    const keys = await page.evaluate(() => JSON.parse(localStorage.getItem('kb_fsrs_zh')) && Object.keys(JSON.parse(localStorage.getItem('kb_fsrs_zh'))));
+    expect(keys.filter((k) => k.endsWith(':f'))).toHaveLength(10);
+    await page.locator('#target button[data-t="zh"]').click();
+    expect(await page.locator('#cardbox .stage').getAttribute('data-card')).not.toMatch(/:f$/);
+  } finally { await app.close(); }
+});
+
+test('False friends Learn: a third batch in one day shows the warning, and never blocks', async ({ browser }) => {
+  const app = await openApp(browser);
+  const { page } = app;
+  try {
+    await nav(page, 'ff');
+    await page.locator('#ffmode button[data-m="cards"]').click();
+    for (let batch = 1; batch <= 3; batch++) {
+      if (batch === 3) await expect(page.locator('#fflist')).toContainText(ja['ff.batch_warning']);
+      else await expect(page.locator('#fflist')).not.toContainText(ja['ff.batch_warning']);
+      await page.locator('#ffstart').click();
+      for (let i = 0; i < 10; i++) { await page.keyboard.press('Enter'); await page.keyboard.press('4'); }
+      await expect(page.locator('#fflist')).toContainText(ja['ff.batch_done']);
+    }
+    expect((await stored(page, 'kb_srs_day')).ff.batches).toBe(3);
+    await expect(page.locator('#ffstart'), 'not blocked').toBeVisible();
+  } finally { await app.close(); }
+});
+
+test('False friends: a graduated card is reviewed in the Cards tab the next study day with the same face', async ({ browser }) => {
+  const id = ffZh[5];
+  const app = await openApp(browser, { storage: jsonStorage({
+    kb_target: 'zh',
+    kb_fsrs_zh: { [`${id}:f`]: [Math.round((NOW - 3600000) / 60000), 6, 5, 2, 2, 0, 0, Math.round((NOW - 8 * DAY) / 60000)] },
+  }) });
+  const { page } = app;
+  try {
+    // A due false-friend card (state Review) is a Cards-tab card: the false-friend face, four buttons with intervals.
+    await expect(page.locator('#cardbox .stage')).toHaveAttribute('data-card', `${id}:zh:f`);
+    await expect(page.locator('#cardbox .ff-card .front-lines')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#cardbox .ff-card .back-line')).toBeVisible();
+    await expect(page.locator('#cardbox .rate button')).toHaveCount(4);
+    await page.keyboard.press('3');
+    expect((await stored(page, 'kb_fsrs_zh'))[`${id}:f`][4], 'graded: reps 3').toBe(3);
   } finally { await app.close(); }
 });

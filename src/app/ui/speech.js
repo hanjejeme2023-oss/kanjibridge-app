@@ -19,8 +19,9 @@ function pickVoice(lang){
   return vs.sort((a,b)=>score(b)-score(a))[0]||null;
 }
 
-function speak(text,lang,btn,quiet){
-  if(state.mute)return;
+// force: a listening card's own sound ignores Mute (D38; Mute still stops autoplay elsewhere).
+function speak(text,lang,btn,quiet,force){
+  if(state.mute&&!force)return;
   if(!TTS.ok){if(!quiet)toast(t('speech.unsupported'));return}
   loadVoices();
   const v=pickVoice(lang);

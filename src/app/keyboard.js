@@ -3,7 +3,7 @@ import { model } from './data/instance.js';
 import { speak, stopSpeech } from './ui/speech.js';
 import { doFlip, rate } from './views/cards.js';
 import { renderRules, pickRule } from './views/rules.js';
-import { rateFFCard, renderFF } from './views/ff.js';
+import { flipFFCard, rateFFLearn } from './views/ff.js';
 
 function initKeyboard(){
 document.addEventListener('keydown',e=>{
@@ -15,10 +15,11 @@ document.addEventListener('keydown',e=>{
   if(state.view==='cards'&&state.flipped&&state.cur){const k=e.key.toLowerCase(),w=model.WORD_BY_ID.get(state.cur.wordId);
     if(w&&k==='v'&&state.cur.lang==='vi'){e.preventDefault();stopSpeech();speak(w.v,'vi');return}
     if(w&&k==='c'&&state.cur.lang==='zh'){e.preventDefault();stopSpeech();speak(w.z,'zh');return}}
+  if(state.view==='cards'&&!state.flipped&&state.cur&&state.cur.type==='l'&&e.key===' '){e.preventDefault();document.querySelector('#lagain')?.click();return}
   if(state.view==='cards'&&!state.flipped&&state.cur&&(e.key==='Enter'||e.key===' ')){e.preventDefault();doFlip();return}
   if(state.view==='ff'&&state.ffmode==='cards'){
-    if(!state.ffflipped&&(e.key==='Enter'||e.key===' ')){e.preventDefault();state.ffflipped=true;renderFF();return}
-    if(state.ffflipped&&(e.key==='1'||e.key==='2')){e.preventDefault();rateFFCard(e.key==='2');return}
+    if(!state.ffflipped&&state.ffcur&&(e.key==='Enter'||e.key===' ')){e.preventDefault();flipFFCard();return}
+    if(state.ffflipped&&state.ffcur&&n>=0){e.preventDefault();rateFFLearn(n);return}
   }
   if(state.view==='rules'&&state.quiz){
     if(!state.quiz.ans&&n>=0&&n<state.quiz.opts.length){e.preventDefault();pickRule(state.quiz.opts[n]);return}

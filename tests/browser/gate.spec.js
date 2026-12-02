@@ -124,45 +124,29 @@ test('gate: false-friend lists, examples, round length and rating queue', async 
   await page.locator('#fffilter button[data-f="vi"]').click();
   await expect(page.locator('#fflist .tile'), 'ff_vi_tiles').toHaveCount(486, { timeout: 60_000 });
   await page.locator('#fffilter button[data-f="all"]').click();
+  // Stage 3 (D39, §7.1): Flashcards became Learn: a start screen, batches of 10, four rating buttons with intervals.
+  // The old 20-card round assertions (miss returns to the end, OK shrinks the queue) moved with the old behaviour.
   await page.locator('#ffmode button[data-m="cards"]').click();
+  await expect(page.locator('#ffstart'), 'Learn: start screen').toBeVisible();
+  await page.locator('#ffstart').click();
   await expect(page.locator('.ff-card .front-lines'), 'ffcards-front').toBeVisible();
-  expect(await ffId(page), '20 per round: first card').toBe(f.zh[0]);
+  expect(await ffId(page), 'Learn: first card is the first of the pool').toBe(f.zh[0]);
   await page.keyboard.press('Enter');
   await expect(page.locator('.ff-card .back-line'), 'enter flips ff').toBeVisible();
+  await expect(page.locator('.ff-card .rate button'), 'Learn: four rating buttons').toHaveCount(4);
   await page.keyboard.press('1');
-  expect((await stored(page, 'kb_ffcard'))[`${f.zh[0]}:zh`], 'miss returns to end: miss stored').toEqual({ miss: 1, ok: 0 });
-  expect(await ffId(page), 'miss returns to end: next card shown').toBe(f.zh[1]);
+  expect((await stored(page, 'kb_ffcard'))[`${f.zh[0]}:zh`], 'Again: miss stored').toEqual({ miss: 1, ok: 0 });
+  expect((await stored(page, 'kb_fsrs_zh'))[`${f.zh[0]}:f`], 'Again: card saved').toHaveLength(8);
+  expect(await ffId(page), 'Again: the next new card is shown').toBe(f.zh[1]);
   await page.keyboard.press('Space');
   await page.keyboard.press('2');
-  expect((await stored(page, 'kb_ffcard'))[`${f.zh[1]}:zh`], 'queue shrinks on ok: OK stored').toEqual({ miss: 0, ok: 1 });
-  // Consume the remaining fronts through the UI: a miss is last, while an OK
-  // never returns before the round ends. No access to the new app's queue.
-  const seen = [f.zh[0], f.zh[1]];
-  for (const id of f.zh.slice(2)) {
-    const current = await ffId(page);
-    expect(current, 'queue shrinks on ok: remaining order').toBe(id);
-    seen.push(current);
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('2');
-  }
-  expect(seen, '20 per round: exactly the original 20 fronts before the missed card returns').toEqual(f.zh);
-  expect(new Set(seen).size, '20 per round: distinct cards').toBe(20);
-  expect(await ffId(page), 'miss returns to end: first miss is now the only remaining card').toBe(f.zh[0]);
-  const stats = await stored(page, 'kb_ffcard');
-  expect(Object.values(stats).filter((row) => row.ok === 1).length, 'queue shrinks on ok: 19 removed, one missed card remains').toBe(19);
+  expect((await stored(page, 'kb_ffcard'))[`${f.zh[1]}:zh`], 'Hard: OK stored').toEqual({ miss: 0, ok: 1 });
   await page.locator('#fflang button[data-l="vi"]').click();
   await expect(page.locator('#count-ff'), 'ffround_vi_len: vi pool count').toHaveText('486');
-  const viSeen = [];
-  for (const id of f.vi) {
-    viSeen.push(await ffId(page));
-    expect(viSeen.at(-1), 'ffround_vi_len: new vi round order').toBe(id);
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.ff-card .back-line'), 'ffcards-vi').toBeVisible();
-    await page.keyboard.press('2');
-  }
-  expect(new Set(viSeen).size, 'ffround_vi_len: 20 cards').toBe(20);
-  expect(viSeen, 'ffround_vi_len: whole round').toEqual(f.vi);
-  expect(viSeen.includes(await ffId(page)), 'ffround_vi_len: after 20 OK ratings a new round starts').toBe(false);
+  await page.locator('#ffstart').click();
+  expect(await ffId(page), 'ffround_vi_len: first vi card').toBe(f.vi[0]);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ff-card .back-line'), 'ffcards-vi').toBeVisible();
 });
 
 test('gate: reading marks, passage checks, annotations and review selection', async ({ gate: { page, reference } }) => {

@@ -11,10 +11,11 @@ import { jr, kr } from '../lib/word.js';
 import { ruleTags } from '../ui/ruleTags.js';
 import { langName, pickVoice, speak, stopSpeech, spk } from '../ui/speech.js';
 import { toastAction } from '../ui/toast.js';
+import { ffFace } from './ff.js';
 import { clearUnknown } from './read.js';
 import { updateCounts } from '../nav.js';
 import {
-  addExtraNew, grade, knownList, markKnown, newPerDay, preview, restoreKnown, setNewPerDay, skippedList, skipToday,
+  addExtraNew, grade, knownList, listeningOn, markKnown, newPerDay, setListening, preview, restoreKnown, setNewPerDay, skippedList, skipToday,
   todayQueue, togetherQueue, undoSkip,
 } from '../srs/index.js';
 import { bumpUi, cardsOf, getUi, MINUTE, parseKey, setWordFilter } from '../srs/store.js';
@@ -30,6 +31,7 @@ const DAY=86400000;
 const MORE_WARNING_OVER=20; // §6.7: more than 20 new cards in a day in one language
 const PRACTICE_SIZE=20;
 const LANG_ORDER=['vi','zh'];
+const TARGETS=['vi','zh','both'];
 
 // Inline styles for the new elements (no new CSS rules; the look follows the approved screenshots).
 const ST={
@@ -41,6 +43,7 @@ const ST={
   wrongSyl:'text-decoration:underline',
   row:'display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px',
   warn:'font-size:13px;color:var(--wrong);margin-top:10px',
+  play:'width:96px;height:96px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--accent,#2f3a9a);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;margin:6px 0 18px',
   settings:'flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center',
   ctl:'display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--sub);white-space:nowrap',
   select:'font:inherit;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;background:var(--paper);color:var(--ink)',
@@ -71,7 +74,10 @@ function hasReading(id,lang){const w=word(id);return !!w&&(lang==='zh'?!!w.p:!!w
 function queueOf(lang){return todayQueue(lang,{now:now()})}
 function currentQueue(){return state.target==='both'?togetherQueue({now:now(),last:state.lastLang}):queueOf(langsOf(state.target)[0])}
 function deckSize(lang){return fullOrder(lang).length}
-function cardsCount(){return langsOf(state.target).reduce((sum,lang)=>sum+deckSize(lang),0)}
+// An unknown stored kb_target (corrupt storage) keeps app v2's nav count (words with both readings, parity P4);
+// the Cards view itself treats it as Vietnamese. A click on a language button makes the target valid again.
+function cardsCount(){if(!TARGETS.includes(state.targetRaw))return deck().filter(w=>w.v&&w.p).length;
+  return langsOf(state.target).reduce((sum,lang)=>sum+deckSize(lang),0)}
 function masteredCount(lang){return Object.entries(cardsOf(lang)).filter(([id,arr])=>id.endsWith(':r')&&hasReading(id.slice(0,-2),lang)&&isMastered(arr)).length}
 function bothLearned(){const zh=cardsOf('zh'),vi=cardsOf('vi');return Object.entries(zh).filter(([id,arr])=>id.endsWith(':r')&&isMastered(arr)&&vi[id]&&isMastered(vi[id])).length}
 
@@ -93,12 +99,14 @@ function settingsHtml(){const langs=state.target==='both'?['zh','vi']:langsOf(st
   const short=lang=>together?`${esc(t(lang==='zh'?'lang.short_zh':'lang.short_vi'))} `:'';
   const perDay=langs.map(lang=>`${short(lang)}${selectHtml('new',lang,newPerDay('main',lang),NEW_PER_DAY_CHOICES.map(n=>[n,num(n)]),t('cards.new_per_day_label'))}`).join(' ');
   const minutes=langs.reduce((sum,lang)=>sum+estimateDay(lang,newPerDay('main',lang),{now:now()}),0);
-  return `<span style="${ST.ctl}">${esc(t('cards.new_per_day'))} ${perDay}</span><span style="${ST.ctl}">· ${esc(t('cards.estimate_day',{m:num(minutes)}))}</span>`}
+  const listen=langs.map(lang=>`${short(lang)}${selectHtml('listen',lang,listeningOn(lang)?'on':'off',[['on',t('cards.listen_on')],['off',t('cards.listen_off')]],t('cards.listen_setting_label',{lang:langName(lang)}))}`).join(' ');
+  return `<span style="${ST.ctl}">${esc(t('cards.new_per_day'))} ${perDay}</span><span style="${ST.ctl}">· ${esc(t('cards.estimate_day',{m:num(minutes)}))}</span><span style="${ST.ctl}">${esc(t('cards.listen_setting'))} ${listen}</span>`}
 
 function renderSettings(){const box=$('#srssettings');if(!box)return;
   const focused=document.activeElement&&box.contains(document.activeElement)?[document.activeElement.dataset.srsSet,document.activeElement.dataset.lang]:null;
   box.innerHTML=settingsHtml();
   box.querySelectorAll('select[data-srs-set="new"]').forEach(s=>s.onchange=()=>{setNewPerDay('main',s.dataset.lang,Number(s.value));refreshCards()});
+  box.querySelectorAll('select[data-srs-set="listen"]').forEach(s=>s.onchange=()=>{setListening(s.dataset.lang,s.value==='on');state.cur=null;state.flipped=false;refreshCards()});
   if(focused){const again=box.querySelector(`select[data-srs-set="${focused[0]}"][data-lang="${focused[1]}"]`);if(again)again.focus({preventScroll:true})}}
 
 function listsLinkText(){const langs=langsOf(state.target),known=langs.reduce((sum,lang)=>sum+knownList(lang).length,0),skipped=langs.reduce((sum,lang)=>sum+skippedList(lang,now()).length,0);
@@ -131,7 +139,8 @@ function cardExample(w,lang){const x=model.EXAMPLES.get(`${w.id}:${lang}:card`);
 
 function cardExamples(w,showVi,showZh){const rows=[showZh?cardExample(w,'zh'):'',showVi?cardExample(w,'vi'):''].filter(Boolean);return rows.length?`<div class="examples">${rows.join('')}</div>`:''}
 
-function cardTag(item){if(state.screen==='practice')return `<div><span style="${ST.tag}">${esc(t('cards.practice_tag'))}</span></div>`;
+function cardTag(item){if(item.type==='l')return `<div><span style="${ST.tag}">${esc(t('cards.listen_tag',{lang:langName(item.lang)}))}</span></div>`;
+  if(state.screen==='practice')return `<div><span style="${ST.tag}">${esc(t('cards.practice_tag'))}</span></div>`;
   return state.target==='both'?`<div><span style="${ST.tag}">${esc(t('cards.lang_tag',{lang:langName(item.lang)}))}</span></div>`:''}
 
 function frontHead(w){return `<div class="giant han">${esc(w.j)}</div>
@@ -158,7 +167,31 @@ function rateRow(){if(state.screen==='practice')return `<div class="rate">
       </div>`;
   return `<div class="rate">${['cards.rate_again','cards.rate_hard','cards.rate_ok','cards.rate_easy'].map((key,i)=>`<button class="pill" data-r="${i}"><span class="key">${i+1}</span>${esc(t(key))}<small>${esc(ivLabel(i))}</small></button>`).join('')}</div>`}
 
+const PLAY_SVG='<svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const sayOf=(w,lang)=>lang==='vi'?w.v:w.z;
+
+function renderListenFront(item,w){const lang=item.lang;
+  $('#cardbox').innerHTML=`<div class="stage" data-card="${esc(item.key)}">${cardTag(item)}
+      <div class="answer-in">
+        <div><button type="button" id="lplay" style="${ST.play}" aria-label="${esc(t('cards.listen_play'))}">${PLAY_SVG}</button></div>
+        <div class="sub" style="margin-bottom:18px">${esc(t('cards.listen_prompt'))}</div>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="pill" type="button" id="lagain">${esc(t('cards.listen_play'))}<span class="key">Space</span></button><button class="pill dark" id="flip">${esc(t('cards.show_answer'))}<span class="key">Enter</span></button></div>
+        ${frontLinks()}
+      </div></div>`;
+  const play=()=>{stopSpeech();speak(sayOf(w,lang),lang,null,true,true)};
+  $('#lplay').onclick=play;$('#lagain').onclick=play;$('#flip').onclick=doFlip;bindActions();
+  if(state.shownPlayed!==item.key){state.shownPlayed=item.key;play()}}
+
+// A graduated false-friend card in the Cards tab: the same face as in Learn (§7.1), four buttons with intervals.
+function renderFFItem(item){const f=model.FF_BY_ID.get(item.wordId),back=state.flipped;
+  const extra=`${rateRow()}${state.hardNote?`<div class="sub small" style="margin-top:12px">${esc(t('cards.hard_note'))}</div>`:''}`;
+  $('#cardbox').innerHTML=`<div class="stage" data-card="${esc(item.key)}">${cardTag(item)}<div class="ff-card" data-ff-card="${esc(f.id)}">${ffFace(f,item.lang,back,extra)}</div>${back?'':`<div style="margin-top:22px"><button class="pill dark" id="flip">${esc(t('cards.show_answer'))}<span class="key">Enter</span></button></div>${frontLinks()}`}</div>`;
+  if(back)$$('.rate button').forEach(b=>b.onclick=()=>rate(+b.dataset.r));else{$('#flip').onclick=doFlip;$('[data-ff-card]').onclick=doFlip}
+  bindActions()}
+
 function renderFront(item,w){const lang=item.lang;
+  if(item.type==='f'){renderFFItem(item);return}
+  if(item.type==='l'){renderListenFront(item,w);return}
   $('#cardbox').innerHTML=`<div class="stage" data-card="${esc(item.key)}">${cardTag(item)}${frontHead(w)}
       <div class="answer-in">
         ${lang==='vi'?`<label class="field"><span>${esc(t('lang.vi'))}</span><div class="tone-hint">${esc(toneHint('vi',[w.v]))}</div><input id="gvi" autocomplete="off" spellcheck="false" placeholder="${esc(t('cards.guess_placeholder'))}"></label>`
@@ -172,9 +205,11 @@ function renderFront(item,w){const lang=item.lang;
   $('#flip').onclick=doFlip;bindActions()}
 
 function renderBack(item,w){const lang=item.lang,guess=state.guess;
-  const verdict=r=>r===null?`<div class="you sub">${esc(t('cards.no_input'))}</div>`:r==='ok'?`<div class="you ok">${esc(t('common.correct'))}</div>`:`<div class="you ng">${esc(answerOf(w,lang))}</div>`;
-  const yours=guess?`<div class="you sub">${tHtml('cards.yours',{s:diffHtml(guess,w,lang)})}</div>`:'';
-  const result=lang==='vi'?judge(guess,'vi',[w.v],w.va||[]):judge(guess,'zh',[w.p]);
+  if(item.type==='f'){renderFFItem(item);return}
+  const verdict=r=>r==='none'?'':r===null?`<div class="you sub">${esc(t('cards.no_input'))}</div>`:r==='ok'?`<div class="you ok">${esc(t('common.correct'))}</div>`:`<div class="you ng">${esc(answerOf(w,lang))}</div>`;
+  const listening=item.type==='l';
+  const yours=listening?'':guess?`<div class="you sub">${tHtml('cards.yours',{s:diffHtml(guess,w,lang)})}</div>`:'';
+  const result=listening?'none':lang==='vi'?judge(guess,'vi',[w.v],w.va||[]):judge(guess,'zh',[w.p]);
   const metaRule=lang==='vi'?ruleTags(w):'';
   const metaGlyph=w.z!==w.j?`<span class="tag off">${tHtml('cards.glyph_tag',{j:esc(w.j),h:`<span class="ko">${esc(w.h)}</span>`,z:`<span class="zh">${esc(w.z)}</span>`})}</span>`:'';
   const value=lang==='vi'?`${esc(w.v)}${spk(w.v,'vi')}`:`<span class="zh">${esc(w.z)}</span> ${esc(w.p)}${spk(w.z,'zh')}`;
@@ -255,7 +290,7 @@ function refreshCards(){renderCards();topStat();updateCounts()}
 
 function doFlip(){if(!state.cur||state.flipped)return;const item=state.cur,w=word(item.wordId);
   state.guess=(($('#gvi')||$('#gzh'))||{}).value||'';
-  const right=item.lang==='vi'?judge(state.guess,'vi',[w.v],w.va||[])==='ok':judge(state.guess,'zh',[w.p])==='ok';
+  const right=item.type!=='r'?false:item.lang==='vi'?judge(state.guess,'vi',[w.v],w.va||[])==='ok':judge(state.guess,'zh',[w.p])==='ok';
   if(state.screen!=='practice'){
     if(right)clearUnknown(item.wordId);
     state.revealAt=now();state.previews=preview(item.key,new Date(state.revealAt));
@@ -292,8 +327,8 @@ function openLists(){stopSpeech();state.screen='lists';state.flipped=false;state
 function initCards(){
 const rawCustom=S.get('kb_custom',[]);
 state.custom=[...new Set(rawCustom.filter(id=>typeof id==='string'&&model.ALL_WORD_IDS.has(id)))];
-state.target=S.get('kb_target','vi');
-if(!['vi','zh','both'].includes(state.target))state.target='vi';
+state.targetRaw=S.get('kb_target','vi');
+state.target=TARGETS.includes(state.targetRaw)?state.targetRaw:'vi';
 setWordFilter(id=>model.ALL_WORD_IDS.has(id));
 configure({order:model.SRS_ORDER,has:hasReading,custom:()=>state.custom,hasVoice:lang=>!!pickVoice(lang)});
 runMigration(new Date());
@@ -308,7 +343,7 @@ state.day=dayKey(now());
 const toolbar=$('#v-cards .toolbar');
 const link=document.createElement('button');link.type='button';link.id='srslink';link.style.cssText=ST.link;link.style.display='none';link.onclick=openLists;toolbar.appendChild(link);
 const settings=document.createElement('div');settings.id='srssettings';settings.style.cssText=ST.settings;toolbar.appendChild(settings);
-$$('#target button').forEach(b=>{b.onclick=()=>{state.target=b.dataset.t;S.set('kb_target',state.target);state.flipped=false;state.cur=null;if(state.screen==='practice'){state.screen='cards';state.practice=null}refreshCards()}});
+$$('#target button').forEach(b=>{b.onclick=()=>{state.target=state.targetRaw=b.dataset.t;S.set('kb_target',state.target);state.flipped=false;state.cur=null;if(state.screen==='practice'){state.screen='cards';state.practice=null}refreshCards()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.view==='cards'&&dayKey(now())!==state.day)refreshCards()});
 }
 

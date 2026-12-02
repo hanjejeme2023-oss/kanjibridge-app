@@ -1,4 +1,4 @@
-import { assertClickedNavVisible } from './layout.js';
+import { assertClickedNavVisible, selectedNavOverflow, NAV_VISIBILITY_OVERFLOW_PX } from './layout.js';
 import { expect, test } from '@playwright/test';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -112,6 +112,18 @@ async function neutralPointer(pages) {
 }
 
 async function withCaptureSetup(pages, name, capture) {
+  // Stage 3 N11 (§13.3): the nav's scrollLeft is not compared (the Note 25 / D45 fix scrolls the new app's nav).
+  // The visibility guard replaces the comparison; both navs are then set to 0 so the geometry is comparable.
+  // Stage 3 N8 (§13.3): #topstat text is ignored, its geometry compared: both pages show the new app's text while measuring.
+  const topstat = await pages[1].evaluate(() => document.querySelector('#topstat').textContent);
+  const baselineTopstat = await pages[0].evaluate((text) => { const el = document.querySelector('#topstat'), old = el.textContent; el.textContent = text; return old; }, topstat);
+  // Stage 3 N9 (§13.3): the False friends mode button label ("Flashcards" -> "Learn"), text only: both pages show the new label.
+  const modeLabel = await pages[1].evaluate(() => document.querySelector('#ffmode button[data-m="cards"]').textContent);
+  const baselineMode = await pages[0].evaluate((text) => { const el = document.querySelector('#ffmode button[data-m="cards"]'), old = el.textContent; el.textContent = text; return old; }, modeLabel);
+  const overflow = await selectedNavOverflow(pages[1]);
+  expect(Math.max(...Object.values(overflow)), `${name}: nav clipping ${JSON.stringify(overflow)}`).toBeLessThanOrEqual(NAV_VISIBILITY_OVERFLOW_PX);
+  const savedScroll = await pages[1].evaluate(() => document.querySelector('#nav').scrollLeft);
+  await Promise.all(pages.map(page => page.evaluate(() => { document.querySelector('#nav').scrollLeft = 0; })));
   const [baseline, current] = await Promise.all(pages.map(page => page.evaluate(() => {
     const nav = document.querySelector('#nav');
     const rect = element => element?.getBoundingClientRect().toJSON() ?? null;
@@ -147,6 +159,8 @@ async function withCaptureSetup(pages, name, capture) {
       if (style === null) select.removeAttribute('style');
       else select.setAttribute('style', style);
     }, prior);
+    await pages[1].evaluate((left) => { document.querySelector('#nav').scrollLeft = left; }, savedScroll);
+    await pages[0].evaluate(([stat, mode]) => { document.querySelector('#topstat').textContent = stat; document.querySelector('#ffmode button[data-m="cards"]').textContent = mode; }, [baselineTopstat, baselineMode]);
   }
 }
 

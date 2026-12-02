@@ -8,14 +8,8 @@ import { validateAppMarkers } from '../../vite/html-markers.js';
 import { templateTexts, uiTextFailures } from './lib/source-text.js';
 import { stage3Rows } from './lib/stage3-strings.js';
 
-// Stage 3 rows of docs/STAGE3_STRINGS.md that are built in a later step (§15): listening (step 6) and
-// False friends (step 7). The last step empties this list; the gate checks that it is empty.
-const PENDING_STAGE3_KEYS = [
-  'cards.listen_tag', 'cards.listen_prompt', 'cards.listen_play',
-  'cards.listen_setting', 'cards.listen_on', 'cards.listen_off', 'cards.listen_setting_label',
-  'ff.mode_cards', 'ff.rate_miss', 'ff.rate_ok',
-  'ff.learned_today', 'ff.learn_batch', 'ff.batch_progress', 'ff.batch_done', 'ff.again_soon', 'ff.batch_warning', 'ff.all_learned',
-];
+// Stage 3 rows of docs/STAGE3_STRINGS.md that are built in a later step (§15). Empty since step 7; the gate checks that it stays this list; the gate checks that it is empty.
+const PENDING_STAGE3_KEYS = [];
 const stage3 = Object.fromEntries(Object.entries(stage3Rows()).filter(([key]) => !PENDING_STAGE3_KEYS.includes(key)));
 
 const catalogs = readLocales();
@@ -62,7 +56,7 @@ describe('locale catalogs', () => {
     expect(keys).toHaveLength(114);
     // Stage 3 changes or removes these Japanese values (docs/STAGE3_STRINGS.md §2).
     const changed = keys.filter(key => stage3[key] && (stage3[key].removed || stage3[key].ja !== null));
-    expect(changed.sort()).toEqual(['cards.interval_now', 'cards.queue', 'lang.both']);
+    expect(changed.sort()).toEqual(['cards.interval_now', 'cards.queue', 'ff.mode_cards', 'ff.rate_miss', 'ff.rate_ok', 'lang.both']);
     for (const key of keys.filter(key => !changed.includes(key))) expect(catalogs.ja[key], key).toBe(old[key]);
   });
   it('matches the approved tables character for character (Stage 2, then Stage 3)', () => {

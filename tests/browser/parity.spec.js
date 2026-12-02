@@ -77,12 +77,8 @@ test('P1-17..27 false-friend gate walk parity', async ({ isolatedBrowser: browse
     await pair.act((page) => page.locator(`#fflist .tile[data-w="${paozi}"]`).click()); await pair.checkpoint('P1-18');
     await pair.act((page) => page.locator('#fffilter button[data-f="vi"]').click()); await pair.checkpoint('P1-19');
     await pair.act((page) => page.locator('#fffilter button[data-f="all"]').click()); await pair.checkpoint('P1-20');
-    await pair.act((page) => page.locator('#ffmode button[data-m="cards"]').click()); await pair.checkpoint('P1-21', { styles: true });
-    await pair.act((page) => page.keyboard.press('Enter')); await pair.checkpoint('P1-22');
-    await pair.act((page) => page.keyboard.press('1')); await pair.checkpoint('P1-23');
-    await pair.act(async (page) => { await page.keyboard.press('Space'); await page.keyboard.press('2'); }); await pair.checkpoint('P1-24');
-    await pair.act((page) => page.locator('#fflang button[data-l="vi"]').click()); await pair.checkpoint('P1-25');
-    await pair.act((page) => page.keyboard.press('Enter')); await pair.checkpoint('P1-26');
+    // Stage 3 (§13.3): Learn mode is new behaviour and is not compared; P1-21..26 (flashcards) moved to the False friends tests in cards.spec.js.
+    await pair.act((page) => page.locator('#ffmode button[data-m="cards"]').click());
     await pair.act((page) => page.locator('#ffmode button[data-m="list"]').click()); await pair.checkpoint('P1-27');
   } finally { await pair.close(); }
 });
@@ -224,7 +220,7 @@ test('P3 returning learner parity', async ({ isolatedBrowser: browser }) => {
     await checkpointViews(pair, 'P3-initial');
     await pair.act((page) => nav(page, 'read')); await pair.checkpoint('P3-read-checks');
     await pair.act(async (page) => { await nav(page, 'glyph'); await page.locator('#gfilter button[data-p="wrong"]').click(); }); await pair.checkpoint('P3-glyph-wrong');
-    await pair.act(async (page) => { await nav(page, 'ff'); await page.locator('#ffmode button[data-m="cards"]').click(); }); await pair.checkpoint('P3-ff-misses');
+    // Stage 3: P3-ff-misses compared the old flashcard order; Learn mode is not compared (§13.3).
   } finally { await pair.close(); }
 });
 
@@ -280,6 +276,8 @@ test('P1-reset-filled returning learner resets after four kinds of study', async
     await pair.act((page) => nav(page, 'ff'));
     await pair.act(async (page) => {
       await page.locator('#ffmode button[data-m="cards"]').click();
+      // Stage 3: Learn mode starts with a batch button (app v2 shows the first card at once).
+      if (await page.locator('#ffstart').count()) await page.locator('#ffstart').click();
       const ffBefore = await page.evaluate(() => localStorage.getItem('kb_ffcard'));
       await page.keyboard.press('Enter');
       await page.keyboard.press('1');
