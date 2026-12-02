@@ -36,10 +36,18 @@ export function scheduler() {
   return current.f;
 }
 
+// A stored record as a ts-fsrs Card. A last review after `at` (the clock was set back) counts as `at`:
+// ts-fsrs refuses a negative elapsed time, and the grade would be lost.
+function cardAt(arr, at) {
+  const card = fromArray(arr);
+  if (card.last_review && card.last_review > at) card.last_review = new Date(at);
+  return card;
+}
+
 // The ts-fsrs Card of `key`: the stored one, or a new empty card due `now`.
 export function loadCard(key, now) {
   const arr = getCard(key);
-  return arr ? fromArray(arr) : createEmptyCard(toDate(now));
+  return arr ? cardAt(arr, toDate(now)) : createEmptyCard(toDate(now));
 }
 
 // §4.2 grade: applies FSRS, writes the card, then one log entry, and runs the listening birth check (§5.6).
@@ -49,7 +57,7 @@ export function grade(key, rating, { now, duration = 0 } = {}) {
   if (!GRADES.includes(rating)) throw new Error(`invalid rating ${rating}`);
   const at = toDate(now);
   const stored = getCard(key);
-  const before = stored ? fromArray(stored) : createEmptyCard(at);
+  const before = loadCard(key, at);
   const { card } = scheduler().next(before, at, rating);
   let born = !!(stored && stored[8] === 1);
   let listening = null;
@@ -75,14 +83,12 @@ const reviewed = (arr) => !!arr && arr[3] !== State.New && arr[7] > 0;
 
 // §4.2 retrievability: R (0–1), null for a card never reviewed.
 export function retrievability(key, now) {
-  const arr = getCard(key);
-  if (!reviewed(arr)) return null;
-  return scheduler().get_retrievability(fromArray(arr), toDate(now), false);
+  return retrievabilityOf(getCard(key), now);
 }
 
 export function retrievabilityOf(arr, now) {
   if (!reviewed(arr)) return null;
-  return scheduler().get_retrievability(fromArray(arr), toDate(now), false);
+  return scheduler().get_retrievability(cardAt(arr, toDate(now)), toDate(now), false);
 }
 
 // §4.2 stability: S in days, null for a new card.

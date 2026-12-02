@@ -326,7 +326,7 @@ function openLists(){stopSpeech();state.screen='lists';state.flipped=false;state
 
 function initCards(){
 const rawCustom=S.get('kb_custom',[]);
-state.custom=[...new Set(rawCustom.filter(id=>typeof id==='string'&&model.ALL_WORD_IDS.has(id)))];
+state.custom=[...new Set((Array.isArray(rawCustom)?rawCustom:[]).filter(id=>typeof id==='string'&&model.ALL_WORD_IDS.has(id)))];
 state.targetRaw=S.get('kb_target','vi');
 state.target=TARGETS.includes(state.targetRaw)?state.targetRaw:'vi';
 setWordFilter(id=>model.ALL_WORD_IDS.has(id));

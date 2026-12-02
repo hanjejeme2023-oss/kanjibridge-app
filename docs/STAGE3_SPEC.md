@@ -53,7 +53,7 @@ Claude (architect), 2026-12-01. Read `PROMPT.md` and `docs/HANDOFF.md` first, th
 - "relaxed / normal / intensive" presets;
 - turning Sound-rules mistakes into cards (SRS-16);
 - the future learning mode itself (only the shared parts of §4.2 are built);
-- sign-in and sync (Stage 4); hardening of corrupt storage beyond what §3.8 needs (Open note 9).
+- sign-in and sync (Stage 4).
 
 ## 2. Measured facts (the trials behind this spec)
 
@@ -237,7 +237,8 @@ Conversion to and from a ts-fsrs `Card` lives in one module with unit tests (rou
 
 ### 3.8 Reading stored values
 
-- Unknown or malformed card entries (wrong length, non-numeric) are skipped, as today's `kb_srs` reader skips non-object values. Word ids not in the data are skipped (as today). Corrupt JSON of a whole key behaves as the key being absent (today's `S.get`). `null` values no longer throw for the new keys (Open note 9 stays open for the old keys).
+- **No stored value may stop the app from starting (G3-F1, owner 2026-12-02).** If one record is bad, only that record is repaired or skipped; the rest is kept. The owner panel counts the skipped ones (§10).
+- Unknown or malformed card entries (wrong type, length or state) are skipped, as today's `kb_srs` reader skips non-object values. An impossible number in a record is repaired: an impossible date means due now, S is kept within 0.001–36,500 and D within 1–10. A last review later than the time of grading (the clock was set back) counts as that time. Word ids not in the data are skipped (as today). Corrupt JSON of a whole key behaves as the key being absent (today's `S.get`). `null` values and wrong types throw neither for the new keys nor for the old ones (`kb_custom`, `kb_rules`; Open notes 7 and 9).
 
 ## 4. Scheduling
 
@@ -434,7 +435,7 @@ Constants (D44, was P18; Claude may tune them after the owner's first weeks, rec
 
 ## 8. Migration from `kb_srs` (SRS-14; D41)
 
-Runs once on start when `kb_srs_meta` is absent and `kb_srs` has at least one valid entry. Pure function `migrateV2(kbSrs, kbTarget, kbNewtoday, now)` with unit tests. A `kb_srs` that is `null`, not an object or unreadable counts as absent: no migration, and the app starts normally. (App v2 stops with an error on `kb_srs = null`, Open note 9; the Cards view no longer reads `kb_srs`, so that crash ends for this key. The other keys of Open note 9 keep their app v2 behaviour.)
+Runs once on start when `kb_srs_meta` is absent and `kb_srs` has at least one valid entry. Pure function `migrateV2(kbSrs, kbTarget, kbNewtoday, now)` with unit tests. A `kb_srs` that is `null`, not an object or unreadable counts as absent: no migration, and the app starts normally. (App v2 stops with an error on `kb_srs = null`, Open note 9; the Cards view no longer reads `kb_srs`, so that crash ends for this key. The other keys of Open note 9 no longer stop the app either, §3.8.)
 
 - **Languages** (D41): `kb_target` `vi` → the `vi` system; `zh` → `zh`; `both` → both. A word is migrated only to a language it has.
 - **Mapping** (box `b`, v2 intervals `IV = [0,1,3,7,14,30]` days):
@@ -444,7 +445,7 @@ Runs once on start when `kb_srs_meta` is absent and `kb_srs` has at least one va
 | 0 | Relearning (3) | 0.212 (w[0]) | 6.41 (initial D of Again) | the old `due` | old `due` − 1 min | 1 |
 | 1–5 | Review (2) | `IV[b]` | **5** (neutral; v2 has no grade history) | the old `due` | old `due` − (`IV[b]` days − 1 h) | `b` |
 
-`lapses` = 0, `step` = 0. A missing or non-finite `due` means now.
+`lapses` = 0, `step` = 0. A missing or impossible `due` means now: anything that is not a number (or a number as text), before 2020, or more than 31 days ahead. App v2 itself writes `due: 0` when the last card of the queue is graded Again (G3-F1). A record whose box is not 0–5 is skipped and counted in the owner panel. The migration never throws, and a repeated run never overwrites an existing card.
 - **Resulting next intervals** (simulation `s3/migrate-d5.mjs`, reviewed on the due day; Again / Hard / Good / Easy): box 0: 10m / 15m / 1 d / 1 d; box 1: 10m / 5 d / 7 d / 13 d; box 2: 10m / 8 d / 11 d / 18 d; box 3: 10m / 17 d / 23 d / 38 d; box 4: 10m / 32 d / 45 d / 71 d; box 5: 10m / 63 d / 85 d / 133 d. A box-5 card 40 days overdue: R 83 %, Good → 125 d. With D = 2.12 (the initial D of Good) the intervals would be about 40 % longer (for example box 1 Good 10 d); D = 5 is the safer choice.
 - **Mastered** after migration: only box 5 (S = 30) counts. Today's "Learned" counts box ≥ 3, so the header number goes **down** for existing learners. The owner accepted this (D41).
 - **Today**: `kb_newtoday.ids` of today become `kb_srs_day[lang].new` for the migrated language(s).
@@ -468,7 +469,7 @@ Stage 3 content:
 - Per language: cards by state, mastered, due today, held by the cap, known, skipped today, **the listening setting (On / Off, D43; read-only here, changed in the Cards toolbar)**, listening cards (born, hidden because the setting is Off, hidden for no voice).
 - A card lookup by word (kanji) and language: R, S, D, state, due, last review, reps, lapses, and its log entries.
 - The minutes-estimate constants (§6.8).
-- Storage: characters used by `kb_` keys, the log months, `logDropped`.
+- Storage: characters used by `kb_` keys, the log months, `logDropped`, the migration (when, how many `kb_srs` records, how many skipped) and the number of skipped card records per language (§3.8).
 - "Last studied" (§3.4).
 - **Export the review log** (a JSON file download of `kb_revkeys` and all chunks). No import, no optimiser (SRS-23).
 

@@ -1,19 +1,21 @@
 // The owner panel (docs/STAGE3_SPEC.md §10; SRS-6, SRS-23): /app/#owner. English only, not part of the learner UI,
 // not in the i18n catalog. Nothing here is linked from the app. Everything it changes is local to this browser.
 import { esc } from '../dom.js';
+import { S } from '../storage.js';
 import { model } from '../data/instance.js';
 import { pickVoice } from '../ui/speech.js';
 import { buildQueue } from '../srs/queue.js';
 import { ESTIMATE } from '../srs/estimate.js';
 import { listeningOn, retention, setRetention, RETENTION_DEFAULT, RETENTION_MAX, RETENTION_MIN } from '../srs/config.js';
 import { ENABLE_FUZZ, FSRSVersion, LEARNING_STEPS, MAXIMUM_INTERVAL, MASTERED_STABILITY, memory, parameters, RELEARNING_STEPS, isMastered } from '../srs/scheduler.js';
-import { cardsOf, GUARD_LIMIT, getUi, kbSize, lastStudied, logMonths, readChunk, readLog, revkeyList } from '../srs/store.js';
+import { inspectV2, migrationError } from '../srs/migrate.js';
+import { cardsOf, GUARD_LIMIT, getUi, KEYS, kbSize, lastStudied, logMonths, readChunk, readLog, revkeyList, skippedRecords } from '../srs/store.js';
 import { getDay, knownList } from '../srs/today.js';
 
 const LANGS = ['zh', 'vi'];
 const STATES = ['New', 'Learning', 'Review', 'Relearning'];
 const now = () => Date.now();
-const iso = (ms) => (ms ? new Date(ms).toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : '—');
+const iso = (ms) => (ms && Math.abs(ms) <= 8.64e15 ? new Date(ms).toISOString().replace('T', ' ').slice(0, 16) + ' UTC' : '—');
 const row = (label, value) => `<tr><th style="text-align:left;font-weight:500;padding:3px 14px 3px 0;vertical-align:top">${esc(label)}</th><td style="padding:3px 0">${value}</td></tr>`;
 const table = (rows) => `<table style="border-collapse:collapse;font-size:13px">${rows.join('')}</table>`;
 const box = (title, body) => `<section style="margin:0 0 18px"><h3 style="font-size:14px;margin:0 0 6px">${esc(title)}</h3>${body}</section>`;
@@ -64,12 +66,21 @@ function estimateSection() {
   return box('Minutes estimate constants', `<code style="font-size:12px">${esc(JSON.stringify(ESTIMATE))}</code>`);
 }
 
+// "Skipped" = stored records that could not be read (wrong type or box); the other records are used (§3.8, §8).
+function migrationText() {
+  const meta = S.get(KEYS.meta, null), v2 = inspectV2(S.get('kb_srs', null));
+  const at = meta && typeof meta.at === 'number' ? iso(meta.at * 1000) : null;
+  return `${at ? `done ${at}` : 'not needed or not done'}; kb_srs has ${v2.total} records, ${v2.skipped} skipped${migrationError ? `; error: ${migrationError}` : ''}`;
+}
+
 function storageSection() {
   const last = lastStudied();
   return box('Storage and log', table([
     row('Characters used by kb_ keys', `${kbSize().toLocaleString('en-US')} of ${GUARD_LIMIT.toLocaleString('en-US')} (guard)`),
     row('Log months', esc(logMonths().join(', ') || '—')),
     row('logDropped', String(getUi().logDropped)),
+    row('Migration from app v2', esc(migrationText())),
+    row('Skipped unreadable card records (zh / vi)', LANGS.map(skippedRecords).join(' / ')),
     row('Last studied', esc(iso(last))),
   ]) + `<p style="margin:8px 0 0"><button type="button" id="owner-export">Export the review log (JSON)</button></p>`);
 }

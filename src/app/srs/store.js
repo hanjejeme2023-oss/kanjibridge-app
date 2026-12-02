@@ -53,6 +53,26 @@ export function isCardArray(value) {
     && (value.length === 8 || born === 1);
 }
 
+// Limits of the numbers a real record can hold (ts-fsrs: S 0.001–36,500 days, D 1–10, at most 36,500 days ahead).
+const MAX_MIN = Date.UTC(2200, 0, 1) / MINUTE;
+const clampTo = (value, min, max) => Math.min(max, Math.max(min, value));
+const whole = (value, max) => clampTo(Math.floor(value), 0, max);
+
+// §3.8: a stored value -> a CardArray ts-fsrs can always work with, or null when the record is skipped.
+// A wrong type, length or state is skipped; an impossible number is repaired (an impossible date means due now).
+export function readCardArray(value) {
+  if (!Array.isArray(value) || (value.length !== 8 && value.length !== 9)) return null;
+  if (!value.slice(0, 8).every(isNum) || !Number.isInteger(value[3]) || value[3] < 0 || value[3] > 3) return null;
+  const [dueMin, s, d, state, reps, lapses, step, lastMin, born] = value;
+  const minute = (v) => (v > MAX_MIN ? 0 : whole(v, MAX_MIN));
+  const arr = [
+    minute(dueMin), state === 0 ? 0 : clampTo(s, 0.001, 36500), state === 0 ? 0 : clampTo(d, 1, 10), state, // a New card has no S and D yet
+    whole(reps, 1e6), whole(lapses, 1e6), whole(step, 9), minute(lastMin),
+  ];
+  if (born === 1) arr.push(1);
+  return arr.length === value.length && arr.every((v, i) => v === value[i]) ? value : arr;
+}
+
 // CardArray -> ts-fsrs Card. elapsed_days (deprecated in ts-fsrs) and scheduled_days are recomputed.
 export function fromArray(arr) {
   const [dueMin, stability, difficulty, state, reps, lapses, step, lastMin] = arr;
@@ -88,7 +108,7 @@ export function toArray(card, born = false) {
 let wordFilter = () => true;
 let cache = null;
 
-function freshCache() { return { cards: {}, revkeys: null, revIndex: null, chunk: null }; }
+function freshCache() { return { cards: {}, skipped: {}, revkeys: null, revIndex: null, chunk: null }; }
 function c() { if (!cache) cache = freshCache(); return cache; }
 
 // Records of word ids that are not in the data are skipped (§3.8), as app v2 does for kb_srs.
@@ -100,16 +120,20 @@ export function resetStoreCache() { cache = null; }
 function readCardObject(lang) {
   const raw = S.get(KEYS.cards(lang), {});
   const out = {};
-  if (!isPlainObject(raw)) return out;
-  for (const [id, arr] of Object.entries(raw)) {
+  let skipped = 0;
+  for (const [id, value] of Object.entries(isPlainObject(raw) ? raw : {})) {
     const sep = id.lastIndexOf(':');
-    if (sep <= 0) continue;
     const wordId = id.slice(0, sep), type = id.slice(sep + 1);
-    if (!TYPES.includes(type) || !isCardArray(arr) || !wordFilter(wordId)) continue;
-    out[id] = arr;
+    const arr = sep > 0 && TYPES.includes(type) ? readCardArray(value) : null;
+    if (!arr) skipped++;
+    else if (wordFilter(wordId)) out[id] = arr;
   }
+  c().skipped[lang] = skipped;
   return out;
 }
+
+// How many stored records of `lang` were skipped as unreadable when they were read (owner panel, §10).
+export function skippedRecords(lang) { cardsOf(lang); return c().skipped[lang] || 0; }
 
 // All valid records of one language: { "<wordId>:<type>": CardArray }. Do not mutate.
 export function cardsOf(lang) {
@@ -133,12 +157,13 @@ export function putCard(key, arr) {
   return S.set(KEYS.cards(k.lang), obj);
 }
 
-// Writes many records of one language at once (migration). Returns whether storage accepted it.
+// Writes many records of one language at once (migration). A bad record is left out, never an error (§3.8).
+// Returns whether storage accepted it.
 export function putCards(lang, entries) {
   const obj = cardsOf(lang);
   for (const [key, arr] of entries) {
     const k = parseKey(key);
-    if (!k || k.lang !== lang || !isCardArray(arr)) throw new Error(`invalid card ${key}`);
+    if (!k || k.lang !== lang || !isCardArray(arr)) continue;
     obj[`${k.wordId}:${k.type}`] = arr;
   }
   return S.set(KEYS.cards(lang), obj);

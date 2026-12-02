@@ -1,6 +1,6 @@
 // Migration from app v2's kb_srs (docs/STAGE3_SPEC.md §8, D41). Runs once; kb_srs and kb_newtoday stay as they are.
 import { S } from '../storage.js';
-import { appendLogBatch, KEYS, putCards, resetStoreCache, toMin } from './store.js';
+import { appendLogBatch, getCard, KEYS, putCards, resetStoreCache, toMin } from './store.js';
 import { ctx } from './context.js';
 import { getDay, saveDay } from './today.js';
 
@@ -13,7 +13,24 @@ const DAY = 86400000, HOUR = 3600000, MINUTE = 60000;
 const isPlainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 const ms = (now) => (now instanceof Date ? now.getTime() : Number(now));
 
-const validEntry = (v) => isPlainObject(v) && Number.isInteger(v.box) && v.box >= 0 && v.box <= 5;
+// A number, also when it was stored as text; NaN for anything else.
+const toNumber = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN);
+const boxOf = (v) => { const b = isPlainObject(v) ? toNumber(v.box) : NaN; return Number.isInteger(b) && b >= 0 && b <= 5 ? b : null; };
+const validEntry = (v) => boxOf(v) !== null;
+
+// A date app v2 can have stored: after the app existed and at most its longest interval (30 days) ahead.
+// Anything else (0 = "Again" on the last card, negative, text, far future …) means now (§8).
+const FIRST_DUE = Date.UTC(2020, 0, 1), MAX_AHEAD = 31 * DAY;
+function dueOf(entry, t) {
+  const due = toNumber(entry.due);
+  return due >= FIRST_DUE && due <= t + MAX_AHEAD ? due : t;
+}
+
+// How many records kb_srs has and how many the migration skips as unreadable (owner panel, §10).
+export function inspectV2(kbSrs) {
+  const values = isPlainObject(kbSrs) ? Object.values(kbSrs) : [];
+  return { total: values.length, skipped: values.filter((v) => !validEntry(v)).length };
+}
 
 // The languages kb_target selects (§8): vi, zh, or both. Anything else is app v2's default, vi.
 export function targetLangs(kbTarget) {
@@ -31,8 +48,8 @@ function calendarDay(t) {
 // One v2 record -> CardArray (§8 table).
 export function boxToCard(entry, now) {
   const t = ms(now);
-  const due = Number.isFinite(entry.due) ? entry.due : t;
-  const b = entry.box;
+  const due = dueOf(entry, t);
+  const b = boxOf(entry);
   if (b === 0) return [toMin(due), BOX0_S, BOX0_D, 3, 1, 0, 0, toMin(due - MINUTE)];
   return [toMin(due), V2_IV[b], MIGRATED_D, 2, b, 0, 0, toMin(due - (V2_IV[b] * DAY - HOUR))];
 }
@@ -61,14 +78,34 @@ export function migrateV2(kbSrs, kbTarget, kbNewtoday, now) {
   return { cards, log, newToday, meta: { v: 1, migratedFrom: 'kb_srs', at: Math.floor(t / 1000) } };
 }
 
+// What stopped the last migration attempt ('' = nothing); shown in the owner panel only.
+export let migrationError = '';
+
 // Runs the migration once at start (§8): only when kb_srs_meta is absent and kb_srs has a valid entry.
+// It never throws: a failed attempt leaves kb_srs as it is and is repeated at the next start.
 export function runMigration(now) {
+  migrationError = '';
+  try {
+    return migrate(now);
+  } catch (error) {
+    migrationError = String(error);
+    return false;
+  }
+}
+
+function migrate(now) {
   if (S.get(KEYS.meta, null) !== null) return false;
   const plan = migrateV2(S.get('kb_srs', null), S.get('kb_target', 'vi'), S.get('kb_newtoday', null), now);
   if (!plan) return false;
   resetStoreCache();
-  for (const lang of ['zh', 'vi']) if (plan.cards[lang].length) putCards(lang, plan.cards[lang]);
-  if (plan.log.length) appendLogBatch(plan.log, ms(now));
+  // A card that already has a record is never overwritten (an earlier attempt could not write kb_srs_meta).
+  const isFresh = ([key]) => !getCard(key);
+  const log = plan.log.filter(isFresh);
+  for (const lang of ['zh', 'vi']) {
+    const cards = plan.cards[lang].filter(isFresh);
+    if (cards.length) putCards(lang, cards);
+  }
+  if (log.length) appendLogBatch(log, ms(now));
   const day = getDay(now);
   for (const [lang, ids] of Object.entries(plan.newToday)) {
     for (const id of ids) if (!day[lang].new.includes(id)) day[lang].new.push(id);
