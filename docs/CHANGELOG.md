@@ -2,6 +2,10 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-02 — Claude Code (builder) — Stage 3 steps 4–8
+
+- Migration and Reset (step 4), the Cards tab (step 5), listening cards and the listening setting (step 6), False friends Learn (step 7), the owner panel and the nav visibility fix of Open note 25 / D45 (step 8). Parity changes N8–N11 as in the spec. Two parity checks wait for the owner (QB3 in HANDOFF). Evidence is in HANDOFF, "Stage 3 build log".
+
 ## 2026-12-01 — Claude Code (builder) — Stage 3 build started
 
 - The owner decided on 2026-12-01: because Codex usage is used up, Claude Code builds Stage 3 instead of Codex, this time only (unattended runner; commit prefix `[Claude Code build] Stage 3:`). A separate, fresh Claude Code session runs the gate.

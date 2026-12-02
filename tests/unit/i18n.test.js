@@ -21,7 +21,8 @@ function filesUnder(root, predicate) {
     return entry.isDirectory() ? filesUnder(file, predicate) : predicate(file) ? [file] : [];
   });
 }
-const sources = [...filesUnder('src', file => file.endsWith('.js')), 'app/index.html', 'index.html'];
+// Stage 3 (§10, D44): the owner panel is English only and not part of the learner UI; its text is not in the catalog.
+const sources = [...filesUnder('src', file => file.endsWith('.js') && !file.split(path.sep).includes('owner')), 'app/index.html', 'index.html'];
 beforeEach(() => setLocale('en'));
 
 describe('locale catalogs', () => {
