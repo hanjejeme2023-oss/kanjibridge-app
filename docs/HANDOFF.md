@@ -340,9 +340,14 @@ Fix **only** this item. Commit with the prefix `[Codex] Stage 2 gate fix:` and p
 - **Who builds (owner, 2026-12-01):** because Codex usage is used up, **Claude Code builds Stage 3 instead of Codex, this time only**, run unattended by a runner that repeats the same prompt until the build is complete. Everything `docs/STAGE3_SPEC.md` says about "Codex" applies to the builder, especially §16. Commit prefix `[Claude Code build] Stage 3:`. The builder does not run or write the Stage 3 gate; a separate, fresh Claude Code session does it.
 - **Owner approval (2026-12-01 22:21):** the screenshots `skipped-list-*` and `listening-toggle-*` and the 8 ★ strings of D37 and D43 approved as drafted; recorded in `docs/STAGE3_STRINGS.md` (no ★ left).
 
+- **Step 1 done (2026-12-01):** `ts-fsrs` 5.4.2 added with `npm install ts-fsrs@5.4.2 --save-exact` (`package.json` gains only `"dependencies": { "ts-fsrs": "5.4.2" }`; lockfile committed; MIT, no dependencies). `src/app/srs/store.js`: card keys (§3.1), CardArray ↔ ts-fsrs Card (§3.3), card records per language with malformed/unknown entries skipped (§3.8), the review log in UTC month chunks with `kb_revkeys` (§3.4), "last studied", the storage guard and `logDropped` (§3.7), `kb_srs_ui`. Tests: `tests/unit/srs/store.test.js` (20 tests) with `tests/unit/srs/fake-storage.js`. Evidence: `npm run check:data` passed; `npm run test:unit` 8 files, 54 tests passed. No UI change. Next = step 2 (scheduler core).
+
 ### Builder decisions (§16, no visible effect)
 
-*(none yet)*
+- **Step 1, storage helper:** `S.set` now returns `true`/`false` (app v2 callers ignore it), and `S` gains `remove`, `keys` and `size`, so `S` stays the only place that touches `localStorage` and the guard can see a failed write.
+- **Step 1, guard details:** the size is the sum of key-name and value lengths of all `kb_` keys. When a log write fails, the guard runs once and the write is retried once; if it still fails, the entry is dropped and `logDropped` grows (the card was written before).
+- **Step 1, record rounding:** `dueMin` and `lastMin` are rounded to the nearest minute; `elapsed_days` (deprecated in ts-fsrs 5.x) is 0 on load and `scheduled_days` is recomputed from `lastMin` and `dueMin`. A unit test shows a restored card schedules like the original.
+- **Step 1, test setup:** SRS unit tests install an in-memory `localStorage` (`tests/unit/srs/fake-storage.js`, with an optional quota and a failing-key hook).
 
 ### Questions for the owner
 
