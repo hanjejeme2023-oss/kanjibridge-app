@@ -2,6 +2,10 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-02 — Claude — Stage 3 gate, attempt 1: FAIL
+
+- Independent check of `fb05b55`: `docs/STAGE3_GATE.md` (evidence for checks A–H, fix list G3-F1 to G3-F10, questions GQ1–GQ4). HANDOFF has the result, the owner test checklist in Japanese and the next assignment. Docs only; no app code or test changed.
+
 ## 2026-12-02 — Claude Code (builder) — Stage 3 step 9, QB1–QB3 (D46–D48)
 
 - Recorded the owner's and architect's answers as D46 (parity normalisation N12 for the Together nav count), D47 ("Already know" uses no new-card place) and D48 (Learn keeps the batch-done screen). Spec §5.1, §5.5, §7.1, §13.2, §13.3, §14, §16, §17 updated. Full `npm test` passed (174 unit, 4 build checks, 127 browser). `STAGE3-BUILD-COMPLETE` written; the Stage 3 gate is next.

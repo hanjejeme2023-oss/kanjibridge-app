@@ -12,9 +12,11 @@ Read `PROMPT.md` first, then this file. Do **one** assignment for your role. The
 
 **Archive rule:** text removed from this file is moved **verbatim** to `docs/HANDOFF_ARCHIVE.md` **in the same commit**, under a heading with the date, the author and the commit it was taken from. Nothing is reworded on the way. Never drop an open problem, a note for a later stage or a rule that is still valid. Those stay here until they are done.
 
-## Current status (2026-12-01)
+## Current status (2026-12-02)
 
-**Stage 3 build in progress (builder: Claude Code, unattended runner).** The owner decided on 2026-12-01 that Claude Code builds Stage 3 instead of Codex, this time only (Codex usage is used up). The owner approved the ★ strings of D37 and D43 and their screenshots on 2026-12-01 22:21. Progress is in "Stage 3 build log" near the end of this file.
+**Stage 3 gate, attempt 1: FAIL** (Claude, fresh session, 2026-12-02, commit `fb05b55`). The record, the evidence and the fix list G3-F1 to G3-F10 are in `docs/STAGE3_GATE.md`. The main problem: some saved progress of existing learners stops the app at the start (G3-F1). **Do not merge the PR yet.** CI is green on `fb05b55`. A full local `npm test` was not green (5 tests hit the time limit with the PC on battery; they pass with a longer limit), and the second run was not done.
+
+**Stage 3 build (builder: Claude Code).** The owner decided on 2026-12-01 that Claude Code builds Stage 3 instead of Codex, this time only. Steps 1–9 are built; the builder's record is in "Stage 3 build log" near the end of this file.
 
 **Stage 2 item 15 (production): PASS. Stage 2 is complete** (Claude, 2026-12-01; evidence in `docs/GATES.md`, "Item 15: production"). The owner merged PR #2 as `5cb96b9`. CI `build-and-test` and "Cloudflare Pages" are green on it. `https://kanjibridge-app.pages.dev` `/`, `/ja/`, `/ko/`, `/app/` and their hashed assets are byte-identical to a local build of `5cb96b9`. In Chromium at 390, 768 and 1280 px, the switch is in the footer, `kb_lang` survives a reload, and there are 0 console errors.
 
@@ -384,9 +386,31 @@ Fix **only** this item. Commit with the prefix `[Codex] Stage 2 gate fix:` and p
 - **Tests:** `openApp` gets a `noVoices` option; `page.locator(':focus').blur()` waits for an element, so tests blur with `document.activeElement?.blur()`.
 - **Step 1, test setup:** SRS unit tests install an in-memory `localStorage` (`tests/unit/srs/fake-storage.js`, with an optional quota and a failing-key hook).
 
+## Owner test checklist for the Stage 3 preview (オーナー用チェックリスト)
+
+プレビュー: <https://stage3-learning.kanjibridge-app.pages.dev/app/?lang=ja>
+
+スマホとPCの両方で試してください。プレビューの記録は、本番サイトの記録とは別です。本番の記録は変わりません。
+**7番と9番には、まだ直していない問題があります。** 直したあとに、もう一度見てください。
+
+1. **カードを開く。** 「残り 10 枚・約4分」と出る。ベトナム語と中国語のボタンに、それぞれ 10 と出る。
+2. **わざとまちがった読みを入れて、答えを見る。** 自分の答えと正しい答えのちがいが見える。下に4つのボタンがあり、「1分後」「8日後」などの時間が出る。
+3. **数枚答えて、ページを再読み込みする。** 残りの枚数は変わらない。同じカードから続く。
+4. **「もう知ってる」と「今日はパス」を押す。** 上に「もう知ってる（1）・今日パス（1）」と出る。それを押すとリストが開き、「戻す」「取り消す」でカードが戻る。
+5. **「まとめて」を押す。** 中国語とベトナム語のカードが、かわるがわる出る。カードの上に言語の名前が出る。
+6. **「1日の新しいカード」を 10 から 5 に変える。** 「1日約◯分」の数字が小さくなる。残りの枚数も減る。見たら 10 に戻す。
+7. **聞き取りカード。** 新しいカードで「簡単」を押し、次の日（朝4時のあと）に開く。音だけのカードが出て、自動で音が鳴る。「聞き取りカード」を「なし」にすると、出なくなる。（まだ問題あり: 開いてすぐは出ないことがある。「もう一回」のあと、音が鳴らないことがある。）
+8. **今日のカードを全部終える。** 「今日の分は完了」と出る。「新しいカードをあと5枚」で5枚ふえる。「練習モード」では、答えても記録は変わらない。
+9. **「偽の友達」→「学ぶ」→「10語を学ぶ」。** 4つのボタンで10語を学べる。終わると「このまとまりは完了」と出る。（まだ問題あり: 全部「OK」にして、すぐもう一度押すと、新しい語が出ない。）
+10. **スマホで、上のタブを全部押す。** 選んだタブの文字が、はしで切れない。画面が横に動かない。
+11. **下で言語を English と 한국어 に変える。** 文字がはみ出さない。変な言葉がない。
+12. **最後に「記録をリセット」を2回押す。** 残りが 10 枚に戻る。「もう知ってる」のリストも消える。
+
 ## NEXT ASSIGNMENT
 
-1. **Owner:** open a draft PR from `stage3-learning` so CI `build-and-test` runs.
-2. **Claude (fresh session):** the Stage 3 gate (`STAGE3-BUILD-COMPLETE` is written).
+1. **Owner (or architect):** answer GQ1–GQ4 in `docs/STAGE3_GATE.md` ("Questions"). Each has a recommendation. G3-F4 waits for GQ1, and G3-F6 waits for GQ2.
+2. **Builder:** fix only G3-F1 to G3-F10 from `docs/STAGE3_GATE.md`, with the tests named there. Push `stage3-learning` only. The marker on line 1 of this file was left unchanged by the gate: if the unattended runner is used for the fixes, decide about the marker first.
+3. **Owner:** for §14 item 7, export the real `kb_srs` from the browser after G3-F1 is fixed. Do not commit it.
+4. **Claude (fresh session):** gate attempt 2: the fix list again, and `npm test` **twice with the PC on the charger**.
 
-Next: a fresh Claude Code session runs the Stage 3 gate
+Next: builder fixes G3-F1 to G3-F10, then the gate re-checks

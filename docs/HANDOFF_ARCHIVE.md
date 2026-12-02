@@ -643,3 +643,18 @@ Non-urgent (nothing waits for them; asked at the gate):
 From the end of the file:
 
 Next: Claude Code — Stage 3 step 9 (review screenshots, full `npm test`, CI); QB3 needs the owner
+
+## 2026-12-02 — Claude (Stage 3 gate) — from fb05b55
+
+From "Current status":
+
+**Stage 3 build in progress (builder: Claude Code, unattended runner).** The owner decided on 2026-12-01 that Claude Code builds Stage 3 instead of Codex, this time only (Codex usage is used up). The owner approved the ★ strings of D37 and D43 and their screenshots on 2026-12-01 22:21. Progress is in "Stage 3 build log" near the end of this file.
+
+From the end of the file:
+
+## NEXT ASSIGNMENT
+
+1. **Owner:** open a draft PR from `stage3-learning` so CI `build-and-test` runs.
+2. **Claude (fresh session):** the Stage 3 gate (`STAGE3-BUILD-COMPLETE` is written).
+
+Next: a fresh Claude Code session runs the Stage 3 gate

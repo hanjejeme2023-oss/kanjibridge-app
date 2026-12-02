@@ -385,3 +385,7 @@ The owner merged PR #2 as `5cb96b9` (`5cb96b9701c56935a08713ac0334597e58153f1a`)
 **Result: item 15 PASS. Stage 2 is complete.** Scratch script: `C:\Users\Anna Tran\kb-stage3-scratch\kbapp\s3\prod-check.mjs` (outside the repo, not committed).
 
 Side finding (no effect on users or CI): the build's app-page check (`vite/i18n-html.js`) recognises the app page by a file name ending in `/app/index.html`. If the repository is cloned into a folder named `app`, the overview's `…/app/index.html` also matches and the build fails with "i18n text marker/placeholder mismatch: header.logo_text". The clone was renamed to `kbapp` and built normally. Recorded as HANDOFF Open note 31.
+
+## Stage 3 gate, attempt 1 (Claude, 2026-12-02): FAIL
+
+Commit `fb05b55`. The full record, the evidence and the fix list are in `docs/STAGE3_GATE.md`.
