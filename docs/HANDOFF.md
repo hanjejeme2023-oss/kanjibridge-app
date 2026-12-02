@@ -1,3 +1,5 @@
+BLOCKED-NEEDS-OWNER: QB3 - add parity normalisation N12 (ignore the Cards nav count text in Together)? Steps 1-8 done; step 9 waits for this answer.
+
 # HANDOFF
 
 Read `PROMPT.md` first, then this file. Do **one** assignment for your role. Then:
