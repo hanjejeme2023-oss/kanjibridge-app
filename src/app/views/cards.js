@@ -185,7 +185,7 @@ function renderListenFront(item,w){const lang=item.lang;
       <div class="answer-in">
         <div><button type="button" id="lplay" style="${ST.play}" aria-label="${esc(t('cards.listen_play'))}">${PLAY_SVG}</button></div>
         <div class="sub" style="margin-bottom:18px">${esc(t('cards.listen_prompt'))}</div>
-        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="pill" type="button" id="lagain">${esc(t('cards.listen_play'))}<span class="key">Space</span></button><button class="pill dark" id="flip">${esc(t('cards.show_answer'))}<span class="key">Enter</span></button></div>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="pill" type="button" id="lagain">${esc(t('cards.listen_play'))}<span class="key" style="margin:0 0 0 8px">Space</span></button><button class="pill dark" id="flip">${esc(t('cards.show_answer'))}<span class="key">Enter</span></button></div>
         ${frontLinks()}
       </div></div>`;
   const play=()=>{stopSpeech();speak(sayOf(w,lang),lang,null,true,true)};

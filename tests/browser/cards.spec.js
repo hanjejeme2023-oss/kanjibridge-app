@@ -447,6 +447,24 @@ test('listening cards do not appear for a language without a voice (setting kept
 });
 
 // G3-F2 (§5.5 "No voice"): browsers often give the voice list some time after the load.
+// G3-F7: the key name stands 8 px after the label, as on the dark button, and has no extra space after it.
+for (const [code, locale] of [['en', 'en-US'], ['ja', 'ja-JP'], ['ko', 'ko-KR']]) for (const width of [390, 1280]) {
+  test(`"Play again" has a gap before the key name (${code}, ${width} px)`, async ({ browser }) => {
+    const app = await openApp(browser, { code, locale, viewport: { width, height: 844 }, storage: onlyListening() });
+    try {
+      await expect(app.page.locator('#lagain .key')).toBeVisible();
+      const gaps = await app.page.evaluate(() => ['#lagain', '#flip'].map((selector) => {
+        const button = document.querySelector(selector), key = button.querySelector('.key'), label = document.createRange();
+        label.selectNode(button.firstChild);
+        const rect = key.getBoundingClientRect(), style = getComputedStyle(button), outer = button.getBoundingClientRect();
+        return { before: Math.round(rect.left - label.getBoundingClientRect().right),
+          after: Math.round(outer.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth) - rect.right) };
+      }));
+      expect(gaps).toEqual([{ before: 8, after: 0 }, { before: 8, after: 0 }]);
+    } finally { await app.close(); }
+  });
+}
+
 const onlyListening = (extra = {}) => listenStorage({ kb_srs_cfg: { v: 1, newPerDay: { main: { zh: 0, vi: 0 } } }, ...extra });
 for (const [name, options] of [['with the voiceschanged event', { voicesAfter: 4000 }], ['without the event (2 s fallback)', { voicesAfter: 1200, voicesEvent: false }]]) {
   test(`voices that arrive late, ${name}: the listening card, the counts and the minutes appear without a click`, async ({ browser }) => {
