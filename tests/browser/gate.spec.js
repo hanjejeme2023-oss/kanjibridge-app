@@ -35,32 +35,32 @@ test('gate: counts, explanations, cards and keyboard', async ({ gate: { page, re
   }
   await expect(page.locator('.tab-explain'), 'explain: five views').toHaveCount(5);
   expect(await page.locator('.tab-explain').allTextContents(), 'explain: original wording').toEqual(await reference.locator('.tab-explain').allTextContents());
+  // Stage 3: the card comes from the FSRS queue; its word is read from the card's data-card key (DOM).
   await expect(page.locator('#gvi'), 'cards-initial').toBeVisible();
-  const cards = await reference.evaluate(() => ({
-    first: { id: cur.id, vi: cur.v },
-    second: due().find((word) => word.id !== cur.id).v,
-  }));
-  await page.locator('#gvi').fill(cards.first.vi.normalize('NFD').replace(/[\u0323\u0301\u0300\u0309\u0303]/g, '').normalize('NFC'));
+  const shown = async () => (await page.locator('#cardbox .stage').getAttribute('data-card')).split(':')[0];
+  const answer = (id) => reference.evaluate((id) => WORDS.find((word) => word.id === id).v, id);
+  const first = { id: await shown() };
+  first.vi = await answer(first.id);
+  await page.locator('#gvi').fill(first.vi.normalize('NFD').replace(/[̣́̀̉̃]/g, '').normalize('NFC'));
   await page.locator('#gvi').press('Enter');
   await expect(page.locator('#cardbox .you.ok'), 'card tone-stripped right').toHaveText('正解');
   await page.keyboard.press('3');
-  expect((await stored(page, 'kb_srs'))[cards.first.id], 'card rated: progress saved').toMatchObject({ box: 1 });
+  expect((await stored(page, 'kb_fsrs_vi'))[`${first.id}:r`], 'card rated: progress saved').toHaveLength(8);
   await expect(page.locator('#gvi'), 'card rated: next front').toBeVisible();
+  const second = await answer(await shown());
   await page.locator('#gvi').fill('zzz');
   await page.locator('#gvi').press('Enter');
-  await expect(page.locator('#cardbox .you.ng'), 'card wrong shows answer').toHaveText(cards.second);
+  await expect(page.locator('#cardbox .you.ng'), 'card wrong shows answer').toHaveText(second);
   await page.keyboard.press('1');
   await page.locator(':focus').blur();
   await page.keyboard.press('Space');
   await expect(page.locator('#cardbox .reveal'), 'space flips card').toBeVisible();
   await page.keyboard.press('2');
+  // Stage 3 (D35): Together shows one language per card, with one hint and one input.
   await page.locator('#target button[data-t="both"]').click();
-  await expect(page.locator('#cardbox .tone-hint'), 'card_both_hints: one per language').toHaveCount(2);
-  for (const hint of await page.locator('#cardbox .tone-hint').allTextContents()) {
-    expect(hint, 'card_both_hints: nonempty hint').not.toBe('');
-  }
-  await expect(page.locator('#gvi'), 'card_both_hints: vi input').toBeVisible();
-  await expect(page.locator('#gzh'), 'card_both_hints: zh input').toBeVisible();
+  await expect(page.locator('#cardbox .tone-hint'), 'Together: one hint per card').toHaveCount(1);
+  expect(await page.locator('#cardbox .tone-hint').textContent(), 'Together: nonempty hint').not.toBe('');
+  await expect(page.locator('#gvi, #gzh'), 'Together: one input').toHaveCount(1);
 });
 
 test('gate: rule table test, quiz, every rule and saved examples state', async ({ gate: { page, reference } }) => {
@@ -316,6 +316,9 @@ test('gate: mute, tile replacement, About and reset', async ({ gate: { page } })
   expect(cleared, 'everything reset (storage): progress cleared').toEqual({
     kb_srs: {}, kb_custom: [], kb_rules: {}, kb_glyph: {}, kb_ruletest: {}, kb_glyphquiz: {}, kb_unknown: [], kb_read: [], kb_ffcard: {},
   });
-  expect((await stored(page, 'kb_newtoday')).ids, 'everything reset (storage): only the newly displayed card introduced').toHaveLength(1);
+  // Stage 3: kb_newtoday is written empty; today's introduced cards live in kb_srs_day, the records are removed (§9).
+  expect((await stored(page, 'kb_newtoday')).ids, 'everything reset (storage): kb_newtoday emptied').toHaveLength(0);
+  expect((await stored(page, 'kb_srs_day')).vi.new, 'everything reset (storage): only the newly displayed card introduced').toHaveLength(1);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => /^kb_(fsrs_|revlog_|revkeys|srs_known|srs_meta)/.test(key))), 'everything reset (storage): FSRS records removed').toEqual([]);
   await expect(page.locator('#reset'), 'everything reset (storage): disarmed').toHaveText('記録をリセット');
 });

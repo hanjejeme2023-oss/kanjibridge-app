@@ -1,4 +1,5 @@
 import { splitVals } from '../lib/text.js';
+import { buildOrders } from '../srs/order.js';
 
 export function buildModel(kb) {
   if (!kb) throw new Error('KB_DATA failed to load');
@@ -120,5 +121,7 @@ export function buildModel(kb) {
     CHAR_NOTES,
     USAGE,
     GLYPHS,
+    // Stage 3 new-card order per language (docs/STAGE3_SPEC.md §5.4).
+    SRS_ORDER: buildOrders(kb),
   };
 }

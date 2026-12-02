@@ -6,6 +6,17 @@ import { jr, kr } from '../../src/app/lib/word.js';
 import { fillHtml, readLocales } from '../../vite/i18n-html.js';
 import { validateAppMarkers } from '../../vite/html-markers.js';
 import { templateTexts, uiTextFailures } from './lib/source-text.js';
+import { stage3Rows } from './lib/stage3-strings.js';
+
+// Stage 3 rows of docs/STAGE3_STRINGS.md that are built in a later step (§15): listening (step 6) and
+// False friends (step 7). The last step empties this list; the gate checks that it is empty.
+const PENDING_STAGE3_KEYS = [
+  'cards.listen_tag', 'cards.listen_prompt', 'cards.listen_play',
+  'cards.listen_setting', 'cards.listen_on', 'cards.listen_off', 'cards.listen_setting_label',
+  'ff.mode_cards', 'ff.rate_miss', 'ff.rate_ok',
+  'ff.learned_today', 'ff.learn_batch', 'ff.batch_progress', 'ff.batch_done', 'ff.again_soon', 'ff.batch_warning', 'ff.all_learned',
+];
+const stage3 = Object.fromEntries(Object.entries(stage3Rows()).filter(([key]) => !PENDING_STAGE3_KEYS.includes(key)));
 
 const catalogs = readLocales();
 const startupLocale = getLocale();
@@ -24,7 +35,9 @@ describe('locale catalogs', () => {
     expect(LOCALES).toEqual(Object.keys(catalogs).sort());
     expect(LOCALES).toEqual(expect.arrayContaining(['en', 'ja', 'ko']));
     const keys = Object.keys(catalogs.en);
-    expect(keys).toHaveLength(130);
+    const pendingNew = PENDING_STAGE3_KEYS.filter(key => !Object.hasOwn(catalogs.en, key) && !['ff.mode_cards', 'ff.rate_miss', 'ff.rate_ok'].includes(key)).length;
+    const pendingRemoved = PENDING_STAGE3_KEYS.filter(key => ['ff.rate_miss', 'ff.rate_ok'].includes(key)).length;
+    expect(keys).toHaveLength(175 - pendingNew + pendingRemoved);
     for (const [code, values] of Object.entries(catalogs)) {
       const file = `src/i18n/${code}.json`;
       const rawKeys = [...readFileSync(file, 'utf8').matchAll(/^\s*"([a-z0-9_.]+)"\s*:/gm)].map(match => match[1]);
@@ -47,10 +60,14 @@ describe('locale catalogs', () => {
     const old = JSON.parse(readFileSync('tests/unit/fixtures/ja-stage1.json', 'utf8'));
     const keys = Object.keys(old).filter(key => key !== 'overview.open_app');
     expect(keys).toHaveLength(114);
-    for (const key of keys) expect(catalogs.ja[key], key).toBe(old[key]);
+    // Stage 3 changes or removes these Japanese values (docs/STAGE3_STRINGS.md §2).
+    const changed = keys.filter(key => stage3[key] && (stage3[key].removed || stage3[key].ja !== null));
+    expect(changed.sort()).toEqual(['cards.interval_now', 'cards.queue', 'lang.both']);
+    for (const key of keys.filter(key => !changed.includes(key))) expect(catalogs.ja[key], key).toBe(old[key]);
   });
-  it('matches the approved table character for character', () => {
+  it('matches the approved tables character for character (Stage 2, then Stage 3)', () => {
     const section = readFileSync('docs/STAGE2_STRINGS.md', 'utf8').split('## 3. All keys')[1].split('## 4. Key count check')[0];
+    const expected = { ja: {}, en: {}, ko: {} };
     let count = 0;
     for (const line of section.split('\n')) {
       if (!/^\| `[a-z0-9_.]+` \|/.test(line)) continue;
@@ -59,11 +76,18 @@ describe('locale catalogs', () => {
       ['ja', 'en', 'ko'].forEach((code, index) => {
         let value = cells[index + 2] === '*(identical)*' ? cells[2] : cells[index + 2];
         value = value.replaceAll('⎵', ' ').replaceAll('〔U+3000〕', '\u3000');
-        expect(catalogs[code][key], `${code}: ${key}`).toBe(value);
+        expected[code][key] = value;
       });
       count++;
     }
     expect(count).toBe(130);
+    for (const [key, row] of Object.entries(stage3)) {
+      for (const code of ['ja', 'en', 'ko']) {
+        if (row.removed) delete expected[code][key];
+        else if (row[code] !== null) expected[code][key] = row[code];
+      }
+    }
+    for (const code of ['ja', 'en', 'ko']) expect(catalogs[code], code).toEqual(expected[code]);
   });
   it('references only existing keys and uses every non-meta key', () => {
     const used = new Set();
@@ -112,7 +136,7 @@ describe('translation API', () => {
   it('substitutes plain text and escapes trusted-slot templates', () => {
     expect(t('cards.yours', { s: '<&"' })).toBe('You: <&"');
     setLocale('ja');
-    expect(t('cards.queue', { n: 3 })).toBe('残り 3 枚');
+    expect(t('cards.queue', { n: 3, m: 2 })).toBe('残り 3 枚・約2分');
     expect(tHtml('cards.glyph_tag', { j: '&lt;j&gt;', h: '<span>h</span>', z: '<span>z</span>' })).toBe('字体　&lt;j&gt;　<span>h</span>　<span>z</span>');
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     for (const code of ['ja', 'ko']) { setLocale(code); expect(t('missing.test')).toBe('missing.test'); t('missing.test'); }

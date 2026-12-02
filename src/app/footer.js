@@ -4,6 +4,7 @@ import { S } from './storage.js';
 import { state } from './state.js';
 import { localDay } from './views/cards.js';
 import { render } from './nav.js';
+import { resetSrs } from './srs/reset.js';
 
 function setAbout(open){$('#aboutpanel').classList.toggle('hidden',!open);$('#about').setAttribute('aria-expanded',open);
   if(open)$('#aboutpanel').scrollIntoView({block:'nearest'})}
@@ -21,6 +22,7 @@ $('#reset').onclick=()=>{
   if(!state.armed){state.armed=true;$('#reset').textContent=t('footer.reset_confirm');setTimeout(()=>{state.armed=false;$('#reset').textContent=t('footer.reset')},3000);return}
   state.srs={};state.custom=[];state.rprog={};state.ruleResults={};state.gresults={};state.glyphOpened.clear();state.ffstats={};state.ffround=null;state.ffflipped=false;state.readIds.clear();state.doneToday=0;state.newToday={date:localDay(),ids:[]};
   S.set('kb_srs',{});S.set('kb_custom',[]);S.set('kb_newtoday',state.newToday);S.set('kb_rules',{});S.set('kb_glyph',{});S.set('kb_ruletest',{});S.set('kb_glyphquiz',{});S.set('kb_unknown',[]);S.set('kb_read',[]);S.set('kb_ffcard',{});
+  resetSrs(new Date());state.screen='cards';state.practice=null;state.guess='';
   state.cur=null;state.flipped=false;state.armed=false;$('#reset').textContent=t('footer.reset');render();
 };
 }

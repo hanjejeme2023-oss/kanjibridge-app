@@ -11,6 +11,8 @@ const { PNG } = require(path.join(playwrightCoreDirectory, 'lib/utilsBundle.js')
 const BASELINE_URL = 'http://127.0.0.1:4174/index.html';
 const NEW_URL = 'http://127.0.0.1:4173/app/?lang=ja';
 const FIXED_TIME = '2026-11-24T10:00:00+09:00';
+// Stage 3 N10 (docs/STAGE3_SPEC.md §13.3): the new learning-system keys of §3.2 and kb_newtoday.
+const N10_KEYS = /^(?:kb_fsrs_(?:zh|vi)|kb_revkeys|kb_revlog_\d{4}-\d{2}|kb_srs_(?:known|day|cfg|ui|meta)|kb_newtoday)$/;
 
 function initScript({ seed, speech = 'voices', storage = {}, storageUnavailable = false }) {
   let randomState = seed >>> 0;
@@ -160,9 +162,14 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     document.getAnimations().forEach((animation) => animation.finish());
   });
-  const value = await page.evaluate(({ styles, normalise }) => {
+  const value = await page.evaluate(({ styles, normalise, n10: n10Source }) => {
+    const n10 = new RegExp(n10Source);
     const clone = document.body.cloneNode(true);
     clone.querySelectorAll('script').forEach((node) => node.remove());
+    // Stage 3 Cards removal (§13.3): the Cards view is not compared, also while hidden behind another view.
+    clone.querySelector('#v-cards')?.replaceChildren();
+    // Stage 3 N8: #topstat text ignored (its geometry is still compared in the header check and screenshots).
+    clone.querySelector('#topstat')?.replaceChildren();
     if (normalise) {
       // N1: invisible translation markers only.
       clone.querySelectorAll('*').forEach(element => {
@@ -198,14 +205,14 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       .flatMap(sheet => [...sheet.cssRules].map(allowedRule)) : null;
     const metadata = [...document.head.querySelectorAll('meta,title,link[rel="preconnect"],link[href*="fonts.googleapis.com"]')]
       .map((element) => element.outerHTML);
-    const forms = [...document.querySelectorAll('input')].map((input) => [
+    const forms = [...document.querySelectorAll('input')].filter((input) => !input.closest('#v-cards')).map((input) => [
       input.id ? `#${input.id}` : input.dataset.testCell ? `[data-test-cell="${input.dataset.testCell}"]` : input.outerHTML,
       input.value,
       input.checked,
     ]);
     let storage;
     try {
-      storage = Object.keys(localStorage).sort().map((key) => [key, localStorage.getItem(key)]);
+      storage = Object.keys(localStorage).filter((key) => !n10.test(key)).sort().map((key) => [key, localStorage.getItem(key)]);
     } catch (error) {
       storage = [`unavailable: ${error.message}`];
     }
@@ -216,7 +223,7 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
     if (styles) {
       const elements = [
         ...document.querySelectorAll('header *'),
-        ...[...document.querySelectorAll('main *')].slice(0, 400),
+        ...[...document.querySelectorAll('main *')].filter((element) => !element.closest('#v-cards')).slice(0, 400),
         ...document.querySelectorAll('footer *'),
       ];
       const compared = normalise ? elements.filter(element => !element.closest('#lang-footer')) : elements;
@@ -241,9 +248,10 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       cssAllowed,
       logoStyleIndices,
     };
-  }, { styles, normalise });
+  }, { styles, normalise, n10: N10_KEYS.source });
   value.focus = await selectorPath(page, normalise);
-  value.screenshot = captureScreenshot ? await page.screenshot({ animations: 'disabled', caret: 'hide' }) : null;
+  // N8: the #topstat box is masked on both pages (same geometry, text ignored).
+  value.screenshot = captureScreenshot ? await page.screenshot({ animations: 'disabled', caret: 'hide', mask: [page.locator('#topstat')], maskColor: '#FF00FF' }) : null;
   return value;
 }
 
@@ -377,6 +385,10 @@ export async function createParity(browser, options = {}) {
       if (settle) await Promise.all(pages.map(quiet));
     },
     async checkpoint(name, { styles = false, screenshot = true } = {}) {
+      // Stage 3 (§13.3): a checkpoint taken while the Cards view is shown is no longer compared.
+      const cardsShown = await Promise.all(pages.map((page) => page.evaluate(() => !document.querySelector('#v-cards').classList.contains('hidden'))));
+      expect(cardsShown[1], `${name}: both apps show the same view`).toBe(cardsShown[0]);
+      if (cardsShown[1]) { test.info().annotations.push({ type: 'cards-checkpoint-skipped', description: name }); return; }
       await Promise.all(pages.map((page) => page.evaluate(() => document.fonts.ready)));
       const [left, right] = await withCaptureSetup(pages, name, async () => screenshot
         ? [await rawSnapshot(pages[0], styles, true, false), await rawSnapshot(pages[1], styles, true, true)]

@@ -4,7 +4,7 @@ import { state } from './state.js';
 import { model } from './data/instance.js';
 import { stopSpeech } from './ui/speech.js';
 import { cancelChunks, flushChunks } from './ui/chunks.js';
-import { deck, targetOk, topStat, renderCards } from './views/cards.js';
+import { cardsCount, topStat, renderCards } from './views/cards.js';
 import { renderRules } from './views/rules.js';
 import { ffPool, syncFFControls, renderFF } from './views/ff.js';
 import { markPassageRead, renderRead } from './views/read.js';
@@ -12,7 +12,7 @@ import { filteredGlyphs, renderGlyph } from './views/glyph.js';
 import { syncResetLabel } from './footer.js';
 
 function updateCounts(){
-  const counts={cards:deck().filter(targetOk).length,
+  const counts={cards:cardsCount(),
     rules:(model.RULES.find(x=>x.id===state.ruleSel)||{ex:[]}).ex.length,
     ff:state.ffmode==='cards'?ffPool(state.fflang).length:model.FF.filter(f=>state.fff==='all'||f.traps.includes(state.fff)).length,
     read:model.PASSAGES.length,glyph:filteredGlyphs().length};
