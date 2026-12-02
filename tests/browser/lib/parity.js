@@ -120,6 +120,12 @@ async function withCaptureSetup(pages, name, capture) {
   // Stage 3 N9 (§13.3): the False friends mode button label ("Flashcards" -> "Learn"), text only: both pages show the new label.
   const modeLabel = await pages[1].evaluate(() => document.querySelector('#ffmode button[data-m="cards"]').textContent);
   const baselineMode = await pages[0].evaluate((text) => { const el = document.querySelector('#ffmode button[data-m="cards"]'), old = el.textContent; el.textContent = text; return old; }, modeLabel);
+  // Stage 3 N12 (§13.3, D46): in Together (kb_target "both") the Cards nav count counts both decks (§5.7), so its text is
+  // ignored like N8: both pages show the new app's text while measuring. In every other target it is compared as before.
+  // The value itself is tested in cards.spec.js ("Together: the Cards nav count ...").
+  const together = await pages[1].evaluate(() => { try { return localStorage.getItem('kb_target') === '"both"'; } catch { return false; } });
+  const navCount = together ? await pages[1].evaluate(() => document.querySelector('#count-cards').textContent) : null;
+  const baselineCount = together ? await pages[0].evaluate((text) => { const el = document.querySelector('#count-cards'), old = el.textContent; el.textContent = text; return old; }, navCount) : null;
   const overflow = await selectedNavOverflow(pages[1]);
   expect(Math.max(...Object.values(overflow)), `${name}: nav clipping ${JSON.stringify(overflow)}`).toBeLessThanOrEqual(NAV_VISIBILITY_OVERFLOW_PX);
   const savedScroll = await pages[1].evaluate(() => document.querySelector('#nav').scrollLeft);
@@ -161,6 +167,7 @@ async function withCaptureSetup(pages, name, capture) {
     }, prior);
     await pages[1].evaluate((left) => { document.querySelector('#nav').scrollLeft = left; }, savedScroll);
     await pages[0].evaluate(([stat, mode]) => { document.querySelector('#topstat').textContent = stat; document.querySelector('#ffmode button[data-m="cards"]').textContent = mode; }, [baselineTopstat, baselineMode]);
+    if (together) await pages[0].evaluate((text) => { document.querySelector('#count-cards').textContent = text; }, baselineCount);
   }
 }
 

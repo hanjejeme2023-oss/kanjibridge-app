@@ -2,6 +2,10 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-02 — Claude Code (builder) — Stage 3 step 9, QB1–QB3 (D46–D48)
+
+- Recorded the owner's and architect's answers as D46 (parity normalisation N12 for the Together nav count), D47 ("Already know" uses no new-card place) and D48 (Learn keeps the batch-done screen). Spec §5.1, §5.5, §7.1, §13.2, §13.3, §14, §16, §17 updated. Full `npm test` passed (174 unit, 4 build checks, 127 browser). `STAGE3-BUILD-COMPLETE` written; the Stage 3 gate is next.
+
 ## 2026-12-02 — Claude Code (builder) — Stage 3 steps 4–8
 
 - Migration and Reset (step 4), the Cards tab (step 5), listening cards and the listening setting (step 6), False friends Learn (step 7), the owner panel and the nav visibility fix of Open note 25 / D45 (step 8). Parity changes N8–N11 as in the spec. Two parity checks wait for the owner (QB3 in HANDOFF). Evidence is in HANDOFF, "Stage 3 build log".

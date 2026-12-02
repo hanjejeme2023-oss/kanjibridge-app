@@ -120,6 +120,24 @@ test('header, toolbar counts and Together alternation', async ({ browser }) => {
   } finally { await app.close(); }
 });
 
+// The value that parity normalisation N12 ignores (§5.7, §13.3, D46).
+test('Together: the Cards nav count equals the zh count plus the vi count', async ({ browser }) => {
+  const app = await openApp(browser);
+  const { page } = app;
+  try {
+    const count = async (target) => {
+      await page.locator(`#target button[data-t="${target}"]`).click();
+      await expect(page.locator(`#target button[data-t="${target}"]`)).toHaveClass(/\bon\b/);
+      return Number((await page.locator('#count-cards').textContent()).replace(/,/g, ''));
+    };
+    const zh = await count('zh'), vi = await count('vi'), both = await count('both');
+    expect(zh, 'zh: every word of the Chinese order').toBe(model.SRS_ORDER.zh.length);
+    expect(vi, 'vi: every word of the Vietnamese order').toBe(model.SRS_ORDER.vi.length);
+    expect(both, 'Together = zh + vi').toBe(zh + vi);
+    expect(both, 'with the pinned data').toBe(10820);
+  } finally { await app.close(); }
+});
+
 test('Already know, Skip today, Undo, lists, Restore and the day change at 04:00', async ({ browser }) => {
   const app = await openApp(browser);
   const { page } = app;
@@ -212,6 +230,31 @@ test('completion, 5 more, the > 20 warning and practice writing nothing', async 
     await expect(page.locator('#queueinfo'), '5 more').toHaveText(/^残り 5 枚/);
     expect((await stored(page, 'kb_srs_day')).vi.extra).toBe(10);
   } finally { await app.close(); }
+});
+
+test('"Already know" uses no new-card place: the count stays, and it does not cause the > 20 warning (D47)', async ({ browser }) => {
+  const app = await openApp(browser);
+  const { page } = app;
+  try {
+    for (let i = 0; i < 3; i += 1) {
+      const key = await cardKey(page);
+      await page.locator('[data-srs-act="known"]').click();
+      await expect.poll(() => cardKey(page)).not.toBe(key);
+      await expect(page.locator('#queueinfo'), 'still 10 new words').toHaveText(/^残り 10 枚/);
+    }
+  } finally { await app.close(); }
+  // 25 new words shown today: 15 marked "Already know", 10 learned.
+  const ids = model.SRS_ORDER.vi.slice(0, 25);
+  const minute = (t) => Math.floor(t / 60000);
+  const done = await openApp(browser, { storage: jsonStorage({
+    kb_srs_day: { day: '2026-11-24', zh: { new: [], extra: 0, skipped: [] }, vi: { new: ids, extra: 0, skipped: [] }, ff: { batches: 0, items: [] } },
+    kb_srs_known: ids.slice(10).map((id) => `${id}:vi:r`),
+    kb_fsrs_vi: Object.fromEntries(ids.slice(0, 10).map((id) => [`${id}:r`, [minute(NOW + 5 * DAY), 8, 5, 2, 2, 0, 0, minute(NOW - 60000)]])),
+  }) });
+  try {
+    await expect(done.page.locator('#cardbox .done h2')).toHaveText(fill(ja['cards.done_title_lang'], { lang: ja['lang.vi'] }));
+    await expect(done.page.locator('#cardbox .done'), '10 learned: no warning').not.toContainText(ja['cards.more_warning']);
+  } finally { await done.close(); }
 });
 
 test('new cards per day: 0 gives the completion screen without the warning; the select writes the setting', async ({ browser }) => {

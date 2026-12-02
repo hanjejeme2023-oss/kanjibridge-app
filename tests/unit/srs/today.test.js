@@ -4,6 +4,7 @@ import { todayQueue } from '../../../src/app/srs/queue.js';
 import {
   getDay, introduce, knownList, markKnown, restoreKnown, skippedList, skipToday, undoSkip,
 } from '../../../src/app/srs/today.js';
+import { grade } from '../../../src/app/srs/scheduler.js';
 import { setNewPerDay } from '../../../src/app/srs/config.js';
 
 process.env.TZ = 'America/New_York';
@@ -37,6 +38,25 @@ describe('Already know (SRS-22)', () => {
     const arr = seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, S: 8 });
     markKnown(`${wid(1)}:vi:r`);
     expect(env.storage.json('kb_fsrs_vi')).toEqual({ [`${wid(1)}:r`]: arr });
+  });
+
+  it('does not use a new-card place (D47): the next words fill today\'s 10 places', () => {
+    for (const i of [1, 2, 3]) { introduce('vi', wid(i), NOW); markKnown(`${wid(i)}:vi:r`); }
+    expect(words(todayQueue('vi', { now: NOW }))).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(wid));
+    // Places of words really learned today stay used.
+    for (const i of [4, 5]) { introduce('vi', wid(i), NOW); grade(`${wid(i)}:vi:r`, 4, { now: new Date(NOW) }); }
+    expect(words(todayQueue('vi', { now: NOW + MIN }))).toEqual([6, 7, 8, 9, 10, 11, 12, 13].map(wid));
+    // The other language is not affected.
+    expect(todayQueue('zh', { now: NOW })).toHaveLength(10);
+  });
+
+  it('shows a word restored the same day again today, even when the places are full (as Undo of Skip today)', () => {
+    introduce('vi', wid(1), NOW);
+    markKnown(`${wid(1)}:vi:r`);
+    for (let i = 2; i <= 11; i++) introduce('vi', wid(i), NOW);
+    expect(words(todayQueue('vi', { now: NOW }))).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(wid));
+    restoreKnown(`${wid(1)}:vi:r`);
+    expect(words(todayQueue('vi', { now: NOW }))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(wid));
   });
 });
 

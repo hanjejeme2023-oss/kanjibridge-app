@@ -295,7 +295,7 @@ Built by `todayQueue(lang)` for `zh` and `vi` separately.
 2. **Reviews due today**, after the filters of §5.5, **at most 200 per language per day** (SRS-14; per language, D44, was P17). If more are due, sort them by **R now, lowest first**, and take the first 200; the rest stay due (not rescheduled) and compete again the next day, again lowest R first.
 3. **Born listening cards** (§5.6) count as reviews for the cap and come after the R-sorted reviews. None while the language's listening setting is Off (D43).
 4. **False-friend cards** that graduated (§7) are reviews like the others.
-5. **New reading cards**: up to `newPerDay('main', lang)` (default 10) **plus** `kb_srs_day[lang].extra`, minus those already introduced today (`kb_srs_day[lang].new`). A new card is "introduced" when it is first shown; introduced cards stay in the queue after a reload until graded (as `kb_newtoday` did, kanji-bridge D20).
+5. **New reading cards**: up to `newPerDay('main', lang)` (default 10) **plus** `kb_srs_day[lang].extra`, minus those already introduced today (`kb_srs_day[lang].new`). A new card is "introduced" when it is first shown; introduced cards stay in the queue after a reload until graded (as `kb_newtoday` did, kanji-bridge D20). An introduced card that is then skipped or marked "Already know" no longer uses a place (§5.5, D47).
 
 ### 5.2 Order while studying
 
@@ -316,7 +316,7 @@ Decided (D40, Q8 (a)):
 
 ### 5.5 Filters
 
-- **Already know** (`kb_srs_known`): never in any queue.
+- **Already know** (`kb_srs_known`): never in any queue. A new card marked "Already know" does not use one of today's new-card places (the same as Skip today, D47): the daily number stays the number of words actually learned, and the "> 20 new" warning (§6.7) ignores it. If it is restored the same day it is shown again today, even when today's places are full.
 - **Skip today** (`kb_srs_day[lang].skipped`, D37): not in today's queue; back the next day. It can be undone at any time during the same study day (from the toast, or from the "Skipped today" section, §6.6); an undone card returns to today's queue in its normal place. At the day boundary (§4.3) the list empties and the cards come back by themselves. A skipped new card does not use one of today's new-card places, and comes back as the first new card of the next day. If it is undone the same day it is shown again today even when today's new-card places are full (undoing never hides a card).
 - **Siblings** (SRS-15): at most **one card per word and language per study day**. A card is held for the day if a sibling (same word, same language, other type) was graded today, or is also due today and comes earlier in the queue. A held card keeps its `due`; it comes back the next day. Learning steps of the card already started that day are not held.
 - **Listening Off** (D43): while `kb_srs_cfg.listening[lang]` is false, every listening card of that language is left out of the queue and of every count (the language buttons, the header, Together, the estimate). Its record is kept unchanged (not deleted, not rescheduled). When the setting is turned On again, the listening cards that are due return to the queue at once, under the same rules as any due review (cap, siblings, lowest R first).
@@ -426,7 +426,7 @@ Constants (D44, was P18; Claude may tune them after the owner's first weeks, rec
 - **The card** (`ff-card-back-*.png`): the existing false-friend card face (front: the non-trap meanings; back: the trap meaning in the target language, its speech button and example). The back has the **four rating buttons with intervals** (D39). Grading calls `grade('<wordId>:<lang>:f', …)`, so the in-tab short practice uses the learning steps 1m and 10m.
 - A progress line "Batch 1 · 3/10" above the card.
 - **Graduation:** a card graduates when, after a grade, its next due is **1 day or more** away (FSRS state Review). It leaves the batch. From the next study day it is reviewed in the **Cards tab** like any other card (§5.1 item 4). Until it graduates it stays in the Learn tab (also on the next days: unfinished items come first in the next session, before a new batch).
-- When the batch has no card due now but some wait for their 1m/10m step, the next one is shown early (as §5.2).
+- When the batch has no card due now but some wait for their 1m/10m step, **the batch is done** and the batch-done screen below says how many come back; a waiting card is **not** shown early (D48; unlike the Cards tab, §5.2). Waiting cards come first in the next batch ("unfinished items come first").
 - **Batch done** (`ff-batch-done-*.png`): "Batch done. Words you have learned move to Cards from tomorrow." and, if some wait, "N words come back in a few minutes." Then "Learn 10 words" again.
 - **Warning** (SRS-19): when a third batch is started on one study day (over 20 words), one line "Over 2 batches today. Expect more reviews from tomorrow." It never blocks. `kb_srs_day.ff.batches` counts batches per day.
 - False-friend cards in the Cards tab show the same face and count in the estimate (§6.8).
@@ -506,11 +506,11 @@ All with an injected clock (`now` arguments) and, where code reads the clock, `v
 | Birth | S crossing 7 d creates one listening card due the next study day; a lapse and a second crossing do not create another; migrated cards do not create one until their next review |
 | New cards | 10 per language; `extra` adds 5 each time; introduced cards survive a reload; lowering the setting below the introduced number shows no more new cards; per-mode values (`main`, a test mode) are independent |
 | Order | the zh order has no `freq_vi` influence (a fixture where `freq_vi` would reorder); vi order as §5.4; the known-kanji score only breaks ties; custom words last |
-| Already know / Skip (D37) | known never queued, restore returns it; skip returns the next day; a skipped new card does not use a place; `skippedList` lists today's skipped cards per language in skip order; `undoSkip` at 09:00 and at 03:59 the next calendar day (same study day) returns the card to today's queue; `undoSkip` after 04:00 does nothing and the card is in the queue anyway; the skipped list is empty after the day boundary; an undone new card is shown even when today's places are full; Reset empties the list |
+| Already know / Skip (D37, D47) | known never queued, restore returns it; a new card marked Already know does not use a new-card place (D47); skip returns the next day; a skipped new card does not use a place; `skippedList` lists today's skipped cards per language in skip order; `undoSkip` at 09:00 and at 03:59 the next calendar day (same study day) returns the card to today's queue; `undoSkip` after 04:00 does nothing and the card is in the queue anyway; the skipped list is empty after the day boundary; an undone new card is shown even when today's places are full; Reset empties the list |
 | No voice | listening cards absent from the queue and the counts when `pickVoice` returns nothing; present again when it does |
 | Listening setting (D43) | default On (missing `listening` key, missing language, non-boolean value); Off → that language's listening cards absent from the queue, the counts and Together, the other language unaffected; Off → no birth and no `born` flag when a reading card reaches S ≥ 7 d; Off keeps every listening record byte-identical; On again → due listening cards back in the queue the same moment; On again → a reading card with S ≥ 7 d and no `born` flag gets its listening card at its next grade, not before; estimate with Off uses `LISTEN_PER_NEW` = 0 (10 new: 15 min); Reset → On for both languages, `newPerDay` and `retention` kept |
 | Together | strict alternation when both have cards; learning steps first; one language done → the other continues; settings stay per language |
-| False friends | batch of 10; graduation at next due ≥ 1 d; graduated cards appear in the Cards queue from the next day, not the same day; third batch of the day flags the warning |
+| False friends | batch of 10; waiting cards are not shown early and come first in the next batch (D48); graduation at next due ≥ 1 d; graduated cards appear in the Cards queue from the next day, not the same day; third batch of the day flags the warning |
 | Migration | every box, missing `due`, `kb_target` vi/zh/both, a word without the target reading, `kb_newtoday` carried, grade-0 log entries, runs once |
 | Reset | every key of §9 cleared or kept as listed |
 | Estimate | the §6.8 formulas with the examples (25 min, 15 min) |
@@ -529,6 +529,7 @@ All with an injected clock (`now` arguments) and, where code reads the clock, `v
   - first load at 1280 and 390 passes the guard;
   - Glyphs selected at 1280, viewport resized to 390 (and back): the guard passes after the resize;
   - ja 1280: with Glyphs selected and the nav overflowing, `#nav.scrollLeft` > 0 and the window scroll unchanged.
+- **Together nav count** (D46, in `cards.spec.js`): the Cards nav count in Together equals the zh count plus the vi count (10,820 with the current data). **Already know** (D47): marking 3 of today's new cards "Already know" leaves 10 new words to learn.
 - **Console errors**: 0 in every new test (existing helper).
 - Existing i18n and site tests stay; update only the ones whose Cards text or counts change, and list each change in HANDOFF.
 
@@ -540,6 +541,7 @@ All with an injected clock (`now` arguments) and, where code reads the clock, `v
   - **N9** the False friends mode button label ("Flashcards" → "Learn"; text only);
   - **N10** storage snapshots ignore the keys of §3.2 (new) and `kb_newtoday`;
   - **N11** the nav's `scrollLeft` (Note 25 and D45 fix), at every width; the guard of §13.2 replaces the comparison.
+  - **N12** (D46) the text of `#count-cards` when `kb_target` is `both`: on both pages it is set to the same text (the new app's) before measuring, with the technique of N8, because in Together the nav count is the zh count plus the vi count (§5.7: 10,820; app v2: 3,837). Geometry is still compared. The value is tested by a separate non-parity browser test (§13.2).
 - False friends **Learn** mode is not compared (new behaviour). P1-17..27 keeps the List-mode checkpoints; its flashcard checkpoints move to the §13.2 tests.
 - Any other difference found is a defect or a question (§16), never a new normalisation by Codex.
 
@@ -558,7 +560,7 @@ Comparisons prefer "the same as before" over absolute numbers (D32).
 1. Commits follow §15; only the files listed per step change; `package.json` adds exactly `"ts-fsrs": "5.4.2"`.
 2. Fresh `npm ci && npm test` passes locally; CI green on the last commit.
 3. Vitest covers every row of §13.1.
-4. Parity: every non-Cards checkpoint is equal to app v2 under N1–N11 only (no other normalisation added).
+4. Parity: every non-Cards checkpoint is equal to app v2 under N1–N12 only (no other normalisation added).
 5. The §13.2 browser tests pass; 0 console errors.
 6. Note 25 and D45: the 390 px sequence passes the unchanged 1 px guard after the count changes; every tab at 390 and 1280 px in ja/en/ko passes it with the worst-case header text, on first load and after a resize (§13.2). The measured values are recorded in HANDOFF next to §2.7's.
 7. Migration: a copy of the owner's real `kb_srs` (exported by the owner from the browser, not committed) migrates with the §8 numbers; the header count before and after is recorded.
@@ -597,14 +599,14 @@ Every Codex prompt starts with the working-folder check (top of this file).
 - anything learners can see that this spec or the approved screenshots do not fix (layout, colour, order, a new element);
 - app behaviour not fixed by this spec;
 - wording (any string not in `docs/STAGE3_STRINGS.md`, or a change to one);
-- a parity exception or normalisation beyond N1–N11;
+- a parity exception or normalisation beyond N1–N12;
 - any tolerance value;
 - removing or weakening any check;
 - a conflict between this spec, the design notes (SRS-1 … SRS-23), the decisions D33–D45 and the code.
 
 **Non-urgent questions** (they block nothing now) are written under "Open notes" and asked together at the end of the step or at the gate. Codex continues with the rest.
 
-## 17. Traceability: SRS-1 … SRS-23 and D33–D45
+## 17. Traceability: SRS-1 … SRS-23 and D33–D48
 
 | Decision | Implemented in |
 |---|---|
@@ -653,6 +655,9 @@ Every Codex prompt starts with the working-folder check (top of this file).
 | D43 "Listening cards: On / Off" per language, default On (Q11 (b)) | §2.3 (fit), §3.2 (`kb_srs_cfg`), §4.2, §5.1, §5.5, §5.6, §6.2, §6.5, §6.8, §9, §10, §13.1, §13.2, §14 item 9, `listening-toggle-*` |
 | D44 P14–P19 accepted; P15 amended for Stage 4 | §2.1, §3.7, §4.1, §5.1, §6.7, §6.8, §10, §18; HANDOFF Open note 32 |
 | D45 ja 1280 nav overflow fixed with the Note 25 method, also on first load and resize | §2.3, §2.7, §6.1, §11, §13.2, §13.3 N11, §14 item 6 |
+| D46 N12: the Together nav count is ignored in parity when `kb_target` is `both`; its value has its own test (QB3) | §5.7, §13.2, §13.3 N12 |
+| D47 "Already know" uses no new-card place, as Skip today (QB1) | §5.1 item 5, §5.5, §13.1, §13.2 |
+| D48 Learn keeps the batch-done screen; waiting cards come first in the next batch (QB2) | §7.1 |
 
 ## 18. Proposals: accepted (D44)
 

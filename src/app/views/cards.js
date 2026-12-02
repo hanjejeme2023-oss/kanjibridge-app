@@ -230,8 +230,8 @@ function bindActions(){$$('#cardbox [data-srs-act]').forEach(b=>b.onclick=()=>ac
 
 // ---------- screens ----------
 
-function moreWarning(lang){const day=getDay(now())[lang],skipped=new Set(day.skipped);
-  const used=day.new.filter(id=>!skipped.has(`${id}:${lang}:r`)).length;
+function moreWarning(lang){const day=getDay(now())[lang],free=new Set([...day.skipped,...knownList(lang)]); // no place used (§5.5, D47)
+  const used=day.new.filter(id=>!free.has(`${id}:${lang}:r`)).length;
   return Math.max(used,newPerDay('main',lang)+day.extra)>MORE_WARNING_OVER}
 
 function renderDone(){const langs=langsOf(state.target),together=langs.length>1;

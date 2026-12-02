@@ -283,6 +283,9 @@ test('P1-reset-filled returning learner resets after four kinds of study', async
       await page.keyboard.press('1');
       expect(await page.evaluate(() => localStorage.getItem('kb_ffcard')), 'filled reset: false-friend rating saved').not.toBe(ffBefore);
     });
+    // Stage 3 (§13.3): Learn mode is not compared, so the walk goes back to List mode (same on both pages) before the reset;
+    // the saved rating is still compared in the storage snapshots of the later checkpoints.
+    await pair.act((page) => page.locator('#ffmode button[data-m="list"]').click());
     await pair.act(async (page) => {
       await nav(page, 'read');
       const before = await page.evaluate(() => JSON.parse(localStorage.getItem('kb_unknown') || '[]').length);
@@ -293,6 +296,9 @@ test('P1-reset-filled returning learner resets after four kinds of study', async
       await nav(page, 'cards');
       await page.locator('#reset').click();
       await page.locator('#reset').click();
+      // Stage 3 (§13.3): the Cards view is not compared and has another height, so the footer button leaves a different
+      // scroll position; both pages go back to the top before the checkpoints.
+      await page.evaluate(() => scrollTo(0, 0));
     });
     await checkpointViews(pair, 'P1-reset-filled');
   } finally { await pair.close(); }

@@ -78,6 +78,16 @@ describe('False friends: Learn batches (§7.1)', () => {
     expect(batchStatus(batch, NOW + 11 * MIN)).toMatchObject({ graduated: 2, next: batch[2] });
   });
 
+  it('never shows a waiting card early: the batch is done, and the waiting cards come first in the next batch (D48)', () => {
+    const { keys: batch } = startBatch('zh', { entries, stats: {}, now: new Date(NOW) });
+    batch.forEach((key, i) => grade(key, i < 2 ? 3 : 4, { now: new Date(NOW) })); // two Good (10 min step), eight Easy
+    expect(batchStatus(batch, NOW + 9 * MIN)).toMatchObject({ graduated: 8, next: null, waiting: 2, done: true });
+    const next = startBatch('zh', { entries, stats: {}, now: new Date(NOW + MIN) });
+    expect(next.keys).toEqual([batch[0], batch[1], ...Array.from({ length: 8 }, (_, i) => fk(i + 11))]);
+    expect(batchStatus(next.keys, NOW + MIN).next).toBe(fk(11)); // not due yet: an unseen word meanwhile
+    expect(batchStatus(next.keys, NOW + 11 * MIN).next).toBe(batch[0]); // due: before the unseen words
+  });
+
   it('a card started today stays out of the Cards tab until tomorrow, then it is reviewed there', () => {
     const { keys: batch } = startBatch('zh', { entries, stats: {}, now: new Date(NOW), size: 1 });
     grade(batch[0], 4, { now: new Date(NOW) });

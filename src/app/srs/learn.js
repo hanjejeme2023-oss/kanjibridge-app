@@ -49,8 +49,8 @@ export function startBatch(lang, { entries, stats, now, size = BATCH_SIZE }) {
 
 // The batch's state at `now`: graduated cards (FSRS state Review, next due 1 day or more away), the card to show
 // (a learning step that is due now first, then cards not yet seen) and how many cards wait for a step.
-// When no card is due now the batch screen is "done" and shows how many come back in a few minutes (builder decision QB2:
-// the approved strings and screenshots show this screen; those words are the first of the next batch).
+// When no card is due now the batch screen is "done" and shows how many come back in a few minutes (§7.1, D48);
+// those words are the first of the next batch.
 export function batchStatus(keys, now) {
   const t = now instanceof Date ? now.getTime() : now;
   const rows = keys.map((key) => {

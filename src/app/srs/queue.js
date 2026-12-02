@@ -94,8 +94,8 @@ export function buildQueue(lang, { now, mode = 'main' } = {}) {
     if (held(item)) { heldBySibling++; continue; }
     out.push(item);
   }
-  // A skipped new card does not use a place (§5.5).
-  const used = ld.new.filter((wordId) => !skipped.has(`${wordId}:${lang}:r`)).length;
+  // A new card that was skipped or marked "Already know" does not use a place (§5.5, D47).
+  const used = ld.new.filter(newOk).length;
   let places = Math.max(0, newPerDay(mode, lang) + ld.extra - used);
   if (places > 0) {
     for (const wordId of fullOrder(lang)) {

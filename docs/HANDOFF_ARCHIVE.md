@@ -619,3 +619,27 @@ Next: Owner answers the questions → Claude finalises the spec → Codex builds
 3. **Codex:** Stage 3, step by step as in `docs/STAGE3_SPEC.md` §15, under §16 (CODEX DECISION RULES).
 
 Next: owner looks at skipped-list and listening-toggle screenshots → Codex builds Stage 3 from docs/STAGE3_SPEC.md §15
+
+## 2026-12-02 — Claude Code (builder) — from 5a30e15
+
+From the top of the file:
+
+BLOCKED-NEEDS-OWNER: QB3 - add parity normalisation N12 (ignore the Cards nav count text in Together)? Steps 1-8 done; step 9 waits for this answer.
+
+From "Stage 3 build log":
+
+- **Step 9, in progress (2026-12-02):** `tests/browser/stage3-shots.spec.js` (§13.4) writes 72 PNGs (12 states × en/ja/ko × 390/1280: card front, card back with the Hard note, Together settings line, Already-known and Skipped today, listening front and back, completion, completion with the warning, practice, False friends Learn start, card back and batch done) to `test-results/stage3-shots/` and attaches them to the report; run `npx playwright test tests/browser/stage3-shots.spec.js` (6 tests, 2.4 min). Checked by eye: ja 1280 (known/skipped, completion warning, batch done), en 390 (listening front), ko 390 (Together settings line); they match the approved mocks. **CI:** the workflow runs on `pull_request` and on pushes to `main` only, so a branch push has no `build-and-test` run (checked with the public API for `29b3d3e`, `a3f0520`, `e464e4e`); only "Cloudflare Pages" ran and is green on all three. The owner's PR (agents cannot open one) is what starts `build-and-test`. **Not finished:** QB3 (below) keeps two parity tests red, so the full `npm test` is not green and `STAGE3-BUILD-COMPLETE` is not written. When the owner answers QB3: add N12 (or the answer given), run the full `npm test`, write the step 9 "done" entry, add "Next: a fresh Claude Code session runs the Stage 3 gate" and the `STAGE3-BUILD-COMPLETE` line.
+
+### Questions for the owner
+
+Non-urgent (nothing waits for them; asked at the gate):
+
+- **QB1 (behaviour): does "Already know" on a new card use one of today's new-card places?** The spec (§5.1 item 5) counts every new card shown today as "introduced", and §5.5 makes an exception only for Skip today. So, as built, a learner who marks 3 of today's 10 new cards "Already know" gets 7 new cards to learn today, not 10. **Recommendation:** treat "Already know" like Skip today (no place used), so the daily number stays the number of words actually learned (Anki does the same for suspended new cards). It is a one-line change in `src/app/srs/queue.js`. Built as the spec says until the owner answers.
+
+- **QB2 (behaviour): Learn shows "come back in a few minutes" instead of showing waiting cards early.** §7.1 says that when no card is due now "the next one is shown early (as §5.2)", but it also defines the batch-done screen with "N words come back in a few minutes" (strings `ff.again_soon`, screenshot `ff-batch-done-*`). Both cannot be true: with early showing the batch would never end with waiting words. **Built:** the batch-done screen with the waiting count (the approved string and screenshot); the waiting words are the first of the next batch ("unfinished items come first in the next session"). **Recommendation:** keep it. If early showing is wanted, say after how many minutes.
+
+**Blocking question (a parity check, §16): QB3 — the Cards nav count in Together.** §5.7 fixes the Together count as the zh count plus the vi count (the mock shows 10,820), but §13.3 requires every non-Cards checkpoint to equal app v2 under N1–N11 only, and app v2's count for Together is the words with both readings (3,837). P3 and P1-reset-filled use `kb_target: 'both'`, so their "Japanese header geometry" check fails by the width of the number (5 digits against 4). **Built:** §5.7 as written. **Recommendation:** add one normalisation, "N12: the text of `#count-cards` is ignored (it is equalised on both pages like N8) when `kb_target` is `both`", the same way as N8. Until the owner answers, the two tests stay red and are not weakened. **`STAGE3-BUILD-COMPLETE` is not written while they are red.**
+
+From the end of the file:
+
+Next: Claude Code — Stage 3 step 9 (review screenshots, full `npm test`, CI); QB3 needs the owner
