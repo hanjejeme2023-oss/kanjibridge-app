@@ -595,3 +595,17 @@ Next: Claude — Stage 2 gate 2A attempt 2 and 2B.
 3. **Claude:** the Stage 3 (learning system, FSRS) specification on a new branch, after the owner hands over `claude/srs-design-notes.md` (D28). Follow D32: measure and run small trials first; state Codex's decision limits in the assignment. Include Open note 25 (D30) and the per-target-language record shape that Stage 4 sync will use.
 
 Next: Owner — merge PR #2 after `build-and-test` is green on its last commit, then Claude — Stage 2 item 15 (production) and the Stage 3 specification.
+
+## 2026-12-01 — Claude — from 4df2154
+
+**Stage 3 (learning system): specification drafted, waiting for the owner** (Claude, 2026-12-01, branch `stage3-learning` from `5cb96b9`). `docs/STAGE3_DESIGN_NOTES.md` (the owner's decisions SRS-1 … SRS-23 in English), `docs/STAGE3_SPEC.md` (draft; ten questions in §19, proposals P14–P19 in §18) and `docs/STAGE3_STRINGS.md` (draft; 40 new keys, 4 changed, 3 removed). Mock screenshots of every proposed visible change: `C:\Users\Anna Tran\kb-stage3-shots\` (outside the repo). No D-number is added until the owner answers. Codex does not start yet. See "Stage 3 progress" below.
+
+  - Open: Stage 3 proposals **P14–P19** (proposed, 2026-12-01; `docs/DECISIONS.md` §B, `docs/STAGE3_SPEC.md` §18).
+
+## NEXT ASSIGNMENT
+
+1. **Owner:** read `docs/STAGE3_SPEC.md` §19 (questions Q1–Q10, with Claude's recommendation for each) next to the screenshots in `C:\Users\Anna Tran\kb-stage3-shots\` (legend `README.txt`), and the ★ rows of `docs/STAGE3_STRINGS.md`. Answer with the number and letter (for example "Q1 a, Q2 b …") or in your own words. The proposals P14–P19 (§18) are confirmed together unless you say otherwise.
+2. **Claude:** record the answers as D-numbers, finalise `docs/STAGE3_SPEC.md` and `docs/STAGE3_STRINGS.md`, and write the first Codex prompt (step 1 of §15). Still open from Stage 2 (no hurry): archive the answered Stage 2 notes (14–24, 26, 29) and the Stage 2 harness sections under the archive rule.
+3. **Codex:** Stage 3, step by step as in `docs/STAGE3_SPEC.md` §15, under §16 (CODEX DECISION RULES). Not before step 2.
+
+Next: Owner answers the questions → Claude finalises the spec → Codex builds.

@@ -2,6 +2,10 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-01 — Claude — Stage 3 specification final (D33–D45)
+
+- Recorded the owner's answers ("all recommendations", with the architect's review) as D33–D45: Q5 = (b), a "Skipped today" section with Undo all day (D37); new Q11 = (b), a per-language "Listening cards: On / Off" setting (D43); P14–P19 accepted with a Stage 4 amendment to P15 (D44, Open note 32); the ja 1280 nav overflow fixed with the Note 25 method (D45). `docs/STAGE3_SPEC.md` final; `docs/STAGE3_STRINGS.md` approved except the 8 new ★ keys of D37 and D43, for the owner's check on two new mock screenshot sets. D45 and the settings-line fit measured in the scratch clone.
+
 ## 2026-12-01 — Claude — Stage 3 specification draft
 
 - Measured and prototyped before writing (D32): ts-fsrs versions, licence and bundle size; FSRS intervals; box → FSRS migration; one-year load and storage simulation; header, button and answer-side room; word-order data; speech voices; false friends; Open note 25 (reproduced, fix prototyped). 102 mock screenshots outside the repo.
