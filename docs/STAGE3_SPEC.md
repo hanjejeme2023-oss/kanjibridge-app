@@ -2,7 +2,7 @@
 
 Claude (architect), 2026-12-01. Read `PROMPT.md` and `docs/HANDOFF.md` first, then `docs/STAGE3_DESIGN_NOTES.md` (the owner's decisions **SRS-1 … SRS-23**; final), this file and `docs/STAGE3_STRINGS.md`. `docs/STAGE1_SPEC.md` and `docs/STAGE2_SPEC.md` stay valid where this file does not change them.
 
-**Status: DRAFT. Codex does not start yet.** §19 lists the questions for the owner. This file is written for Claude's recommendation on each one ("Rec."). When the owner answers, Claude finalises this file and `docs/STAGE3_STRINGS.md`, records the answers as D-numbers, and only then hands Stage 3 to Codex. Nothing marked *proposed* is a decision yet.
+**Status: FINAL (2026-12-01).** The owner answered §19 on 2026-12-01: "all recommendations". The decisions are **D33–D45** (`docs/DECISIONS.md`); the proposals P14–P19 are accepted as D44 (§18). Only two string checks remain: the ★ rows of `docs/STAGE3_STRINGS.md` (the skipped-today section, D37, and the listening setting, D43), which the owner checks on the screenshots `skipped-list-*` and `listening-toggle-*`. Codex starts with §15 after that check.
 
 **Every Codex prompt for Stage 3 starts with the working-folder check:** `C:\Users\Anna Tran\kanjibridge-app`; `git rev-parse --show-toplevel`, `git remote -v`, `git status`; stop if the top level is wrong or the tree is not clean (D32 (6)).
 
@@ -26,9 +26,9 @@ Claude (architect), 2026-12-01. Read `PROMPT.md` and `docs/HANDOFF.md` first, th
 14. Done when (the Stage 3 gate)
 15. Work order for Codex
 16. CODEX DECISION RULES
-17. Traceability: SRS-1 … SRS-23
-18. Proposals (Claude's, awaiting the owner)
-19. Questions for the owner
+17. Traceability: SRS-1 … SRS-23 and D33–D45
+18. Proposals (accepted, D44)
+19. Questions for the owner (answered 2026-12-01)
 
 ## 1. Goal and scope
 
@@ -37,13 +37,13 @@ Claude (architect), 2026-12-01. Read `PROMPT.md` and `docs/HANDOFF.md` first, th
 **In scope:**
 1. The FSRS scheduler (ts-fsrs) behind one grading API that code and the buttons both use (§4).
 2. Separate systems for Chinese and Vietnamese: their own new cards per day, today's queue and "done"; "Together" interleaves the two (§5).
-3. Reading cards (today's cards, now per language) and listening cards (new) (§5.6, §6.5).
-4. The Cards tab as today's study: rating buttons with the next interval, the one-time Hard note, the typed-answer difference, the other target language in small type, "Already know" and "Skip today", the completion screen with "5 more new cards" and practice mode, the minutes estimate (§6).
+3. Reading cards (today's cards, now per language) and listening cards (new), with a per-language "Listening cards: On / Off" setting (D43) (§5.5, §5.6, §6.2, §6.5).
+4. The Cards tab as today's study: rating buttons with the next interval, the one-time Hard note, the typed-answer difference, the other target language in small type, "Already know" and "Skip today" with the Already-known screen and its "Skipped today" section (D37), the completion screen with "5 more new cards" and practice mode, the minutes estimate (§6).
 5. False friends learned in batches of 10 in their own tab, then reviewed in the Cards tab (§7).
 6. The review log (UTC) and the derived values (last studied, mastered, learned in both) (§3).
 7. Migration from `kb_srs` (§8); Reset clears the new records (§9).
 8. A hidden owner panel with read-only FSRS facts, the desired retention and log export (§10).
-9. The Open note 25 fix (D30) (§11).
+9. The Open note 25 fix (D30), extended to first load, resize and header-width changes, which also fixes the ja 1280 nav overflow (D45) (§11).
 
 **Out of scope (SRS-13, SRS-23, "Later"):**
 - the optimiser (only the log is kept);
@@ -77,7 +77,7 @@ All trials ran on 2026-12-01 in a throwaway clone outside the repository (`C:\Us
 | R and S at any time | `f.get_retrievability(card, now, false)` returns R (0–1); `card.stability` is S in days. R equals 0.90 when `now − last_review = S` days (checked). |
 | Fuzz | With fuzz on, a mature card's Good interval of 3,299 d varied 3,223–3,466 d over 8 seeds. The seed comes from the review time, reps, D and S, so a fixed clock gives fixed results. |
 
-**Proposed (P14):** pin `ts-fsrs` **5.4.2** exactly (`"ts-fsrs": "5.4.2"` in `dependencies`; lockfile committed). Why: it is MIT with no dependencies (the brief's licence rule), it is the FSRS-6 model with the 21 parameters the owner's notes describe, and it is smaller. FSRS-7 (6.x) can be considered together with the optimiser after Stage 4, since moving a learned card to FSRS-7 needs its full history.
+**Decided (D44, was P14):** pin `ts-fsrs` **5.4.2** exactly (`"ts-fsrs": "5.4.2"` in `dependencies`; lockfile committed). Why: it is MIT with no dependencies (the brief's licence rule), it is the FSRS-6 model with the 21 parameters the owner's notes describe, and it is smaller. FSRS-7 (6.x) can be considered together with the optimiser after Stage 4, since moving a learned card to FSRS-7 needs its full history.
 
 ### 2.2 Load and storage (simulation, ts-fsrs 5.4.2, fuzz on, cap 200)
 
@@ -102,11 +102,19 @@ A simulated learner recalls with probability R and grades Hard 15 %, Good 77 %, 
 
 ### 2.3 Screen room (Chromium, network on; `s3/measure.mjs`)
 
-- **Header:** `#topstat` is **hidden at ≤ 760 px** (app v2 CSS). Phones show no header count today. At 1280 px, with 4-digit numbers, the current text is 189 / 174 / 163 px wide (en/ja/ko). In **ja at 1280 the nav already overflows by 6 px** with "今日 20 枚　習得 1,234/6,983" (the ja bar is 980 px wide; en/ko are 1280). Option H1 (both languages' counts) fits in ja (0 px); **H3 (H1 + "both" count) overflows the ja nav by 47 px** and wraps ミュート (`header-H3-ja-1280.png`). At 768 px the nav scrolls in every option (as today).
+- **Header:** `#topstat` is **hidden at ≤ 760 px** (app v2 CSS). Phones show no header count today. At 1280 px, with 4-digit numbers, the current text is 189 / 174 / 163 px wide (en/ja/ko). In **ja at 1280 the nav already overflows by 6 px** with "今日 20 枚　習得 1,234/6,983" (the ja bar is 980 px wide; en/ko are 1280). Fixed by D45 (§2.7, §11). Option H1 (both languages' counts) fits in ja (0 px); **H3 (H1 + "both" count) overflows the ja nav by 47 px** and wraps ミュート (`header-H3-ja-1280.png`). At 768 px the nav scrolls in every option (as today).
 - **Rating buttons:** 4 × 128 px; one row at ≥ 768 px, two rows at 390 px. The longest interval labels (en "1.3mo", ja "1.3か月後", ko "1.3개월 후") fit on one line in every button; the rows do not change.
 - **Hard note:** one line (21 px) at ≥ 768 px; at 390 px two lines in en and ja (42 px), one in ko.
 - **Answer side:** one extra line of small readings is 21 px at every width, no horizontal overflow. The card front already shows the Japanese and Korean readings and stays visible on the back (`answer-side-en-390.png`), so only the other target language is new information.
 - **Toolbar at 390 px:** the three language buttons with counts and the new-per-day control fit without horizontal overflow (`toolbar-togetherA-*-390.png`).
+- **Settings line with the listening setting** (D43; `s3/mocks-final.mjs`, `listening-toggle-*.png`). The line "New a day [10 ▾] · About 25 min a day · Listening cards [On ▾]" needs 434 / 432 / 343 px (en/ja/ko); the content box is 358 px at 390 and 712 px at 1280.
+
+| Width | One language selected (en / ja / ko) | Together, two selects per setting (en / ja / ko) |
+|---|---|---|
+| 390 | 2 rows / 2 rows / **1 row** (height 58 / 58 / 26 px) | 3 / 2 / 2 rows (85 / 58 / 58 px) |
+| 1280 | 1 row in all | 1 row in all |
+
+  No horizontal overflow and no item split in any case. So at 390 the setting does **not** fit on the same row as "New a day" in en and ja: it wraps to a second row of the same line, directly under "New a day", and adds 32 px. This wrapping is the placement specified in §6.2 (the smallest working one: no new control and no new place).
 
 ### 2.4 Word data for the new-card order (`data.js` pinned at `59156e1`)
 
@@ -114,7 +122,7 @@ A simulated learner recalls with probability R and grades Hard 15 %, Good 77 %, 
 - **No Chinese frequency field exists.** `level` is the HSK 3.0 level 1–7 (7 = bands 7–9; source ivankra/hsk30). Vietnamese-only words got a level by `freq_vi` bands (kanji-bridge D27). Deck by level: 172 / 370 / 783 / 795 / 891 / 885 / 3,087.
 - `freq_vi` exists for 4,049 of 4,051 Vietnamese cards (missing: 点綴, 忌諱). It is a **proxy**: the frequency of the word's rarest syllable (kanji-bridge D26).
 - **The zh bug:** `src/app/data/model.js` sorts `WORDS` by `level`, then `freq_vi`, then `word_id`, and the Cards view uses this one order for every target. Inside each HSK level, Chinese cards with a `freq_vi` come first (level 1: 73 of 172; level 7: 1,297 of 3,028).
-- **`freq_vi` alone is a poor order.** By `freq_vi` alone the Vietnamese deck starts 蒔蘿 事実 指事 徐徐 如意 一一 公布 公衆 工事 公公 …, mostly rare or literary words (800 Vietnamese cards carry `lit`). Today's Vietnamese order (level, then `freq_vi`) starts 工人 家人 在家 大学 同学 時間 学生 現在 …. Only 12 of the first 100 words are the same in the two orders. This is question Q8.
+- **`freq_vi` alone is a poor order.** By `freq_vi` alone the Vietnamese deck starts 蒔蘿 事実 指事 徐徐 如意 一一 公布 公衆 工事 公公 …, mostly rare or literary words (800 Vietnamese cards carry `lit`). Today's Vietnamese order (level, then `freq_vi`) starts 工人 家人 在家 大学 同学 時間 学生 現在 …. Only 12 of the first 100 words are the same in the two orders. Q8 → D40 (§5.4).
 - Known-kanji signal available in the data: a Japanese reading that is not rare (`ja`, `ja_use≠rare`) and a Korean reading that is not rare. Score 0/1/2. Chinese deck 1,208 / 850 / 4,711; Vietnamese deck 361 / 383 / 3,307.
 
 ### 2.5 Speech voices
@@ -126,9 +134,32 @@ A simulated learner recalls with probability R and grades Hard 15 %, Good 77 %, 
 - 1,242 words have `false_friend`. Traps by language: zh 959, vi 486 (ko 47; the flashcards offer zh and vi only). 814 of them are also in the card deck.
 - "Flashcards" mode: a round is 20 words of one language, ordered by misses (most first), then unseen, then `word_id`. The front shows the non-trap meanings, the back the trap meaning, an example and two buttons ("Not yet" → back of the round, "Got it"). `kb_ffcard` = `{ "<wordId>:<lang>": {miss, ok} }`, with no dates.
 
-### 2.7 Open note 25
+### 2.7 Open note 25 and the ja 1280 nav (D45)
 
 Reproduced at 390 px on `5cb96b9` (Glyphs → quiz → levels 1–7 → All → list → quiz): the selected Glyphs tab is clipped on the right by **9.94 px (ja), 8.92 (en), 8.75 (ko)**; no clipping at 1280. The prototype fix of §11 leaves **0.94 / 0 / 0 px** (inside the approved 1 px rounding limit of Note 21). Screenshots `note25-before-*-390.png`, `note25-after-*-390.png`.
+
+**D45 re-measurement** (`s3/d45.mjs`, output `s3/d45.out.txt`). Before = the `5cb96b9` build; after = the §11 fix prototype (the Note 25 function, plus a `ResizeObserver` on `#nav` and its buttons, and the header text written before the count update). Header texts: app v2's text with 4-digit numbers ("今日 20 枚　習得 1,234/6,983"); the H2 text (D33) with typical numbers ("今日 8 枚　習得 1,234/4,051"); the H2 worst case (Together, "今日 420 枚　習得 10,820/10,820"); the same in en/ko. Tabs selected with `element.click()` (no scroll-into-view by the test tool). Numbers are px of the selected tab outside the nav.
+
+| 1280 px | ja | en | ko |
+|---|---|---|---|
+| nav overflow: app v2 text / H2 typical / H2 worst | **6** / 0 / **25** | 0 / 0 / 0 | 0 / 0 / 0 |
+| Glyphs selected, app v2 text: before → after | 6.2 → **0.2** | 0 → 0 | 0 → 0 |
+| Glyphs selected, H2 worst: before → after | 25.33 → **0.33** | 0 → 0 | 0 → 0 |
+| the other four tabs, every text | 0 → 0 | 0 → 0 | 0 → 0 |
+| first load (Cards selected) | 0 → 0 | 0 → 0 | 0 → 0 |
+| Glyphs selected at 390, then resized to 1280: before → after | 6.2 / 0 / 25.33 → 0.2 / 0 / 0.33 (by text) | 0 → 0 | 0 → 0 |
+
+| 390 px (header count hidden, so every text gives the same) | ja | en | ko |
+|---|---|---|---|
+| nav overflow | 315 | 396 | 290 |
+| after the fix, each tab selected (Cards / Rules / FF / Reading / Glyphs) | 0 / 0 / 0 / 0 / 0.94 | all 0 | all 0 |
+| after the fix, the Note 25 sequence | 0.94 | 0 | 0 |
+| Glyphs selected at 1280, then resized to 390: before → after | 315.94 → 0.94 | 395.92 → 0 | 289.75 → 0 |
+
+- With the fix every value is ≤ 0.94 px, inside the unchanged 1 px guard (`NAV_VISIBILITY_OVERFLOW_PX`).
+- The H2 text with typical numbers is narrower than app v2's, so ja 1280 does not overflow in the common case. The worst case (Together with 5-digit totals) overflows 25 px, which is why the fix must also run when the header text changes.
+- First load never clips today because the app always opens on Cards, the leftmost tab; the fix still runs there.
+- A trial where the header text was changed after the count update left 6.2 / 25.33 px after a view switch (the two size changes cancelled out inside one task, so no resize was observed). Hence §11 runs the fix after the header text is written, not only on resize.
 
 ## 3. Data model and storage
 
@@ -149,8 +180,8 @@ Every key the app writes after Stage 3. "Sync kind" is the proposal for Stage 4 
 | `kb_revkeys` | `["<card key>", …]` append-only index; position = number used in the log | when a card is first logged | yes | part of `revlog` |
 | `kb_revlog_<YYYY-MM>` | `[[offset, keyIndex, grade, duration], …]` (§3.4), one key per UTC month | after every grade | yes | `revlog` (item = month; merged by adding entries, SRS-11) |
 | `kb_srs_known` | `["<card key>", …]` cards marked "Already know" | mark, restore | yes | `known` |
-| `kb_srs_day` | `{ day:"YYYY-MM-DD", zh:{new:[wordId…], extra:n, skipped:[key…]}, vi:{…}, ff:{batches:n, items:[key…]} }` | on start (new day) and on change | yes (rewritten empty) | `day` (like `kb_newtoday`, Open note 2: rewriting on load is not a change) |
-| `kb_srs_cfg` | `{ v:1, newPerDay:{ main:{zh:10, vi:10} }, retention:0.9 }`. The future learning mode adds its own entry beside `main` (SRS-18). `retention` is changed only in the owner panel. | settings change | **no** (settings survive, like `kb_lang`) | `setting` |
+| `kb_srs_day` | `{ day:"YYYY-MM-DD", zh:{new:[wordId…], extra:n, skipped:[key…]}, vi:{…}, ff:{batches:n, items:[key…]} }`. `skipped` is the "Skipped today" list (D37), in the order skipped; it empties when the day changes. | on start (new day) and on change | yes (rewritten empty) | `day` (like `kb_newtoday`, Open note 2: rewriting on load is not a change) |
+| `kb_srs_cfg` | `{ v:1, newPerDay:{ main:{zh:10, vi:10} }, listening:{ zh:true, vi:true }, retention:0.9 }`. The future learning mode adds its own entry beside `main` (SRS-18). `listening` is the per-language "Listening cards: On / Off" setting (D43; a missing or non-boolean value means On). `retention` is changed only in the owner panel. | settings change | **no** (settings survive, like `kb_lang`), **except** that Reset sets `listening` back to On for both languages (D43) | `setting` |
 | `kb_srs_ui` | `{ hardNote:n, logDropped:n }` (how many times the Hard note was shown; log writes lost, §3.7) | when changed | yes | `setting` |
 | `kb_srs_meta` | `{ v:1, migratedFrom:"kb_srs", at:<unix s> }` | once, at migration (§8) | yes | not synced |
 
@@ -189,7 +220,7 @@ Conversion to and from a ts-fsrs `Card` lives in one module with unit tests (rou
 ### 3.5 Derived values (computed, never stored)
 
 - **Mastered** (SRS-17): a card whose S ≥ 21 days. The header counts mastered **reading** cards of the language(s) shown (§6.1).
-- **Learned in both languages** (SRS-20): words whose `zh` and `vi` reading cards are both mastered. Shown only if the owner chooses it (Q2).
+- **Learned in both languages** (SRS-20): words whose `zh` and `vi` reading cards are both mastered. Shown at the bottom of the completion screen (D34, §6.7).
 - **Today's numbers**: from `kb_srs_day` and the queue (§5).
 
 ### 3.6 Writing
@@ -197,11 +228,12 @@ Conversion to and from a ts-fsrs `Card` lives in one module with unit tests (rou
 - `S.set` stays the only writer. Each grade writes the language's card object, the month chunk and (if new) `kb_revkeys`. Expected cost after a heavy year: the card object ≈ 0.4 M characters per language, the month chunk ≤ 0.3 M; acceptable per grade.
 - Order of writes: card first, then the log (a failed log write never loses a card state).
 
-### 3.7 Storage guard (proposed, P15)
+### 3.7 Storage guard (D44, was P15)
 
 - After each write, if the total length of all `kb_` keys exceeds **4.0 M characters**, delete the **oldest** `kb_revlog_*` month until it is below 3.5 M, but never the current or previous month. Card records and `kb_revkeys` are never pruned.
 - If a log write still fails, the grade stays applied (card written) and a counter `kb_srs_ui.logDropped` increases; the owner panel shows it. Nothing is shown to learners.
 - Why: the heaviest scenario reaches 4.0 M after about 13 months. FSRS needs only the card records; the log is for the optimiser, which arrives after Stage 4, when signed-in users keep the full history on the server.
+- **Stage 4 requirement (D44, the owner's amendment to P15):** once sync exists, the guard may delete **only log months that the server has confirmed as uploaded**. A month not yet confirmed is never deleted, even above 4.0 M; if space then runs out, the log write is dropped and counted in `logDropped` as above, and the card is still written. Stage 3 has no server, so in Stage 3 the guard works as written above. Recorded as HANDOFF Open note 32.
 
 ### 3.8 Reading stored values
 
@@ -211,12 +243,12 @@ Conversion to and from a ts-fsrs `Card` lives in one module with unit tests (rou
 
 ### 4.1 Library and configuration
 
-- `ts-fsrs` **5.4.2** exact pin (P14), `fsrs(generatorParameters({...}))` with:
+- `ts-fsrs` **5.4.2** exact pin (D44, was P14), `fsrs(generatorParameters({...}))` with:
   - `w`: the 21 default parameters (§2.1), stored nowhere (the library default), shown read-only in the owner panel;
   - `request_retention`: `kb_srs_cfg.retention` (default **0.90**), changed only in the owner panel (SRS-6, SRS-14);
   - `maximum_interval`: 36,500 (library default);
   - `enable_short_term`: true; `learning_steps`: `['1m','10m']`; `relearning_steps`: `['10m']` (SRS-4);
-  - `enable_fuzz`: **true** (proposed, P16). Why: 10 new cards learned together otherwise keep identical intervals and come back on the same days forever, so daily loads come in spikes; Anki also spreads them. Fuzz applies only to intervals of 2.5 days or more; learning steps are exact. Tests stay deterministic because ts-fsrs seeds fuzz from the review time and the card's numbers, and tests use a fixed clock.
+  - `enable_fuzz`: **true** (D44, was P16). Why: 10 new cards learned together otherwise keep identical intervals and come back on the same days forever, so daily loads come in spikes; Anki also spreads them. Fuzz applies only to intervals of 2.5 days or more; learning steps are exact. Tests stay deterministic because ts-fsrs seeds fuzz from the review time and the card's numbers, and tests use a fixed clock.
 - One scheduler instance per retention value; it is recreated when the owner changes the retention.
 
 ### 4.2 The SRS module and its API (SRS-8, SRS-18)
@@ -233,7 +265,8 @@ New pure modules under `src/app/srs/` with **no DOM access** and the time passed
 | `todayQueue(lang, { now, mode = 'main' })` | The ordered queue of §5 for one language. |
 | `togetherQueue({ now, mode })` | The interleaved queue of §5.7. |
 | `newPerDay(mode, lang)` / `setNewPerDay(mode, lang, n)` | The per-mode, per-language daily new-card number (SRS-18). |
-| `markKnown(key)`, `restoreKnown(key)`, `skipToday(key, now)`, `undoSkip(key)` | §6.6. |
+| `listeningOn(lang)` / `setListening(lang, on)` | The per-language listening setting (D43; §5.5, §5.6). |
+| `markKnown(key)`, `restoreKnown(key)`, `knownList(lang)`, `skipToday(key, now)`, `undoSkip(key, now)`, `skippedList(lang, now)` | §6.6 (D37). `undoSkip` works for the whole study day; `skippedList` is empty once the day has changed. |
 | `addExtraNew(lang, n = 5, now)` | §6.7. |
 | `dayKey(now)` | The study day (§4.3). |
 | `lastStudied()` | §3.4. |
@@ -259,8 +292,8 @@ Built by `todayQueue(lang)` for `zh` and `vi` separately.
 ### 5.1 Contents
 
 1. **Learning and relearning cards** due now (minutes steps), and those due later today (they wait).
-2. **Reviews due today**, after the filters of §5.5, **at most 200 per language per day** (SRS-14; proposed per language, P17). If more are due, sort them by **R now, lowest first**, and take the first 200; the rest stay due (not rescheduled) and compete again the next day, again lowest R first.
-3. **Born listening cards** (§5.6) count as reviews for the cap and come after the R-sorted reviews.
+2. **Reviews due today**, after the filters of §5.5, **at most 200 per language per day** (SRS-14; per language, D44, was P17). If more are due, sort them by **R now, lowest first**, and take the first 200; the rest stay due (not rescheduled) and compete again the next day, again lowest R first.
+3. **Born listening cards** (§5.6) count as reviews for the cap and come after the R-sorted reviews. None while the language's listening setting is Off (D43).
 4. **False-friend cards** that graduated (§7) are reviews like the others.
 5. **New reading cards**: up to `newPerDay('main', lang)` (default 10) **plus** `kb_srs_day[lang].extra`, minus those already introduced today (`kb_srs_day[lang].new`). A new card is "introduced" when it is first shown; introduced cards stay in the queue after a reload until graded (as `kb_newtoday` did, kanji-bridge D20).
 
@@ -273,32 +306,33 @@ Built by `todayQueue(lang)` for `zh` and `vi` separately.
 
 A language is **done for today** when its queue has nothing due now and no learning card waits for today. The completion screen (§6.7) appears per language.
 
-### 5.4 New-card order (SRS-21; Q8)
+### 5.4 New-card order (SRS-21; D40)
 
-Written for Claude's recommendation **(a)**:
+Decided (D40, Q8 (a)):
 - **vi:** `level`, then `freq_vi` (missing last), then the known-kanji score (§2.4, higher first), then `word_id`. This is today's Vietnamese order with the known-kanji score added as a tie-break between equal `freq_vi` values.
 - **zh:** `level`, then the highest HSK level among the word's characters (`chars.level`, matched by character; unknown = 99), then the known-kanji score (higher first), then `word_id`. `freq_vi` is not used for Chinese (the bug of §2.4).
 - `kb_custom` words come after the deck, in the order they were added (unchanged from app v2).
 - The order is computed once per language at start.
-- *If Q8 = (b):* vi uses `freq_vi` first, and the known-kanji score only inside bands of 100 `freq_vi` ranks.
 
 ### 5.5 Filters
 
 - **Already know** (`kb_srs_known`): never in any queue.
-- **Skip today** (`kb_srs_day[lang].skipped`): not in today's queue; back the next day. A skipped new card does not use one of today's new-card places, and comes back as the first new card of the next day.
+- **Skip today** (`kb_srs_day[lang].skipped`, D37): not in today's queue; back the next day. It can be undone at any time during the same study day (from the toast, or from the "Skipped today" section, §6.6); an undone card returns to today's queue in its normal place. At the day boundary (§4.3) the list empties and the cards come back by themselves. A skipped new card does not use one of today's new-card places, and comes back as the first new card of the next day. If it is undone the same day it is shown again today even when today's new-card places are full (undoing never hides a card).
 - **Siblings** (SRS-15): at most **one card per word and language per study day**. A card is held for the day if a sibling (same word, same language, other type) was graded today, or is also due today and comes earlier in the queue. A held card keeps its `due`; it comes back the next day. Learning steps of the card already started that day are not held.
+- **Listening Off** (D43): while `kb_srs_cfg.listening[lang]` is false, every listening card of that language is left out of the queue and of every count (the language buttons, the header, Together, the estimate). Its record is kept unchanged (not deleted, not rescheduled). When the setting is turned On again, the listening cards that are due return to the queue at once, under the same rules as any due review (cap, siblings, lowest R first).
 - **No voice** (SRS-15): a listening card of a language is left out of the queue (and out of every count) while `pickVoice(lang)` (`src/app/ui/speech.js`) finds no voice. The voices are read when the queue is built; if the voice list is still empty, the queue is rebuilt once on the `voiceschanged` event or after 2 s, whichever comes first. A listening card left out stays due; it is not deleted.
 - Target filter: a word joins the `zh` system only if it has `pinyin`, the `vi` system only if it has `vi` (as today's `targetOk`).
 
 ### 5.6 Listening card birth (SRS-15)
 
-- After `grade()` on a **reading** card, if its S is now **≥ 7 days** and the card has no `born` flag: create the listening card `<wordId>:<lang>:l` as an FSRS new card with `due` = the next study day's start, and set `born` = 1 on the reading card. It is born once; a later lapse of the reading card does not remove it or change it, and the two cards then run independently.
+- After `grade()` on a **reading** card, if its S is now **≥ 7 days**, the card has no `born` flag **and the language's listening setting is On** (D43): create the listening card `<wordId>:<lang>:l` as an FSRS new card with `due` = the next study day's start, and set `born` = 1 on the reading card. It is born once; a later lapse of the reading card does not remove it or change it, and the two cards then run independently.
 - Born listening cards are not "new cards" of the day (they do not use the new-card places); they go through the learning steps the first time they are shown.
 - Migrated cards get their listening card only after their first successful review in Stage 3 (§8), so they are not all born at once.
+- **While listening is Off** (D43) no listening card is born and no `born` flag is set. When it is turned On again nothing is created at once: a reading card with S ≥ 7 days and no `born` flag gets its listening card at its next grade, if its S is then ≥ 7 days (the normal rule above).
 
-### 5.7 Together (SRS-20; Q3)
+### 5.7 Together (SRS-20; D35)
 
-- `kb_target = 'both'` becomes **Together**: the two languages' queues are interleaved, one card from each in turn (learning steps that are due go first, from either language). Each language keeps its own settings, new-card places, cap and "done".
+- `kb_target = 'both'` becomes **Together**: the two languages' queues are interleaved, one card from each in turn (learning steps that are due go first, from either language). Each language keeps its own settings (new a day, listening), new-card places, cap and "done".
 - Each card shows which language it asks for (a small tag above the word, as in `listening-front-*.png`) and has one input (that language).
 - The Cards nav count in Together is the zh count plus the vi count (each language's deck), because the two are separate cards now.
 - When one language is done, Together continues with the other; when both are done, the completion screen shows both languages.
@@ -307,57 +341,67 @@ Written for Claude's recommendation **(a)**:
 
 The look of each item is in the screenshots; the wording is in `docs/STAGE3_STRINGS.md`. The layout uses the existing classes (`.seg`, `.pill`, `.rate`, `.done`, `.sub small`, `.tag`).
 
-### 6.1 Header count (SRS-17; Q1)
+### 6.1 Header count (SRS-17; D33)
 
-- Written for Rec. **H2**: `#topstat` keeps its place and shape, with the current language only: "Today {due} · Mastered {learned}/{total}", where `due` = what is left today in the selected language (Together: both), `learned` = mastered reading cards in that language (Together: both summed), `total` = reading cards available in that language (Together: summed).
+- Decided (D33, option **H2**): `#topstat` keeps its place and shape, with the current language only: "Today {due} · Mastered {learned}/{total}", where `due` = what is left today in the selected language (Together: both), `learned` = mastered reading cards in that language (Together: both summed), `total` = reading cards available in that language (Together: summed).
 - `#topstat` stays hidden at ≤ 760 px (app v2). On phones the counts are in the language buttons (§6.2).
+- The header text changes width with its numbers (Together with 5-digit totals makes the ja nav overflow 25 px at 1280, §2.7); the nav fix of §11 runs after it is written (D45).
 
-### 6.2 Toolbar (Q1, Q3, Q10)
+### 6.2 Toolbar (D33, D35, D42, D43)
 
-Written for Rec. **A** (`toolbar-togetherA-*.png`):
+Decided (D33 toolbar A, D35, D42, D43; `toolbar-togetherA-*.png`, `listening-toggle-*.png`):
 - The three buttons of `#target` show today's remaining count: "Vietnamese 8", "Chinese 12", "Together 20" (count in the existing small grey style of the nav counts). A language that is done shows no number.
 - `#queueinfo` (the right side): "{n} left · about {m} min" for the selected queue (§6.8).
-- A second line: "New a day [10 ▾] · About {m} min a day" (the setting for the selected language; in Together, two selects, one per language). Choices: 0, 5, 10, 15, 20, 30. Changing it updates the estimate at once and today's queue (more places, or no more new cards today if lowered below what was introduced).
+- A second line, the **settings line**: "New a day [10 ▾] · About {m} min a day · Listening cards [On ▾]" (D42, D43).
+  - The settings are those of the selected language. In Together each setting has two selects, one per language, each preceded by the short language label (`lang.short_zh` / `lang.short_vi`, as in `listening-toggle-*` measured in §2.3).
+  - **New a day:** choices 0, 5, 10, 15, 20, 30. Changing it updates the estimate at once and today's queue (more places, or no more new cards today if lowered below what was introduced).
+  - **Listening cards** (D43): a select with On / Off, default On, stored in `kb_srs_cfg.listening[lang]`. Changing it updates at once the queue (§5.5), the language button's count, the header, `#queueinfo` and the estimate (§6.8). The select is shown even when the language has no voice (the setting is kept for when a voice exists).
+  - The settings line is one flex line that **wraps** at narrow widths (`flex-wrap`, row gap 6 px, column gap 14 px). Each item (label + select, the estimate, label + select) never splits. Measured (§2.3): at 390 px, en and ja take 2 rows (the listening setting directly under "New a day"), ko 1 row; in Together at most 3 rows (en); at 1280 px always 1 row; never horizontal overflow. This wrapping is the decided placement; Codex stops and asks only if a fourth row or any horizontal overflow appears.
+- **The Already-known link** (D37): "Already known ({n})", followed by " · Skipped today ({n})", as one small link at the end of the toolbar (`skipped-list-*`). Each part shows only when its list for the selected language (Together: both languages) is non-empty; the link is hidden when both are empty.
 - The progress bar (`#prog`) keeps working on the selected queue.
 
 ### 6.3 Front of a reading card
 
 - As today (word, Korean hanja line, Japanese and Korean readings, one input for the card's language, tone hint, "Show answer").
-- New: two small text buttons under it: **Already know · Skip today** (§6.6; `already-skip-front-*.png`; Q5).
+- New: two small text buttons under it: **Already know · Skip today** (§6.6; `already-skip-front-*.png`; D37).
 
 ### 6.4 Back of a reading card (SRS-2, SRS-9, SRS-12)
 
 - **Typed-answer difference:** under "You: …", the typed answer is compared with the correct one syllable by syllable, using the existing comparison keys (`viKey`, `pyKey` in `src/app/lib/judge.js`, tone marks optional as today): matching syllables in the existing "right" colour, others in the "wrong" colour and underlined; then "→" and the correct answer with the differing syllables in bold (`answer-side-*.png`). Nothing typed: "No answer" as today. The verdict line ("Correct", or the answer in red) stays.
-- **The other target language** in small grey type under the answer: on a vi card "CN 国家 guójiā", on a zh card "VN quốc gia" (short labels `lang.short_*`, as in the False friends view). Only if the word has that reading. Not recorded (SRS-9). The Japanese and Korean readings are already on the card above (§2.3), so they are not repeated (Q4).
+- **The other target language** in small grey type under the answer: on a vi card "CN 国家 guójiā", on a zh card "VN quốc gia" (short labels `lang.short_*`, as in the False friends view). Only if the word has that reading. Not recorded (SRS-9). The Japanese and Korean readings are already on the card above (§2.3), so they are not repeated (D36).
 - **Rating buttons:** the four buttons as today; the small line under each shows `preview()`'s interval (§12: < 60 min "6m", < 24 h "3h", < 30 days "8d", < 365 days "1.3mo", else "2.1y"; one decimal for months and years). The old "soon" label is no longer used.
-- **Hard note** (SRS-2): under the buttons, one line in the small grey style, shown on the **first 5 card backs** the learner sees (counted in `kb_srs_ui.hardNote`, all languages together; Q4). Reset starts the count again.
+- **Hard note** (SRS-2): under the buttons, one line in the small grey style, shown on the **first 5 card backs** the learner sees (counted in `kb_srs_ui.hardNote`, all languages together; D36). Reset starts the count again.
 - Examples, rule tags, glyph tag, speech buttons and autoplay: unchanged.
 
-### 6.5 Listening card (SRS-15; Q6)
+### 6.5 Listening card (SRS-15; D38, D43)
 
 - **Front** (`listening-front-*.png`): a tag "Listening · Vietnamese"; the word is played once on showing (the `speak()` of today, independent of autoplay); a large play button and "Play again" (key Space); the line "Listen. Which word is it, and what does it mean?"; "Show answer" (Enter); "Already know · Skip today". No input, no word shown.
 - **Back** (`listening-back-*.png`): the reading card's back without the typed-answer lines: word, readings, the answer with its speech button, the other target language, the example, and the four rating buttons with intervals. The learner grades how well they recognised it.
-- Mute (`kb_mute`) does not stop the listening card's sound (the learner pressed play or opened the card); it still stops autoplay elsewhere as today. *(If the owner prefers that Mute also silences listening cards, they are then left out like "no voice".)*
+- Mute (`kb_mute`) does not stop the listening card's sound (the learner pressed play or opened the card); it still stops autoplay elsewhere as today (D38).
+- Listening cards appear only while the language's listening setting is On (D43, §5.5, §6.2).
 
-### 6.6 Already know and Skip today (SRS-22; Q5)
+### 6.6 Already know and Skip today (SRS-22; D37)
 
 - **Already know**: the card leaves the queue at once and is added to `kb_srs_known`. Its FSRS record (if any) is kept unchanged. A toast "Moved to Already know. Undo" (5 s) offers undo.
-- **The list**: a small link in the Cards toolbar, "Already known (N)" (only when N > 0), opens the list in place of the card (`already-known-list-*.png`): word, the answer in that language, card type, and **Restore**. Restore removes the key from `kb_srs_known`; a restored new card is new again; a restored learned card keeps its record and is due if its date has passed. A "Back" button returns to the cards.
-- **Skip today**: the card leaves today's queue; toast "Skipped until tomorrow. Undo" (5 s). Undo also works later today from the same toast only; after the toast, the card comes back the next day by itself. *(Q5 offers a "skipped today" list instead of the toast-only undo.)*
+- **Skip today**: the card leaves today's queue and is added to `kb_srs_day[lang].skipped`; toast "Skipped until tomorrow. Undo" (5 s) as a shortcut.
+- **The Already-known screen** (`already-known-list-*.png`, `skipped-list-*.png`): the toolbar link of §6.2 (shown when either list is non-empty) opens it in place of the card. Two sections, each shown only when it has entries, for the selected language (Together: both):
+  1. "Words you already know": word, the answer in that language, card type, and **Restore**. Restore removes the key from `kb_srs_known`; a restored new card is new again; a restored learned card keeps its record and is due if its date has passed.
+  2. "Skipped today (N)", with the line "They come back tomorrow.": word, answer, card type, and **Undo** (the `common.undo` word of the toast). Undo is valid for the **whole study day**: it removes the key from the skipped list and the card returns to today's queue (§5.5). At the day boundary (§4.3) the list empties by itself and the cards are back in the queue.
+  - "Back to cards" returns to the cards. If the last entry of both sections is restored or undone, the screen stays open with the button only, and the toolbar link disappears.
 - Neither writes a log entry.
 
-### 6.7 Completion screen (SRS-5; Q4)
+### 6.7 Completion screen (SRS-5; D34, D36)
 
 Per language (`done-screen-*.png`):
 - Title "{Language} is done for today" (Together: one line per language).
 - The existing text about adding words from Reading.
-- **5 more new cards** (dark pill): adds 5 to `kb_srs_day[lang].extra`; the cards follow at once. It can be pressed again and again. If the day's new cards in that language (introduced + extra places) go **over 20**, one line in the "wrong" colour under the buttons: "Expect more reviews from tomorrow." It never blocks (proposed: counted per language, P17).
+- **5 more new cards** (dark pill): adds 5 to `kb_srs_day[lang].extra`; the cards follow at once. It can be pressed again and again. If the day's new cards in that language (introduced + extra places) go **over 20**, one line in the "wrong" colour under the buttons: "Expect more reviews from tomorrow." It never blocks (counted per language, D44, was P17).
 - **Practice mode** (pill): a round of up to 20 cards of that language: today's graded cards first, then the cards with the lowest R. Same front and back, with a tag "Practice · not recorded"; the rating row is two buttons, **Again** (back into the round) and **Good** (next), with no intervals. Nothing is written (no FSRS, no log, no `kb_srs_day`). "End practice" returns to the completion screen.
-- If the owner chooses it (Q2): "Learned in both languages: N" in small grey type at the bottom.
+- "Learned in both languages: N" in small grey type at the bottom (D34; §3.5).
 
 ### 6.8 The minutes estimate (SRS-3, SRS-6, SRS-19)
 
-Proposed constants (P18; Claude may tune them after the owner's first weeks, recorded in HANDOFF):
+Constants (D44, was P18; Claude may tune them after the owner's first weeks, recorded in HANDOFF):
 
 | Constant | Value | Basis |
 |---|---|---|
@@ -367,19 +411,19 @@ Proposed constants (P18; Claude may tune them after the owner's first weeks, rec
 | `SEC_STEP` | 8 s | one learning-step showing |
 | `STEPS_PER_NEW` | 3 | 1m and 10m steps plus the first showing |
 | `REVIEWS_PER_NEW` | 7 | §2.2: about 10 log entries a day per daily new card after 3 months, minus 3 steps |
-| `LISTEN_PER_NEW` | 7 | §2.2: listening cards roughly double the reviews; 0 if the language has no voice |
+| `LISTEN_PER_NEW` | 7 | §2.2: listening cards roughly double the reviews; **0** if the language has no voice or its listening setting is Off (D43) |
 
-- **"About {m} min a day"** (the setting): `m = newPerDay × (STEPS_PER_NEW×SEC_STEP + REVIEWS_PER_NEW×SEC_REVIEW_READING + LISTEN_PER_NEW×SEC_REVIEW_LISTEN) / 60 + ffPerDay × (STEPS_PER_NEW×SEC_STEP + REVIEWS_PER_NEW×SEC_REVIEW_FF) / 60`, where `ffPerDay` = false-friend cards first graded in the last 7 days ÷ 7 (that language). Rounded to the nearest 5, at least 5. Example: 10 new a day, with a voice, no false friends: 22.7 → **about 25 min**; without a voice: 15.7 → **about 15 min**.
-- **"{n} left · about {m} min"** (today): `(newLeft × STEPS_PER_NEW × SEC_STEP + readingLeft × SEC_REVIEW_READING + listenLeft × SEC_REVIEW_LISTEN + ffLeft × SEC_REVIEW_FF + learningLeft × SEC_STEP) / 60`, rounded up, at least 1.
+- **"About {m} min a day"** (the setting): `m = newPerDay × (STEPS_PER_NEW×SEC_STEP + REVIEWS_PER_NEW×SEC_REVIEW_READING + LISTEN_PER_NEW×SEC_REVIEW_LISTEN) / 60 + ffPerDay × (STEPS_PER_NEW×SEC_STEP + REVIEWS_PER_NEW×SEC_REVIEW_FF) / 60`, where `ffPerDay` = false-friend cards first graded in the last 7 days ÷ 7 (that language). Rounded to the nearest 5, at least 5. Example: 10 new a day, with a voice, no false friends: 22.7 → **about 25 min**; without a voice, or with listening Off: 15.7 → **about 15 min**.
+- **"{n} left · about {m} min"** (today): `(newLeft × STEPS_PER_NEW × SEC_STEP + readingLeft × SEC_REVIEW_READING + listenLeft × SEC_REVIEW_LISTEN + ffLeft × SEC_REVIEW_FF + learningLeft × SEC_STEP) / 60`, rounded up, at least 1. `listenLeft` is 0 while listening is Off (the cards are not in the queue, §5.5).
 - The constants are one exported object (the owner panel shows them).
 
-## 7. False friends (SRS-16, SRS-19; Q7)
+## 7. False friends (SRS-16, SRS-19; D39)
 
 ### 7.1 The tab
 
 - `#ffmode` keeps "List" and changes "Flashcards" to **Learn** (`ff-start-*.png`). The language buttons (Chinese / Vietnamese) stay. List mode is unchanged.
 - **Learn** start screen: "Today: N batches (M words)" and **Learn 10 words**. Starting a batch takes the next 10 false friends of that language that have no `f` card yet and are not in "Already know", ordered as today's pool (`kb_ffcard` misses first, then unseen, then `word_id`).
-- **The card** (`ff-card-back-*.png`): the existing false-friend card face (front: the non-trap meanings; back: the trap meaning in the target language, its speech button and example). The back has the **four rating buttons with intervals** (Rec.; option (b) keeps the two buttons, mapped to Again and Good). Grading calls `grade('<wordId>:<lang>:f', …)`, so the in-tab short practice uses the learning steps 1m and 10m.
+- **The card** (`ff-card-back-*.png`): the existing false-friend card face (front: the non-trap meanings; back: the trap meaning in the target language, its speech button and example). The back has the **four rating buttons with intervals** (D39). Grading calls `grade('<wordId>:<lang>:f', …)`, so the in-tab short practice uses the learning steps 1m and 10m.
 - A progress line "Batch 1 · 3/10" above the card.
 - **Graduation:** a card graduates when, after a grade, its next due is **1 day or more** away (FSRS state Review). It leaves the batch. From the next study day it is reviewed in the **Cards tab** like any other card (§5.1 item 4). Until it graduates it stays in the Learn tab (also on the next days: unfinished items come first in the next session, before a new batch).
 - When the batch has no card due now but some wait for their 1m/10m step, the next one is shown early (as §5.2).
@@ -388,11 +432,11 @@ Proposed constants (P18; Claude may tune them after the owner's first weeks, rec
 - False-friend cards in the Cards tab show the same face and count in the estimate (§6.8).
 - Sound rules: unchanged. Their mistakes do not create cards.
 
-## 8. Migration from `kb_srs` (SRS-14; Q9)
+## 8. Migration from `kb_srs` (SRS-14; D41)
 
 Runs once on start when `kb_srs_meta` is absent and `kb_srs` has at least one valid entry. Pure function `migrateV2(kbSrs, kbTarget, kbNewtoday, now)` with unit tests. A `kb_srs` that is `null`, not an object or unreadable counts as absent: no migration, and the app starts normally. (App v2 stops with an error on `kb_srs = null`, Open note 9; the Cards view no longer reads `kb_srs`, so that crash ends for this key. The other keys of Open note 9 keep their app v2 behaviour.)
 
-- **Languages** (Rec. (a)): `kb_target` `vi` → the `vi` system; `zh` → `zh`; `both` → both. A word is migrated only to a language it has.
+- **Languages** (D41): `kb_target` `vi` → the `vi` system; `zh` → `zh`; `both` → both. A word is migrated only to a language it has.
 - **Mapping** (box `b`, v2 intervals `IV = [0,1,3,7,14,30]` days):
 
 | Box | state | S | D | due | lastReview | reps |
@@ -402,7 +446,7 @@ Runs once on start when `kb_srs_meta` is absent and `kb_srs` has at least one va
 
 `lapses` = 0, `step` = 0. A missing or non-finite `due` means now.
 - **Resulting next intervals** (simulation `s3/migrate-d5.mjs`, reviewed on the due day; Again / Hard / Good / Easy): box 0: 10m / 15m / 1 d / 1 d; box 1: 10m / 5 d / 7 d / 13 d; box 2: 10m / 8 d / 11 d / 18 d; box 3: 10m / 17 d / 23 d / 38 d; box 4: 10m / 32 d / 45 d / 71 d; box 5: 10m / 63 d / 85 d / 133 d. A box-5 card 40 days overdue: R 83 %, Good → 125 d. With D = 2.12 (the initial D of Good) the intervals would be about 40 % longer (for example box 1 Good 10 d); D = 5 is the safer choice.
-- **Mastered** after migration: only box 5 (S = 30) counts. Today's "Learned" counts box ≥ 3, so the header number goes **down** for existing learners. Q9.
+- **Mastered** after migration: only box 5 (S = 30) counts. Today's "Learned" counts box ≥ 3, so the header number goes **down** for existing learners. The owner accepted this (D41).
 - **Today**: `kb_newtoday.ids` of today become `kb_srs_day[lang].new` for the migrated language(s).
 - **Log**: one entry with grade 0 per migrated card, at the migration time.
 - `kb_srs_meta` is written last. `kb_srs` and `kb_newtoday` are left as they are.
@@ -411,16 +455,17 @@ Runs once on start when `kb_srs_meta` is absent and `kb_srs` has at least one va
 
 - The Reset button keeps its look and its two-step confirm ("Press again to reset"); `reset-confirm-unchanged-*.png`.
 - It clears, in addition to today's keys (`docs/STAGE1_INVENTORY.md`): `kb_fsrs_zh`, `kb_fsrs_vi`, `kb_revkeys`, every `kb_revlog_*`, `kb_srs_known`, `kb_srs_ui`, `kb_srs_meta`, and writes an empty `kb_srs_day` for today. It also writes `kb_srs` = `{}` (as today), so the migration does not run again.
-- It keeps `kb_lang`, `kb_srs_cfg` (settings), `kb_target`, `kb_mute`, `kb_auto`.
+- It keeps `kb_lang`, `kb_srs_cfg` (settings), `kb_target`, `kb_mute`, `kb_auto`. **Exception (D43):** Reset writes `kb_srs_cfg.listening` = `{ zh:true, vi:true }` (listening back to On); `newPerDay` and `retention` stay.
+- The skipped list is part of `kb_srs_day`, so Reset empties it too.
 
 ## 10. The owner panel (developer layer; SRS-6, SRS-23)
 
-Proposed (P19): `/app/#owner` opens an extra panel at the top of the main area; no link, no button and no string anywhere else. It is English only (it is not part of the learner UI and its text is not in the i18n catalog; the key-use and hard-coded-text checks exclude `src/app/owner/`). Everything it changes is local to this browser.
+Decided (D44, was P19): `/app/#owner` opens an extra panel at the top of the main area; no link, no button and no string anywhere else. It is English only (it is not part of the learner UI and its text is not in the i18n catalog; the key-use and hard-coded-text checks exclude `src/app/owner/`). Everything it changes is local to this browser.
 
 Stage 3 content:
 - ts-fsrs version and model (`FSRSVersion`), the 21 parameters (read-only), learning and relearning steps, fuzz, maximum interval.
 - **Desired retention**: a number field 0.70–0.99 (default 0.90), saved in `kb_srs_cfg.retention`.
-- Per language: cards by state, mastered, due today, held by the cap, known, skipped, listening cards (born, hidden for no voice).
+- Per language: cards by state, mastered, due today, held by the cap, known, skipped today, **the listening setting (On / Off, D43; read-only here, changed in the Cards toolbar)**, listening cards (born, hidden because the setting is Off, hidden for no voice).
 - A card lookup by word (kanji) and language: R, S, D, state, due, last review, reps, lapses, and its log entries.
 - The minutes-estimate constants (§6.8).
 - Storage: characters used by `kb_` keys, the log months, `logDropped`.
@@ -429,14 +474,19 @@ Stage 3 content:
 
 The PROMPT §8 owner screen with sign-in protection comes with Stage 4/5.
 
-## 11. Open note 25 (tab clipping) and Open note 31 (build quirk)
+## 11. Open note 25 and D45 (tab clipping) and Open note 31 (build quirk)
 
-- **Note 25 (D30):** after `updateCounts()` writes the counts, keep the selected nav tab fully visible inside `#nav`: if its right edge is more than 0.5 px beyond the nav's right edge, increase `nav.scrollLeft` by the overflow rounded up; if its left edge is more than 0.5 px before the nav's left edge, decrease it likewise. Only `#nav.scrollLeft` changes (never the window scroll, never `scrollIntoView`). Prototype result: §2.7.
+- **Note 25 (D30) and D45:** one function, `keepSelectedTabVisible()`, keeps the selected nav tab fully visible inside `#nav`: if its right edge is more than 0.5 px beyond the nav's right edge, increase `nav.scrollLeft` by the overflow rounded up; if its left edge is more than 0.5 px before the nav's left edge, decrease it likewise. Only `#nav.scrollLeft` changes (never the window scroll, never `scrollIntoView`). It runs:
+  1. after `updateCounts()` writes the counts (Note 25);
+  2. after the header count (`#topstat`) is written, so `render()` writes the header **before** `updateCounts()` (as today) and the function runs after both (D45);
+  3. on first load, after the first render (D45);
+  4. whenever `#nav` or one of its buttons changes size: a `ResizeObserver` on `#nav` and on each nav button (window resize, phone rotation, web fonts arriving) (D45). Adjusting `scrollLeft` changes no size, so it cannot loop.
+  - Prototype result (§2.7): every case ≤ 0.94 px at 390 and 1280 in ja/en/ko, including the ja 1280 overflow (6.2 → 0.2 px with app v2's text; 25.33 → 0.33 px with the worst-case H2 text).
 - **Note 31:** Codex may make the build's app-page check compare the file path relative to the Vite root (`app/index.html`), so a clone folder named `app` builds. No visible effect; record it in HANDOFF.
 
 ## 12. Strings
 
-All new and changed visible strings, with keys and en/ja/ko drafts: `docs/STAGE3_STRINGS.md`. Codex copies them into `src/i18n/{en,ja,ko}.json` without changing a character, after the owner has approved them (rows marked ★ need the owner's decision; the rest the owner checks on the review screenshots, §13.4). The owner panel (§10) is not in the catalog.
+All new and changed visible strings, with keys and en/ja/ko drafts: `docs/STAGE3_STRINGS.md`. Codex copies them into `src/i18n/{en,ja,ko}.json` without changing a character. All rows are approved (D33–D45) except the ★ rows of the new D37 and D43 keys, which the owner checks on the screenshots `skipped-list-*` and `listening-toggle-*` before Codex reaches step 5 (§15). Every row is seen again on the review screenshots at the gate (§13.4). The owner panel (§10) is not in the catalog.
 
 ## 13. Tests
 
@@ -456,8 +506,9 @@ All with an injected clock (`now` arguments) and, where code reads the clock, `v
 | Birth | S crossing 7 d creates one listening card due the next study day; a lapse and a second crossing do not create another; migrated cards do not create one until their next review |
 | New cards | 10 per language; `extra` adds 5 each time; introduced cards survive a reload; lowering the setting below the introduced number shows no more new cards; per-mode values (`main`, a test mode) are independent |
 | Order | the zh order has no `freq_vi` influence (a fixture where `freq_vi` would reorder); vi order as §5.4; the known-kanji score only breaks ties; custom words last |
-| Already know / Skip | known never queued, restore returns it; skip returns the next day; undo; a skipped new card does not use a place |
+| Already know / Skip (D37) | known never queued, restore returns it; skip returns the next day; a skipped new card does not use a place; `skippedList` lists today's skipped cards per language in skip order; `undoSkip` at 09:00 and at 03:59 the next calendar day (same study day) returns the card to today's queue; `undoSkip` after 04:00 does nothing and the card is in the queue anyway; the skipped list is empty after the day boundary; an undone new card is shown even when today's places are full; Reset empties the list |
 | No voice | listening cards absent from the queue and the counts when `pickVoice` returns nothing; present again when it does |
+| Listening setting (D43) | default On (missing `listening` key, missing language, non-boolean value); Off → that language's listening cards absent from the queue, the counts and Together, the other language unaffected; Off → no birth and no `born` flag when a reading card reaches S ≥ 7 d; Off keeps every listening record byte-identical; On again → due listening cards back in the queue the same moment; On again → a reading card with S ≥ 7 d and no `born` flag gets its listening card at its next grade, not before; estimate with Off uses `LISTEN_PER_NEW` = 0 (10 new: 15 min); Reset → On for both languages, `newPerDay` and `retention` kept |
 | Together | strict alternation when both have cards; learning steps first; one language done → the other continues; settings stay per language |
 | False friends | batch of 10; graduation at next due ≥ 1 d; graduated cards appear in the Cards queue from the next day, not the same day; third batch of the day flags the warning |
 | Migration | every box, missing `due`, `kb_target` vi/zh/both, a word without the target reading, `kb_newtoday` carried, grade-0 log entries, runs once |
@@ -470,7 +521,14 @@ All with an injected clock (`now` arguments) and, where code reads the clock, `v
 - **Cards** (new `tests/browser/cards.spec.js`): with a fixed clock (`page.clock`) and seeded storage: the four labels match `preview`; typed-answer difference; other-language line; Hard note on the first 5 backs only; grade → next card; reload keeps today's state; completion screen; "5 more" and the > 20 warning; practice mode writes nothing (storage equal before and after); Already know / Skip / Undo / list / Restore; Together alternation and tags; the toolbar counts; the header (≥ 761 px) and its absence at 390 px; listening card with a stubbed voice, and no listening card with no voice; day change at 04:00 with the clock moved.
 - **False friends** (extend the existing spec): Learn batch, 4 buttons, graduation, Cards tab review the next day, the third-batch warning.
 - **Migration** in the browser: seeded `kb_srs` + `kb_target` → expected `kb_fsrs_*` and the header numbers.
-- **Note 25**: the Note 24 sequence at 390 px in ja/en/ko now passes the 1 px visibility guard **after** the count changes (`NAV_VISIBILITY_OVERFLOW_PX`, unchanged); 1280 px unchanged.
+- **Skipped list** (D37, in `cards.spec.js`): skip two cards → the toolbar link shows "Skipped today (2)" → the screen lists them under "Skipped today" with Undo → Undo returns the card to the queue → move the clock past 04:00 → the list and the link part are gone and the cards are in the queue; the link is hidden when both lists are empty; the toast's Undo still works.
+- **Listening setting** (D43, in `cards.spec.js`, stubbed voice): the select shows On by default per language; Off → no listening card shown, the language button count and the estimate drop, `kb_srs_cfg.listening` is written; On → the due listening card comes back; Together shows two selects; Reset → On. Layout at 390 px in en/ja/ko: the settings line has no horizontal overflow, at most 2 rows with one language and at most 3 in Together, and no item split (§6.2).
+- **Note 25 and D45** (nav visibility; the unchanged guard `NAV_VISIBILITY_OVERFLOW_PX` = 1):
+  - the Note 24 sequence at 390 px in ja/en/ko passes the guard **after** the count changes;
+  - at 1280 and 390 px in ja/en/ko, each of the five tabs selected with `element.click()` (no scroll by the test tool) passes the guard, with the header set to the worst-case H2 text of §2.7 (seeded storage giving 5-digit totals, or a fixture);
+  - first load at 1280 and 390 passes the guard;
+  - Glyphs selected at 1280, viewport resized to 390 (and back): the guard passes after the resize;
+  - ja 1280: with Glyphs selected and the nav overflowing, `#nav.scrollLeft` > 0 and the window scroll unchanged.
 - **Console errors**: 0 in every new test (existing helper).
 - Existing i18n and site tests stay; update only the ones whose Cards text or counts change, and list each change in HANDOFF.
 
@@ -481,13 +539,13 @@ All with an injected clock (`now` arguments) and, where code reads the clock, `v
   - **N8** `#topstat`: text ignored (its wording and numbers change), geometry still compared;
   - **N9** the False friends mode button label ("Flashcards" → "Learn"; text only);
   - **N10** storage snapshots ignore the keys of §3.2 (new) and `kb_newtoday`;
-  - **N11** the nav's `scrollLeft` after a count change (Note 25 fix), only at widths ≤ 760 px.
+  - **N11** the nav's `scrollLeft` (Note 25 and D45 fix), at every width; the guard of §13.2 replaces the comparison.
 - False friends **Learn** mode is not compared (new behaviour). P1-17..27 keeps the List-mode checkpoints; its flashcard checkpoints move to the §13.2 tests.
 - Any other difference found is a defect or a question (§16), never a new normalisation by Codex.
 
 ### 13.4 Review screenshots
 
-Extend `tests/browser/i18n-shots.spec.js` (or a new `stage3-shots.spec.js`) to capture, in en/ja/ko at 390 and 1280: the header, the toolbar, a card front, a card back with intervals and the Hard note, a listening front and back, the completion screen with the warning, the known list, practice mode, the False friends Learn start, card and batch-done screens. Saved under `test-results/stage3-shots/` and attached to the report. The owner reviews them at the gate.
+Extend `tests/browser/i18n-shots.spec.js` (or a new `stage3-shots.spec.js`) to capture, in en/ja/ko at 390 and 1280: the header, the toolbar, a card front, a card back with intervals and the Hard note, a listening front and back, the completion screen with the warning, the Already-known screen with the "Skipped today" section, the toolbar settings line with the listening setting (one language and Together), practice mode, the False friends Learn start, card and batch-done screens. Saved under `test-results/stage3-shots/` and attached to the report. The owner reviews them at the gate.
 
 ### 13.5 Time budget
 
@@ -502,13 +560,14 @@ Comparisons prefer "the same as before" over absolute numbers (D32).
 3. Vitest covers every row of §13.1.
 4. Parity: every non-Cards checkpoint is equal to app v2 under N1–N11 only (no other normalisation added).
 5. The §13.2 browser tests pass; 0 console errors.
-6. Note 25: the 390 px sequence passes the unchanged 1 px guard after the count changes; at 1280 px the nav offset is unchanged from Stage 2.
+6. Note 25 and D45: the 390 px sequence passes the unchanged 1 px guard after the count changes; every tab at 390 and 1280 px in ja/en/ko passes it with the worst-case header text, on first load and after a resize (§13.2). The measured values are recorded in HANDOFF next to §2.7's.
 7. Migration: a copy of the owner's real `kb_srs` (exported by the owner from the browser, not committed) migrates with the §8 numbers; the header count before and after is recorded.
 8. Storage: a generated one-year heavy history (§2.2) fits, and the guard behaves as §3.7 (unit test + one browser check).
-9. All strings come from `docs/STAGE3_STRINGS.md` as approved; key-use and hard-coded-text checks pass; the owner panel is the only English-only exception.
-10. Review screenshots (§13.4) inspected by Claude; approved by the owner on the preview.
-11. Preview: the branch preview equals a local build of the last commit (as Stage 2 item 13).
-12. Production after merge (as Stage 2 item 15).
+9. D37 and D43 behave as §5.5, §5.6, §6.2 and §6.6 say (unit and browser tests of §13.1–§13.2); the settings line meets the §6.2 bounds at 390 px.
+10. All strings come from `docs/STAGE3_STRINGS.md` as approved (including the owner's answer on the two ★ groups); key-use and hard-coded-text checks pass; the owner panel is the only English-only exception.
+11. Review screenshots (§13.4) inspected by Claude; approved by the owner on the preview.
+12. Preview: the branch preview equals a local build of the last commit (as Stage 2 item 13).
+13. Production after merge (as Stage 2 item 15).
 
 ## 15. Work order for Codex (small commits; `[Codex] Stage 3:` prefix; push `stage3-learning` only)
 
@@ -516,12 +575,12 @@ Each step ends with `npm test` passing (or the part of it the step touches plus 
 
 1. **Dependency and records:** add `ts-fsrs` 5.4.2; `src/app/srs/store.js` (keys, CardArray, log chunks, guard) and unit tests. No UI change.
 2. **Scheduler core:** `src/app/srs/scheduler.js` (§4), `day.js` (§4.3), unit tests. No UI change.
-3. **Queues:** `queue.js` (§5: cap, siblings, birth, new cards, order, filters, Together), `order.js` (§5.4), `estimate.js` (§6.8), unit tests. No UI change.
-4. **Migration and reset:** `migrate.js` (§8), Reset (§9), unit tests; full `npm test`.
-5. **Cards tab, reading cards:** wire `src/app/views/cards.js` to the SRS module; header (§6.1), toolbar (§6.2), front/back (§6.3, §6.4), Already know / Skip / list (§6.6), completion and practice (§6.7); strings; parity changes N8, N10 and the Cards removal; browser tests.
-6. **Listening cards** (§6.5) with voice stubs; tests.
+3. **Queues:** `queue.js` (§5: cap, siblings, birth, new cards, order, filters including Skip today for the whole day (D37) and Listening Off (D43), Together), `order.js` (§5.4), `estimate.js` (§6.8, with `LISTEN_PER_NEW` = 0 when Off), the `kb_srs_cfg.listening` setting, unit tests. No UI change.
+4. **Migration and reset:** `migrate.js` (§8), Reset (§9, including listening back to On), unit tests; full `npm test`.
+5. **Cards tab, reading cards:** wire `src/app/views/cards.js` to the SRS module; header (§6.1), toolbar with the settings line (§6.2; the listening select is wired in step 6), front/back (§6.3, §6.4), Already know / Skip and the Already-known screen with the "Skipped today" section (§6.6), completion and practice (§6.7); strings; parity changes N8, N10 and the Cards removal; browser tests.
+6. **Listening cards** (§6.5) with voice stubs, and the listening setting in the settings line (§6.2, D43); tests.
 7. **False friends** (§7) and N9; tests; full `npm test`.
-8. **Owner panel** (§10); **Note 25** fix (§11) and N11; Note 31 if done; tests.
+8. **Owner panel** (§10); **Note 25 and D45** fix (§11) and N11; Note 31 if done; tests.
 9. **Review screenshots** (§13.4), HANDOFF evidence, full `npm test`, CI green; then Claude's gate.
 
 ## 16. CODEX DECISION RULES
@@ -541,11 +600,11 @@ Every Codex prompt starts with the working-folder check (top of this file).
 - a parity exception or normalisation beyond N1–N11;
 - any tolerance value;
 - removing or weakening any check;
-- a conflict between this spec, the design notes (SRS-1 … SRS-23) and the code.
+- a conflict between this spec, the design notes (SRS-1 … SRS-23), the decisions D33–D45 and the code.
 
 **Non-urgent questions** (they block nothing now) are written under "Open notes" and asked together at the end of the step or at the gate. Codex continues with the rest.
 
-## 17. Traceability: SRS-1 … SRS-23
+## 17. Traceability: SRS-1 … SRS-23 and D33–D45
 
 | Decision | Implemented in |
 |---|---|
@@ -577,9 +636,27 @@ Every Codex prompt starts with the working-folder check (top of this file).
 | "How we work" (D32) | §2 (measured first), §16, §19 |
 | "Later": optimiser, break-aware return, Glyphs flashcards | §1 (out of scope) |
 
-## 18. Proposals (Claude's, awaiting the owner; not decisions yet)
+**The owner's decisions of 2026-12-01 (D33–D45):**
 
-These change nothing visible, or only in the way the owner can see in §19. They become D-numbers when the owner confirms them.
+| Decision | Implemented in |
+|---|---|
+| D33 Header: selected language only; each language button shows its count (Q1 (a)) | §6.1, §6.2, §13.2 |
+| D34 "Learned in both languages: N" at the bottom of the completion screen (Q2 (b)) | §3.5, §6.7 |
+| D35 "Both" becomes "Together" (Q3 (a)) | §5.7, §6.2, `docs/STAGE3_STRINGS.md` §2 |
+| D36 Card back and completion screen as drafted (Q4 (a)) | §6.4, §6.7 |
+| D37 "Skipped today" section with Undo all day; link when either list is non-empty; toast stays; empties at the day boundary (Q5 (b)) | §3.2 (`kb_srs_day`), §4.2, §5.5, §6.2, §6.6, §9, §13.1, §13.2, §14 item 9, `skipped-list-*` |
+| D38 Listening card as drafted; Mute does not silence it (Q6 (a)) | §6.5 |
+| D39 "Flashcards" becomes "Learn"; batches of 10; four buttons (Q7 (a)) | §7 |
+| D40 New-card order as §5.4 (Q8 (a)) | §5.4, §13.1 (Order) |
+| D41 Migration to the selected language(s); Mastered goes down at first (Q9 (a)) | §8 |
+| D42 "New a day [10 ▾] · About N min a day" in the toolbar (Q10 (a)) | §6.2, §6.8 |
+| D43 "Listening cards: On / Off" per language, default On (Q11 (b)) | §2.3 (fit), §3.2 (`kb_srs_cfg`), §4.2, §5.1, §5.5, §5.6, §6.2, §6.5, §6.8, §9, §10, §13.1, §13.2, §14 item 9, `listening-toggle-*` |
+| D44 P14–P19 accepted; P15 amended for Stage 4 | §2.1, §3.7, §4.1, §5.1, §6.7, §6.8, §10, §18; HANDOFF Open note 32 |
+| D45 ja 1280 nav overflow fixed with the Note 25 method, also on first load and resize | §2.3, §2.7, §6.1, §11, §13.2, §13.3 N11, §14 item 6 |
+
+## 18. Proposals: accepted (D44)
+
+The owner accepted P14–P19 on 2026-12-01 as **D44**, with one amendment to P15: in Stage 4 the storage guard may delete only log months that the server has confirmed as uploaded (§3.7; HANDOFF Open note 32). The table stays as the record of the proposals.
 
 | # | Proposal | Why |
 |---|---|---|
@@ -590,9 +667,27 @@ These change nothing visible, or only in the way the owner can see in §19. They
 | P18 | The minutes-estimate constants of §6.8. | From the §2.2 simulation; the log's `duration` allows calibration later. |
 | P19 | The owner panel at `/app/#owner`, English only, not linked. | Owner-only tuning without sign-in (Stage 4/5 adds protection). |
 
-## 19. Questions for the owner
+## 19. Questions for the owner: answered 2026-12-01
 
-Answer with the number and the letter (for example "Q1 a, Q2 b …"), or in your own words. Each question points to the screenshots in `C:\Users\Anna Tran\kb-stage3-shots\` (each name exists for en/ja/ko at 390 and 1280).
+**The owner's answer (2026-12-01): "all recommendations".** The app chat (architect) reviewed the draft before the answer, recommended (b) for Q5 instead of the draft's (a), and added Q11. The answers:
+
+| Question | Answer | Decision |
+|---|---|---|
+| Q1 Where today's counts are shown | (a) header: selected language only; counts in the language buttons | D33 |
+| Q2 "Learned in both languages" | (b) bottom of the completion screen | D34 |
+| Q3 How "do together" looks | (a) "Together" button | D35 |
+| Q4 Card back and completion screen | (a) as drafted | D36 |
+| Q5 Already know and Skip today | **(b)** the list also has a "Skipped today" section with Undo all day (the architect's recommendation) | D37 |
+| Q6 Listening card | (a) as drafted; Mute does not silence it | D38 |
+| Q7 Learning false friends | (a) "Learn", batches of 10, four buttons | D39 |
+| Q8 New-card order | (a) as §5.4 | D40 |
+| Q9 Moving existing progress | (a) to the selected language(s) | D41 |
+| Q10 New cards a day and minutes | (a) in the toolbar | D42 |
+| Q11 (added by the architect) Can listening cards be turned off? | **(b)** yes: "Listening cards: On / Off" per language, default On | D43 |
+| P14–P19 | accepted; P15 amended for Stage 4 | D44 |
+| The ja 1280 nav overflow (6 px, app v2) | fixed with the Note 25 method | D45 |
+
+The questions as they were asked stay below as the record. Each points to the screenshots in `C:\Users\Anna Tran\kb-stage3-shots\` (each name exists for en/ja/ko at 390 and 1280).
 
 **Q1 (VISIBLE) — Where today's counts are shown.**
 - (a) **Header shows the selected language only** ("Today 8 · Mastered 1,234/4,051", same shape as now), and each language button in the Cards tab shows its own count ("Vietnamese 8 · Chinese 12 · Together 20"). Files: `header-H2-*`, `toolbar-togetherA-*`.
@@ -623,6 +718,7 @@ Answer with the number and the letter (for example "Q1 a, Q2 b …"), or in your
 - (b) As (a), but the list also shows today's skipped cards (so Skip can be undone later in the day, not only from the message).
 - (c) Both actions in a "⋯" menu on the card instead of visible buttons.
 - **Rec. (a).** Visible but quiet, one tap; the list only appears once something is in it.
+- **Answered (b)**, on the architect's recommendation: SRS-22 lets Skip today be undone until the next day, so a toast alone is not enough (D37).
 
 **Q6 (VISIBLE + BEHAVIOUR) — The listening card.**
 - (a) The word plays by itself when the card appears; a play button and "Play again"; no typing; "Show answer" shows the word, readings, the example and the four buttons. A born listening card is first shown the next day, after the due reviews. Mute does not silence listening cards. Files: `listening-front-*`, `listening-back-*`.
@@ -649,3 +745,8 @@ Answer with the number and the letter (for example "Q1 a, Q2 b …"), or in your
 - (a) A small line in the Cards toolbar: "New a day [10 ▾] · About 25 min a day" (choices 0, 5, 10, 15, 20, 30), and "8 left · about 6 min" where "8 left" is today. File: `toolbar-togetherA-*`.
 - (b) The setting only on the completion screen; the toolbar keeps "8 left · about 6 min".
 - **Rec. (a).** The setting and its cost are visible together, which is the point of SRS-3. Note the estimate for 10 new cards a day: about 25 min a day per language with listening cards, about 15 without (§6.8).
+
+**Q11 (VISIBLE + BEHAVIOUR; added by the architect) — Can listening cards be turned off?**
+- (a) No setting: listening cards are always made (SRS-15).
+- (b) A per-language setting "Listening cards: On / Off", default On, next to "New a day". Off hides that language's listening cards and stops new ones; nothing is deleted. File: `listening-toggle-*`.
+- **Answered (b)** (D43).
