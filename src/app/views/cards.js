@@ -9,7 +9,7 @@ import { state } from '../state.js';
 import { model } from '../data/instance.js';
 import { jr, kr } from '../lib/word.js';
 import { ruleTags } from '../ui/ruleTags.js';
-import { langName, pickVoice, speak, stopSpeech, spk } from '../ui/speech.js';
+import { langName, onVoicesChange, pickVoice, speak, stopSpeech, spk } from '../ui/speech.js';
 import { toastAction } from '../ui/toast.js';
 import { ffFace } from './ff.js';
 import { clearUnknown } from './read.js';
@@ -106,8 +106,19 @@ function renderSettings(){const box=$('#srssettings');if(!box)return;
   const focused=document.activeElement&&box.contains(document.activeElement)?[document.activeElement.dataset.srsSet,document.activeElement.dataset.lang]:null;
   box.innerHTML=settingsHtml();
   box.querySelectorAll('select[data-srs-set="new"]').forEach(s=>s.onchange=()=>{setNewPerDay('main',s.dataset.lang,Number(s.value));refreshCards()});
-  box.querySelectorAll('select[data-srs-set="listen"]').forEach(s=>s.onchange=()=>{setListening(s.dataset.lang,s.value==='on');state.cur=null;state.flipped=false;refreshCards()});
+  box.querySelectorAll('select[data-srs-set="listen"]').forEach(s=>s.onchange=()=>{setListening(s.dataset.lang,s.value==='on');listeningChanged();refreshCards()});
   if(focused){const again=box.querySelector(`select[data-srs-set="${focused[0]}"][data-lang="${focused[1]}"]`);if(again)again.focus({preventScroll:true})}}
+
+// D43: the queue follows the listening setting at once. An open card stays (no second showing, no second sound) while it is
+// in the queue; a listening card that has just been turned off goes, also from its answer side.
+function listeningChanged(){const cur=state.cur;if(state.screen==='cards'&&cur&&cur.type==='l'&&!listeningOn(cur.lang)){state.cur=null;state.flipped=false}}
+
+// §5.5: a voice arrived after the start. The toolbar and the counts follow at once; a card that is open stays untouched
+// (an answer being typed is not lost), and the listening card comes next, or now when nothing else is open.
+function voicesChanged(){
+  if(state.view==='cards'){const q=currentQueue(),cur=state.cur;
+    if(state.screen==='cards'&&(!cur||!state.flipped&&!q.some(i=>i.key===cur.key)))renderCards();else renderToolbar(q)}
+  topStat();updateCounts()}
 
 function listsLinkText(){const langs=langsOf(state.target),known=langs.reduce((sum,lang)=>sum+knownList(lang).length,0),skipped=langs.reduce((sum,lang)=>sum+skippedList(lang,now()).length,0);
   const parts=[known?t('cards.known_link',{n:num(known)}):'',skipped?t('cards.skipped_link',{n:num(skipped)}):''];
@@ -180,7 +191,7 @@ function renderListenFront(item,w){const lang=item.lang;
       </div></div>`;
   const play=()=>{stopSpeech();speak(sayOf(w,lang),lang,null,true,true)};
   $('#lplay').onclick=play;$('#lagain').onclick=play;$('#flip').onclick=doFlip;bindActions();
-  if(state.shownPlayed!==item.key){state.shownPlayed=item.key;play()}}
+  if(!state.played){state.played=true;play()}} // once per showing (showItem), not per re-render
 
 // A graduated false-friend card in the Cards tab: the same face as in Learn (§7.1), four buttons with intervals.
 function renderFFItem(item){const f=model.FF_BY_ID.get(item.wordId),back=state.flipped;
@@ -268,7 +279,7 @@ function practiceItem(){const key=state.practice?.keys[0];if(!key)return null;co
 
 // ---------- the current card ----------
 
-function showItem(item){state.cur=item;state.flipped=false;state.guess='';state.previews=null;state.hardNote=false;state.shownAt=now();state.revealAt=null;
+function showItem(item){state.cur=item;state.flipped=false;state.guess='';state.previews=null;state.hardNote=false;state.played=false;state.shownAt=now();state.revealAt=null;
   if(item&&item.kind==='new'&&state.screen==='cards')introduce(item.lang,item.wordId,now())}
 
 function checkDay(){const day=dayKey(now());if(state.day!==day){state.day=day;state.doneToday=0;if(state.screen==='practice'){state.screen='cards';state.practice=null}state.cur=null;state.flipped=false}}
@@ -332,6 +343,7 @@ state.target=TARGETS.includes(state.targetRaw)?state.targetRaw:'vi';
 setWordFilter(id=>model.ALL_WORD_IDS.has(id));
 configure({order:model.SRS_ORDER,has:hasReading,custom:()=>state.custom,hasVoice:lang=>!!pickVoice(lang)});
 runMigration(new Date());
+onVoicesChange(voicesChanged);
 state.cur=null;
 state.flipped=false;
 state.guess='';

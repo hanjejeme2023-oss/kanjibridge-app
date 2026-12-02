@@ -373,6 +373,75 @@ test('listening cards do not appear for a language without a voice (setting kept
   } finally { await app.close(); }
 });
 
+// G3-F2 (§5.5 "No voice"): browsers often give the voice list some time after the load.
+const onlyListening = (extra = {}) => listenStorage({ kb_srs_cfg: { v: 1, newPerDay: { main: { zh: 0, vi: 0 } } }, ...extra });
+for (const [name, options] of [['with the voiceschanged event', { voicesAfter: 4000 }], ['without the event (2 s fallback)', { voicesAfter: 1200, voicesEvent: false }]]) {
+  test(`voices that arrive late, ${name}: the listening card, the counts and the minutes appear without a click`, async ({ browser }) => {
+    const app = await openApp(browser, { storage: onlyListening(), ...options });
+    const { page } = app;
+    try {
+      const count = page.locator('#target button[data-t="vi"] .tabcount');
+      if (options.voicesAfter > 2500) await expect(page.locator('#cardbox .done'), 'before the voices: done for today').toHaveCount(1);
+      await expect(page.locator('#cardbox .stage')).toHaveAttribute('data-card', `${listenId}:vi:l`);
+      await expect(count).toHaveText('1');
+      await expect(page.locator('#topstat')).toContainText('1');
+      expect(await spoken(page), 'the word is played').toEqual([model.WORD_BY_ID.get(listenId).v]);
+    } finally { await app.close(); }
+  });
+}
+
+test('voices that arrive late: the minutes follow, and an answer being typed is not lost', async ({ browser }) => {
+  const app = await openApp(browser, { storage: listenStorage(), voicesAfter: 5000 });
+  const { page } = app;
+  try {
+    const settings = page.locator('#srssettings'), count = page.locator('#target button[data-t="vi"] .tabcount');
+    await expect(settings, 'without a voice').toContainText(fill(ja['cards.estimate_day'], { m: 15 }));
+    const key = await cardKey(page);
+    await page.locator('#gvi').pressSequentially('nha', { delay: 20 });
+    await expect(count, 'still no voice while typing').toHaveText('10');
+    await expect(settings, 'with a voice').toContainText(fill(ja['cards.estimate_day'], { m: 25 }));
+    await expect(count).toHaveText('11');
+    expect(await cardKey(page), 'the card stays').toBe(key);
+    await expect(page.locator('#gvi'), 'the typed answer stays').toHaveValue('nha');
+    await expect(page.locator('#gvi'), 'the focus stays').toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#cardbox .reveal')).toBeVisible();
+    await gradeCard(page, '4');
+    expect(await cardKey(page), 'the listening card comes next').toBe(`${listenId}:vi:l`);
+  } finally { await app.close(); }
+});
+
+// G3-F3 (§6.5, D38): the word is played on every showing, and not again by a setting.
+test('listening card: played again when the same card comes back directly after Again, not by a setting change', async ({ browser }) => {
+  const app = await openApp(browser, { storage: onlyListening({ kb_auto: false }) });
+  const { page } = app;
+  try {
+    const say = model.WORD_BY_ID.get(listenId).v;
+    const front = page.locator('#lplay');
+    for (let showing = 1; showing <= 3; showing += 1) {
+      await expect(front).toBeVisible();
+      expect(await spoken(page), `showing ${showing}`).toEqual(Array(showing).fill(say));
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#cardbox .reveal')).toBeVisible();
+      if (showing < 3) await page.keyboard.press('1');
+    }
+    await page.keyboard.press('1');
+    await expect(front).toBeVisible();
+    const listen = page.locator('#srssettings select[data-srs-set="listen"][data-lang="vi"]');
+    await listen.selectOption('off');
+    await expect(front, 'Off: the card goes').toHaveCount(0);
+    await listen.selectOption('on');
+    await expect(front, 'On: the card comes back').toBeVisible();
+    expect(await spoken(page), 'five showings, five times').toEqual(Array(5).fill(say));
+    await page.locator('#srssettings select[data-srs-set="new"][data-lang="vi"]').selectOption('5');
+    await expect(page.locator('#queueinfo')).toHaveText(/^残り 6 枚/);
+    await listen.dispatchEvent('change');
+    await expect(front, 'the front stays').toBeVisible();
+    expect(await spoken(page), 'a setting does not play it again').toHaveLength(5);
+  } finally { await app.close(); }
+});
+
 for (const code of ['en', 'ja', 'ko']) test(`settings line at 390 px in ${code}: no horizontal overflow, at most 2 rows (3 in Together), no item split`, async ({ browser }) => {
   const app = await openApp(browser, { code, locale: { en: 'en-US', ja: 'ja-JP', ko: 'ko-KR' }[code], viewport: { width: 390, height: 844 }, storage: listenStorage() });
   const { page } = app;
