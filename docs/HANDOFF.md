@@ -14,7 +14,9 @@ Read `PROMPT.md` first, then this file. Do **one** assignment for your role. The
 
 ## Current status (2026-12-02)
 
-**Stage 3 gate, attempt 1: FAIL** (Claude, fresh session, 2026-12-02, commit `fb05b55`). The record, the evidence and the fix list G3-F1 to G3-F10 are in `docs/STAGE3_GATE.md`. The main problem: some saved progress of existing learners stops the app at the start (G3-F1). **Do not merge the PR yet.** CI is green on `fb05b55`. A full local `npm test` was not green (5 tests hit the time limit with the PC on battery; they pass with a longer limit), and the second run was not done.
+**Stage 3 gate fixes: done, waiting for gate attempt 2** (builder: Claude Code, 2026-12-02, branch `stage3-learning`). G3-F1 to G3-F10 are fixed and D49–D53 are built; see "Stage 3 gate fixes after attempt 1" near the end of this file. **Do not merge PR #3 before gate attempt 2 passes.**
+
+**Stage 3 gate, attempt 1: FAIL** (Claude, fresh session, 2026-12-02, commit `fb05b55`). The record, the evidence and the fix list G3-F1 to G3-F10 are in `docs/STAGE3_GATE.md`. The main problem was that some saved progress of existing learners stopped the app at the start (G3-F1). A full local `npm test` was not green (5 tests hit the time limit with the PC on battery; they pass with a longer limit), and the second run was not done.
 
 **Stage 3 build (builder: Claude Code).** The owner decided on 2026-12-01 that Claude Code builds Stage 3 instead of Codex, this time only. Steps 1–9 are built; the builder's record is in "Stage 3 build log" near the end of this file.
 
@@ -413,13 +415,16 @@ The fix list is in `docs/STAGE3_GATE.md`. The owner answered GQ1–GQ4 on 2026-1
 - **G3-F9 (missing tests): done.** The browser test of the storage guard (§14 item 8) is in `tests/browser/odd-storage.spec.js`; the tests for G3-F1 to G3-F5 are named in their entries above. The voice stub can now deliver the voices late (`voicesAfter`, `voicesEvent`).
 - **G3-F10 (user-folder path in a public repository): fixed in the current files.** 17 places in `GATES.md`, `HANDOFF.md`, `HANDOFF_ARCHIVE.md`, `STAGE3_SPEC.md` and `STAGE3_STRINGS.md` now say `<home>\…`. In the archive this changes only the path, as the owner's task allowed. Test: `tests/unit/public-repo.test.js` searches every tracked text file outside `public/` for such paths (it found 14 lines before).
   - **Older commits still contain the path; owner decides later.** Git history was not rewritten.
+- **Time limit of the browser tests (§16):** `playwright.config.js` now allows 10 minutes per test on a PC and still 3 minutes in CI. Reason: on this PC on battery, 5 older tests need 3.4 to 5.9 minutes (`docs/STAGE3_GATE.md`, A). No check, tolerance, normalisation or checkpoint changed.
+- **Full `npm test`:** passed on 2026-12-02, 15:41–16:38 (56 min 24 s), on the code of `8eb8bc8` plus the time-limit line: data check, 232 unit tests, build, 4 build checks, 151 browser tests (55.6 min); 0 failed, 0 skipped. The PC was on battery for at least the start of the run (31 %) and on the charger at its end (15 %). The slowest tests took 3.0 min (`i18n.spec.js` at 1280 px and P1-35..40), so the old limit of 3 minutes was at its edge. One run only; the gate does two.
+- **CI:** green on `8eb8bc8` (`build-and-test` 20:42:51Z–21:04:06Z = 21 min 15 s, limit 30; "Cloudflare Pages" success). The browser step took 18.3 min (18.6 at the gate; §13.5 allows about 22). The commits after it change only the time limit for a PC and docs; the builder checks CI on the last one before the report.
 
 ## Owner test checklist for the Stage 3 preview (オーナー用チェックリスト)
 
 プレビュー: <https://stage3-learning.kanjibridge-app.pages.dev/app/?lang=ja>
 
 スマホとPCの両方で試してください。プレビューの記録は、本番サイトの記録とは別です。本番の記録は変わりません。
-**7番と9番には、まだ直していない問題があります。** 直したあとに、もう一度見てください。
+**7番・8番・9番は 2026-12-02 に直しました。** もう一度見てください。
 
 1. **カードを開く。** 「残り 10 枚・約4分」と出る。ベトナム語と中国語のボタンに、それぞれ 10 と出る。
 2. **わざとまちがった読みを入れて、答えを見る。** 自分の答えと正しい答えのちがいが見える。下に4つのボタンがあり、「1分後」「8日後」などの時間が出る。
@@ -427,18 +432,18 @@ The fix list is in `docs/STAGE3_GATE.md`. The owner answered GQ1–GQ4 on 2026-1
 4. **「もう知ってる」と「今日はパス」を押す。** 上に「もう知ってる（1）・今日パス（1）」と出る。それを押すとリストが開き、「戻す」「取り消す」でカードが戻る。
 5. **「まとめて」を押す。** 中国語とベトナム語のカードが、かわるがわる出る。カードの上に言語の名前が出る。
 6. **「1日の新しいカード」を 10 から 5 に変える。** 「1日約◯分」の数字が小さくなる。残りの枚数も減る。見たら 10 に戻す。
-7. **聞き取りカード。** 新しいカードで「簡単」を押し、次の日（朝4時のあと）に開く。音だけのカードが出て、自動で音が鳴る。「聞き取りカード」を「なし」にすると、出なくなる。（まだ問題あり: 開いてすぐは出ないことがある。「もう一回」のあと、音が鳴らないことがある。）
-8. **今日のカードを全部終える。** 「今日の分は完了」と出る。「新しいカードをあと5枚」で5枚ふえる。「練習モード」では、答えても記録は変わらない。
-9. **「偽の友達」→「学ぶ」→「10語を学ぶ」。** 4つのボタンで10語を学べる。終わると「このまとまりは完了」と出る。（まだ問題あり: 全部「OK」にして、すぐもう一度押すと、新しい語が出ない。）
+7. **聞き取りカード。** 新しいカードで「簡単」を押し、次の日（朝4時のあと）に開く。音だけのカードが出て、自動で音が鳴る。「聞き取りカード」を「なし」にすると、出なくなる。「もう一回」を押したあと、同じカードがまた出たら、音ももう一度鳴る。
+8. **今日のカードを全部終える。** 「今日の分は完了」と出る。「新しいカードをあと5枚」で、いつも5枚ふえる（「1日の新しいカード」を少なくしたあとでも同じ）。次の日は、自分の設定の枚数にもどる。「明日からの復習が多めになる。」は、「あと5枚」を使って、その日の新しいカードが20枚より多くなったときだけ出る。「練習モード」では、聞き取りカードも出る。答えても記録は変わらない。
+9. **「偽の友達」→「学ぶ」→「10語を学ぶ」。** 4つのボタンで10語を学べる。終わると「このまとまりは完了」と出る。上の数字が 1/10、2/10、3/10 と進む。全部「OK」にして、すぐもう一度押すと、次の新しい10語が出る。10分あとに押すと、前の語が先に出る。
 10. **スマホで、上のタブを全部押す。** 選んだタブの文字が、はしで切れない。画面が横に動かない。
 11. **下で言語を English と 한국어 に変える。** 文字がはみ出さない。変な言葉がない。
 12. **最後に「記録をリセット」を2回押す。** 残りが 10 枚に戻る。「もう知ってる」のリストも消える。
 
 ## NEXT ASSIGNMENT
 
-1. **Owner (or architect):** answer GQ1–GQ4 in `docs/STAGE3_GATE.md` ("Questions"). Each has a recommendation. G3-F4 waits for GQ1, and G3-F6 waits for GQ2.
-2. **Builder:** fix only G3-F1 to G3-F10 from `docs/STAGE3_GATE.md`, with the tests named there. Push `stage3-learning` only. The marker on line 1 of this file was left unchanged by the gate: if the unattended runner is used for the fixes, decide about the marker first.
-3. **Owner:** for §14 item 7, export the real `kb_srs` from the browser after G3-F1 is fixed. Do not commit it.
-4. **Claude (fresh session):** gate attempt 2: the fix list again, and `npm test` **twice with the PC on the charger**.
+1. **Claude (fresh session, not the builder):** gate attempt 2 on the last commit of `stage3-learning`. Check G3-F1 to G3-F10 and D49–D53 again, and run the full `npm test` **twice with the PC plugged in**.
+2. **Owner:** now that G3-F1 is fixed, export the real study records (`kb_srs` and the other `kb_*` keys) from the browser on the production site, for a real-data check of the migration (§14 item 7). Give the file to the gate session. Never commit it: it is personal data and the repository is public.
+3. **Owner:** go through the checklist above on the preview, and look at the review screenshots (`test-results/stage3-shots/`, 72 pictures of the last full run on this PC).
+4. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
-Next: builder fixes G3-F1 to G3-F10, then the gate re-checks
+Next: a fresh Claude Code session re-runs the Stage 3 gate (PC plugged in; full npm test twice)

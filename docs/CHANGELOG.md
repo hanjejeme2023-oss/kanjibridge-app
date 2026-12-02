@@ -2,6 +2,12 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-02 — Claude Code (builder) — Stage 3 gate fixes G3-F1 to G3-F10, D49–D53
+
+- **Fixed:** odd saved data no longer stops the app (G3-F1); listening cards appear when the voices load late (G3-F2) and play on every showing (G3-F3); "Learn 10 words" always has words to show (G3-F4, D49); no grade is lost around 00:00 UTC (G3-F5); the Learn line shows the position (G3-F6, D50); a gap before "Space" on "Play again" (G3-F7).
+- **Owner's answers:** "+5 new cards" always adds 5 for today (D51); practice includes listening cards (D52); the note about more reviews needs "+5" and over 20 new cards (D53). Recorded in `docs/DECISIONS.md`; spec updated.
+- **Tests and docs:** full-page review screenshots (G3-F8), the storage-guard browser test and tests for every fix (G3-F9), no user-folder path in the repository (G3-F10; git history unchanged). The browser tests may take 10 minutes each on a PC; CI keeps 3.
+
 ## 2026-12-02 — Claude — Stage 3 gate, attempt 1: FAIL
 
 - Independent check of `fb05b55`: `docs/STAGE3_GATE.md` (evidence for checks A–H, fix list G3-F1 to G3-F10, questions GQ1–GQ4). HANDOFF has the result, the owner test checklist in Japanese and the next assignment. Docs only; no app code or test changed.
