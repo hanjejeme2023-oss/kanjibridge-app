@@ -2,7 +2,7 @@
 
 Claude (architect), 2026-12-01. Companion to `docs/STAGE3_SPEC.md` §12. Codex copies these values into `src/i18n/en.json`, `ja.json` and `ko.json` without changing a character. Until the Stage 3 gate this file is the source of truth for the new wording; after it, the JSON files are.
 
-**Status (2026-12-01): approved, except two small groups.** The owner answered "all recommendations" (D33–D45), so every row of §1–§3.6 is **approved** as written. The only rows still marked **★** are the new keys of §3.7 (the "Skipped today" section, D37) and §3.8 (the listening setting, D43). Claude drafted them after the answers; **★ = the owner checks them on the screenshot** named in the "Where" column (`C:\Users\Anna Tran\kb-stage3-shots\`, en/ja/ko at 390 and 1280 px). Write changes in the cell, or in the memo starting with **"Owner:"**. Every row is seen again on the Stage 3 review screenshots at the gate (`docs/STAGE3_SPEC.md` §13.4), as in Stage 2.
+**Status (2026-12-01): all rows approved.** The owner answered "all recommendations" (D33–D45), so every row of §1–§3.6 is **approved** as written. The 8 keys of §3.7 (the "Skipped today" section, D37) and §3.8 (the listening setting, D43), drafted by Claude after the answers, were approved by the owner as drafted on 2026-12-01 22:21, together with the screenshots `skipped-list-*` and `listening-toggle-*` (`C:\Users\Anna Tran\kb-stage3-shots\`, en/ja/ko at 390 and 1280 px). Every row is seen again on the Stage 3 review screenshots at the gate (`docs/STAGE3_SPEC.md` §13.4), as in Stage 2.
 
 **Counts:** the catalog has **130** keys today. Stage 3 **adds 48**, **changes 4** and **removes 3**, so **175** keys after Stage 3 (§4). The owner panel (`/app/#owner`, spec §10) is English only and is not in the catalog.
 
@@ -108,27 +108,27 @@ The typed-answer difference and the other-language line use no new words: "You: 
 | `cards.target_count_label` | {lang}：今日の残り {n} 枚 | {lang}: {n} left today | {lang}: 오늘 남은 카드 {n}장 | `aria-label` of a language button with its count |
 | `cards.new_per_day_label` | 1日の新しいカードの枚数 | Number of new cards a day | 하루 새 카드 수 | `aria-label` of the select |
 
-### 3.7 "Skipped today" section (D37) — ★ owner checks on the screenshot
+### 3.7 "Skipped today" section (D37) — approved 2026-12-01
 
 Drafted by Claude after the owner's answer. Screenshot: `skipped-list-*`. The Undo button of each row reuses `common.undo` (取り消す / Undo / 취소), already approved; the section heading of the known words is `cards.known_title`.
 
 | Key | ja | en | ko | Memo | Where |
 |---|---|---|---|---|---|
-| `cards.skipped_link` | 今日パス（{n}） | Skipped today ({n}) | 오늘 건너뜀 ({n}) | ★ Second part of the toolbar link; shown when today's skipped list is non-empty | `skipped-list-*` |
-| `cards.lists_link` | {known}・{skipped} | {known} · {skipped} | {known} · {skipped} | ★ Joins the two parts when both lists are non-empty (`{known}` = `cards.known_link`, `{skipped}` = `cards.skipped_link`); the whole is one link | `skipped-list-*` |
-| `cards.skipped_title` | 今日パスした単語（{n}） | Skipped today ({n}) | 오늘 건너뛴 단어 ({n}) | ★ Heading of the second section | `skipped-list-*` |
-| `cards.skipped_note` | 明日また出る。 | They come back tomorrow. | 내일 다시 나와요. | ★ One small grey line under the heading | `skipped-list-*` |
+| `cards.skipped_link` | 今日パス（{n}） | Skipped today ({n}) | 오늘 건너뜀 ({n}) | Approved (owner, 2026-12-01 22:21). Second part of the toolbar link; shown when today's skipped list is non-empty | `skipped-list-*` |
+| `cards.lists_link` | {known}・{skipped} | {known} · {skipped} | {known} · {skipped} | Approved (owner, 2026-12-01 22:21). Joins the two parts when both lists are non-empty (`{known}` = `cards.known_link`, `{skipped}` = `cards.skipped_link`); the whole is one link | `skipped-list-*` |
+| `cards.skipped_title` | 今日パスした単語（{n}） | Skipped today ({n}) | 오늘 건너뛴 단어 ({n}) | Approved (owner, 2026-12-01 22:21). Heading of the second section | `skipped-list-*` |
+| `cards.skipped_note` | 明日また出る。 | They come back tomorrow. | 내일 다시 나와요. | Approved (owner, 2026-12-01 22:21). One small grey line under the heading | `skipped-list-*` |
 
-### 3.8 Listening setting (D43) — ★ owner checks on the screenshot
+### 3.8 Listening setting (D43) — approved 2026-12-01
 
 Drafted by Claude after the owner's answer. Screenshot: `listening-toggle-*`. A select on the toolbar settings line, after "New a day" and the minutes.
 
 | Key | ja | en | ko | Memo | Where |
 |---|---|---|---|---|---|
-| `cards.listen_setting` | 聞き取りカード | Listening cards | 듣기 카드 | ★ Label before the select | `listening-toggle-*` |
-| `cards.listen_on` | あり | On | 켬 | ★ Select option (default) | `listening-toggle-*` |
-| `cards.listen_off` | なし | Off | 끔 | ★ Select option | |
-| `cards.listen_setting_label` | {lang}の聞き取りカード | Listening cards for {lang} | {lang} 듣기 카드 | ★ `aria-label` of the select (not shown as text; `{lang}` = `lang.zh` / `lang.vi`) | |
+| `cards.listen_setting` | 聞き取りカード | Listening cards | 듣기 카드 | Approved (owner, 2026-12-01 22:21). Label before the select | `listening-toggle-*` |
+| `cards.listen_on` | あり | On | 켬 | Approved (owner, 2026-12-01 22:21). Select option (default) | `listening-toggle-*` |
+| `cards.listen_off` | なし | Off | 끔 | Approved (owner, 2026-12-01 22:21). Select option | |
+| `cards.listen_setting_label` | {lang}の聞き取りカード | Listening cards for {lang} | {lang} 듣기 카드 | Approved (owner, 2026-12-01 22:21). `aria-label` of the select (not shown as text; `{lang}` = `lang.zh` / `lang.vi`) | |
 
 ## 4. Count check
 

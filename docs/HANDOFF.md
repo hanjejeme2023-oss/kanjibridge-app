@@ -12,6 +12,8 @@ Read `PROMPT.md` first, then this file. Do **one** assignment for your role. The
 
 ## Current status (2026-12-01)
 
+**Stage 3 build in progress (builder: Claude Code, unattended runner).** The owner decided on 2026-12-01 that Claude Code builds Stage 3 instead of Codex, this time only (Codex usage is used up). The owner approved the ★ strings of D37 and D43 and their screenshots on 2026-12-01 22:21. Progress is in "Stage 3 build log" near the end of this file.
+
 **Stage 2 item 15 (production): PASS. Stage 2 is complete** (Claude, 2026-12-01; evidence in `docs/GATES.md`, "Item 15: production"). The owner merged PR #2 as `5cb96b9`. CI `build-and-test` and "Cloudflare Pages" are green on it. `https://kanjibridge-app.pages.dev` `/`, `/ja/`, `/ko/`, `/app/` and their hashed assets are byte-identical to a local build of `5cb96b9`. In Chromium at 390, 768 and 1280 px, the switch is in the footer, `kb_lang` survives a reload, and there are 0 console errors.
 
 **Stage 3 spec final (pending only the two ★ string checks)** (Claude, 2026-12-01, branch `stage3-learning`). The owner answered `docs/STAGE3_SPEC.md` §19 on 2026-12-01: "all recommendations"; the app chat (architect) reviewed the draft. Recorded as **D33–D45** (`docs/DECISIONS.md`): Q1–Q10 as recommended, except Q5 = (b) on the architect's recommendation (a "Skipped today" section with Undo all day, D37); the new Q11 = (b) (a per-language "Listening cards: On / Off" setting, D43); P14–P19 accepted with a Stage 4 amendment to P15 (D44, Open note 32); the ja 1280 nav overflow fixed with the Note 25 method (D45). `docs/STAGE3_SPEC.md` is final; `docs/STAGE3_STRINGS.md` is approved except the ★ rows of §3.7 (D37) and §3.8 (D43), which the owner checks on the screenshots `skipped-list-*` and `listening-toggle-*` in `C:\Users\Anna Tran\kb-stage3-shots\`. Codex starts after that check. See "Stage 3 progress" below.
@@ -333,10 +335,22 @@ Fix **only** this item. Commit with the prefix `[Codex] Stage 2 gate fix:` and p
 - [GitHub run 46556975371, job 142334399701](https://github.com/hanjejeme2023-oss/kanjibridge-app/actions/runs/46556975371/job/142334399701): job **16 min 50 s**, browser step **15 min 55 s**, both successful. Browser ran 2026-11-30 **20:55:16–21:11:11 EST**. All install/data/unit/build/build-check steps succeeded. This includes the strict en/ko desktop checks that previously were blocked by the ja assertion; none was loosened. Detailed CI console logs require login and were not claimed as read; saved public check/job JSON: `playwright/.cache/stage2-gate-fix/ci-991f77c.json` and `ci-job-991f77c.json`. Local CI-relevant measurement logs and counts are recorded in Note 29 and `full.log`.
 - No app code, CSS, strings, dependency or CI configuration changed. No new normalisation or test tolerance. Test browsers and servers closed. This final evidence commit changes documentation only; its automatically triggered CI is separate from the successful verified fix run above.
 
+## Stage 3 build log (builder: Claude Code)
+
+- **Who builds (owner, 2026-12-01):** because Codex usage is used up, **Claude Code builds Stage 3 instead of Codex, this time only**, run unattended by a runner that repeats the same prompt until the build is complete. Everything `docs/STAGE3_SPEC.md` says about "Codex" applies to the builder, especially §16. Commit prefix `[Claude Code build] Stage 3:`. The builder does not run or write the Stage 3 gate; a separate, fresh Claude Code session does it.
+- **Owner approval (2026-12-01 22:21):** the screenshots `skipped-list-*` and `listening-toggle-*` and the 8 ★ strings of D37 and D43 approved as drafted; recorded in `docs/STAGE3_STRINGS.md` (no ★ left).
+
+### Builder decisions (§16, no visible effect)
+
+*(none yet)*
+
+### Questions for the owner
+
+*(none)*
+
 ## NEXT ASSIGNMENT
 
-1. **Owner:** look at the screenshots `skipped-list-*` and `listening-toggle-*` in `C:\Users\Anna Tran\kb-stage3-shots\` next to the ★ rows of `docs/STAGE3_STRINGS.md` §3.7–§3.8 (8 keys). Answer "OK", or write the changes.
-2. **Claude:** record the answer in `docs/STAGE3_STRINGS.md` (remove the ★), then write the first Codex prompt (step 1 of `docs/STAGE3_SPEC.md` §15). Still open from Stage 2 (no hurry): archive the answered Stage 2 notes (14–24, 26, 29) and the Stage 2 harness sections under the archive rule.
-3. **Codex:** Stage 3, step by step as in `docs/STAGE3_SPEC.md` §15, under §16 (CODEX DECISION RULES).
+1. **Claude Code (builder, unattended runner):** Stage 3, step by step as in `docs/STAGE3_SPEC.md` §15, under §16. Resume from the last "Step N done" entry in "Stage 3 build log".
+2. **Claude (fresh session):** the Stage 3 gate, after `STAGE3-BUILD-COMPLETE`.
 
-Next: owner looks at skipped-list and listening-toggle screenshots → Codex builds Stage 3 from docs/STAGE3_SPEC.md §15
+Next: Claude Code — build Stage 3 step 1 (dependency and records)

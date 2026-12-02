@@ -609,3 +609,13 @@ Next: Owner — merge PR #2 after `build-and-test` is green on its last commit, 
 3. **Codex:** Stage 3, step by step as in `docs/STAGE3_SPEC.md` §15, under §16 (CODEX DECISION RULES). Not before step 2.
 
 Next: Owner answers the questions → Claude finalises the spec → Codex builds.
+
+## 2026-12-01 — Claude Code (builder) — from 0d24d54
+
+## NEXT ASSIGNMENT
+
+1. **Owner:** look at the screenshots `skipped-list-*` and `listening-toggle-*` in `C:\Users\Anna Tran\kb-stage3-shots\` next to the ★ rows of `docs/STAGE3_STRINGS.md` §3.7–§3.8 (8 keys). Answer "OK", or write the changes.
+2. **Claude:** record the answer in `docs/STAGE3_STRINGS.md` (remove the ★), then write the first Codex prompt (step 1 of `docs/STAGE3_SPEC.md` §15). Still open from Stage 2 (no hurry): archive the answered Stage 2 notes (14–24, 26, 29) and the Stage 2 harness sections under the archive rule.
+3. **Codex:** Stage 3, step by step as in `docs/STAGE3_SPEC.md` §15, under §16 (CODEX DECISION RULES).
+
+Next: owner looks at skipped-list and listening-toggle screenshots → Codex builds Stage 3 from docs/STAGE3_SPEC.md §15

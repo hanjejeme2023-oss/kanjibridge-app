@@ -2,6 +2,11 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-01 — Claude Code (builder) — Stage 3 build started
+
+- The owner decided on 2026-12-01: because Codex usage is used up, Claude Code builds Stage 3 instead of Codex, this time only (unattended runner; commit prefix `[Claude Code build] Stage 3:`). A separate, fresh Claude Code session runs the gate.
+- The owner approved the 8 ★ strings of D37 and D43 and the screenshots `skipped-list-*` and `listening-toggle-*` as drafted (2026-12-01 22:21); `docs/STAGE3_STRINGS.md` is fully approved.
+
 ## 2026-12-01 — Claude — Stage 3 specification final (D33–D45)
 
 - Recorded the owner's answers ("all recommendations", with the architect's review) as D33–D45: Q5 = (b), a "Skipped today" section with Undo all day (D37); new Q11 = (b), a per-language "Listening cards: On / Off" setting (D43); P14–P19 accepted with a Stage 4 amendment to P15 (D44, Open note 32); the ja 1280 nav overflow fixed with the Note 25 method (D45). `docs/STAGE3_SPEC.md` final; `docs/STAGE3_STRINGS.md` approved except the 8 new ★ keys of D37 and D43, for the owner's check on two new mock screenshot sets. D45 and the settings-line fit measured in the scratch clone.
