@@ -1,7 +1,7 @@
 // Stage 3 review screenshots (docs/STAGE3_SPEC.md §13.4): en/ja/ko at 390 and 1280 px, saved under
 // test-results/stage3-shots/ and attached to the report. The owner reviews them at the gate.
 import { mkdirSync } from 'node:fs';
-import { test as base } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 import { openApp, model, jsonStorage, quiet } from './lib/i18n.js';
 
 const directory = 'test-results/stage3-shots';
@@ -41,14 +41,21 @@ for (const code of Object.keys(LOCALES)) for (const width of [1280, 390]) {
     const run = async (storage, body) => {
       const app = await openApp(reviewBrowser, { code, locale: LOCALES[code], viewport, network: true, storage });
       const { page } = app;
-      const capture = async (state) => {
+      // The whole page is in the picture (G3-F8), so `parts` must be inside it, not only in the DOM.
+      const capture = async (state, parts = []) => {
         await page.evaluate(() => document.fonts.ready);
         await quiet(page);
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.mouse.move(0, 0);
         const name = `${code}-${width}-${state}.png`;
         const path = `${directory}/${name}`;
-        await page.screenshot({ path, animations: 'disabled', caret: 'hide' });
+        const png = await page.screenshot({ path, animations: 'disabled', caret: 'hide', fullPage: true });
+        const scale = await page.evaluate(() => devicePixelRatio);
+        for (const part of parts) {
+          const box = await page.locator(part).last().boundingBox();
+          expect(box, `${name}: ${part} is shown`).not.toBeNull();
+          expect(box.y + box.height, `${name}: ${part} is in the picture`).toBeLessThanOrEqual(png.readUInt32BE(20) / scale);
+        }
         await testInfo.attach(name, { path, contentType: 'image/png' });
       };
       try { await body(page, capture); } finally { await app.close(); }
@@ -58,7 +65,7 @@ for (const code of Object.keys(LOCALES)) for (const width of [1280, 390]) {
       await capture('card-front');
       await page.locator('#gvi').fill('zzz');
       await page.locator('#gvi').press('Enter');
-      await capture('card-back-hard-note');
+      await capture('card-back-hard-note', ['#cardbox .rate button', '#cardbox .rate + *']);
       await page.locator('#target button[data-t="both"]').click();
       await capture('settings-together');
       await page.locator('#target button[data-t="vi"]').click();
@@ -72,7 +79,7 @@ for (const code of Object.keys(LOCALES)) for (const width of [1280, 390]) {
     await run(storages.listening, async (page, capture) => {
       await capture('listening-front');
       await page.keyboard.press('Enter');
-      await capture('listening-back');
+      await capture('listening-back', ['#cardbox .rate button']);
     });
 
     await run(storages.done, async (page, capture) => { await capture('done'); });
