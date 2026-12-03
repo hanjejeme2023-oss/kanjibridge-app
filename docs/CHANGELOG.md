@@ -2,6 +2,10 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-02 — Claude — Stage 3 gate, round 2: PASS
+
+- Independent re-check of `339d7c9`: `docs/STAGE3_GATE.md`, "Round 2" (checks A–G; no fix list). Full `npm test` twice, CI, own probes of G3-F1 to G3-F10 and D49–D53, an upgrade test with stores made on the production app, and the review screenshots. HANDOFF has the result, a new owner checklist in Japanese and the next assignment. Docs only; no app code or test changed.
+
 ## 2026-12-02 — Claude Code (builder) — Stage 3 gate fixes G3-F1 to G3-F10, D49–D53
 
 - **Fixed:** odd saved data no longer stops the app (G3-F1); listening cards appear when the voices load late (G3-F2) and play on every showing (G3-F3); "Learn 10 words" always has words to show (G3-F4, D49); no grade is lost around 00:00 UTC (G3-F5); the Learn line shows the position (G3-F6, D50); a gap before "Space" on "Play again" (G3-F7).

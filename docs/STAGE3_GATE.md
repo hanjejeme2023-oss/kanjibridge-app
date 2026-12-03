@@ -1,5 +1,7 @@
 # Stage 3 gate
 
+**Latest result: PASS (round 2, 2026-12-02). See "Round 2" at the end of this file.** The part before it is the record of round 1.
+
 - **Result: FAIL** (attempt 1)
 - **Date / reviewer:** 2026-12-02, Claude (fresh session, not the builder)
 - **Commit checked:** `fb05b55` (branch `stage3-learning`, 2026-12-02), against `main` = `5cb96b9`
@@ -240,3 +242,101 @@ On the branch preview (equal to `fb05b55`), in ja, at 1280 and at 390 px, with a
 - "Learned today" on the Learn start screen counts all words of a batch when the batch starts.
 - Text typed in the answer field is lost when the interface language is changed. Production does the same.
 - On the phone, the About panel is no longer compared with app v2, because that checkpoint was inside the Cards tab. It is still compared on the desktop.
+
+---
+
+## Round 2
+
+- **Result: PASS** (attempt 2)
+- **Date / reviewer:** 2026-12-02, Claude (a fresh session; it did not build and did not run round 1)
+- **Commit checked:** `339d7c9` (branch `stage3-learning`), against `origin/main` = `5cb96b9`
+- **Reason:** all ten findings of round 1 are fixed, D49–D53 work as written, the full test suite passed twice in a row, CI is green, and stores made on the real production app upgrade without errors. No fix list.
+
+No app code and no test was changed by the gate. The probe scripts, logs, pictures and test stores named here are in the gate's scratch folder and are not committed.
+
+| Check | Result | Evidence in one line |
+|---|---|---|
+| A. Full `npm test`, twice | **PASS** | Both runs: data check, 232 unit tests, build, 4 build checks, 151 browser tests passed; 0 failed, flaky or skipped (browser step 33.9 and 30.0 min) |
+| B. CI on PR #3 | **PASS** | `build-and-test` green on `339d7c9` in 22 min 4 s (limit 45); "Cloudflare Pages" green |
+| C. G3-F1 to G3-F10 | **PASS** | Own probes in Node and Chromium; no finding came back |
+| D. D49–D53 | **PASS** | Built as written, including the five D53 examples in `vi` and `zh` |
+| E. Regression | **PASS** | Strings 0 differences, parity N1–N12 only, ts-fsrs 5.4.2, no secrets, selected tab fully visible |
+| F. Upgrade from production | **PASS** | Six stores made on the deployed production app (43–582 records, boxes 0–5, past due dates, one with a `due: 0` written by production) upgrade with 0 console errors; every migrated record matches §8 |
+| G. Screenshots | **PASS** | 72 full-page pictures compared with the approved mocks; no visual defect |
+
+### A. Full `npm test`, twice: PASS
+
+| Run | Time (local) | Unit | Build checks | Browser |
+|---|---|---|---|---|
+| 1 | 18:26–19:00 | 232 passed (23 files) | 4 passed | 151 passed, 33.9 min |
+| 2 | 19:01–19:31 | 232 passed (23 files) | 4 passed | 151 passed, 30.0 min |
+
+- Windows reported battery power when run 1 started; it reported mains power by 18:37 and for all of run 2.
+- The slowest single test took 1.7 min in both runs, so every test also fits CI's 3 minutes.
+- **Time limit.** `playwright.config.js` has `timeout: process.env.CI ? 180_000 : 600_000`, and the browser step of `ci.yml` sets `CI: 'true'`. So CI keeps 3 minutes. The 10 minutes apply to every run outside CI, on any PC.
+- **No check was weakened.** Since `fb05b55`, the only change in `ci.yml` is `timeout-minutes` 30 → 45 (D54). The parity files are unchanged. No `skip`, `only`, tolerance or threshold was added or changed. Tests that were replaced follow a new decision (batch warning: D48 → D49); the other edits to old tests only follow the new data shape or add tests.
+
+### B. CI: PASS
+
+- PR #3 is open (base `main`, mergeable). On `339d7c916a4586aad968bf7451ec3838515146eb`: `build-and-test` success, 22:35:08Z–22:57:12Z (22 min 4 s; browser step 21 min), run 46986429134, job 143841315601. "Cloudflare Pages" success.
+- The branch preview serves exactly a local build of `339d7c9` (§14 item 12): 8 of 8 files compared (`/`, `/ja/`, `/ko/`, `/app/`, `data.js`, the three assets) have the same SHA-256.
+
+### C. Round-1 findings: PASS
+
+| Finding | Result | Own evidence |
+|---|---|---|
+| G3-F1 odd saved data | Fixed | Node: 600 random app v2 stores (7,370 entries, 5,392 readable): every readable record migrated, `kb_srs` unchanged, no second migration; 420 cases with a whole key of the wrong type; 1,500 damaged Stage 3 records. Chromium: 19 stores (16 odd `due` values in `vi`, `zh` and Together; 300 records all `due: 0`; every key `null`, a number, text, a list, broken JSON, `{}` or `true`; absurd records and settings): the app starts, grades, opens every tab, reloads and resets, 0 errors |
+| G3-F2 late voices | Fixed | Voices after 1.2 s (with and without the event), 6 s and 15 s: the listening card, the counts and the minutes appear without a click. A Chinese voice first and the Vietnamese one later; voices while another tab is open; a typed answer and an open back side stay. With the real voices of this PC the line says "About 25 min" |
+| G3-F3 repeat after "Again" | Fixed | Listening card, "Again" three times: played on every showing, also when muted, in `vi` and Together. Settings, language and tab changes do not play it again; Space does. Two listening cards: each showing plays |
+| G3-F4 "Learn 10 words" | Fixed | A double click starts one batch; the next press gives 10 other new words; when all words wait or are known, the waiting line replaces the button |
+| G3-F5 around UTC midnight | Fixed | Node: 4,032 grade sequences (16,128 grades) around day, month, year and leap-day edges, 0 failures. Chromium: 6 grades from 20 s before to 5 s after three edges, all saved and logged |
+| G3-F6 progress line | Fixed | The line counts 1/10 to 10/10 in two batches; a word that comes back never moves the number back |
+| G3-F7 "Play again" | Fixed | A gap of about 8 px (probe limits 6–10 px) before "Space" in en, ja and ko at 390 and 1280 px |
+| G3-F8 screenshots cut off | Fixed | 72 pictures of run 2; 60 are taller than the window; the test asserts that the rating buttons and the Hard note are inside |
+| G3-F9 missing tests | Fixed | The tests exist. In a scratch copy the gate put 10 old faults or rules back, one at a time; the unit tests caught 9. Not caught: `putCards` throwing instead of skipping a bad record, a defensive line that no current caller reaches |
+| G3-F10 personal path | Fixed in the working tree | No user-folder path and no personal name in any tracked file. `origin/main` keeps the old text until the merge, and older commits keep it; the owner decides about the history later |
+
+### D. D49–D53: PASS
+
+- **D49:** a batch takes the unfinished words that are due, then new words up to 10, and never a waiting word. No warning at 20 or fewer words newly learned today; a warning above 20; it does not block. Yesterday's unfinished words do not count.
+- **D50:** "{i}/10" = words graded in this batch plus one.
+- **D51:** "+5" gives 5 more cards also after the daily number was lowered (10 → 5, 10 → 0, 30 → 5, 20 → 15; two presses each).
+- **D52:** practice takes the listening card and the reading card and writes nothing; Learn writes `kb_ffcard`.
+- **D53,** in `vi` and in `zh`: setting 30 → no note; 30 + "+5" → note; 20 + "+5" → note; 10 + "+5" twice → no note; 10 + "+5" three times → note. The note stays after a reload. The next day `extra` is 0 and the new-card places are the setting again.
+
+### E. Regression: PASS
+
+- **Strings:** a separate script built the expected catalogs from `main` plus `docs/STAGE3_STRINGS.md`: ja, en and ko, 130 → 175 keys, 0 differences.
+- **Parity:** the helper has N1–N12 and nothing else; all parity tests passed in both runs.
+- **Dependency:** `ts-fsrs` exactly 5.4.2 (MIT, no dependencies of its own); `package.json` and the lockfile add nothing else.
+- **Hygiene:** outside `docs`, `tests` and `src`, only `ci.yml`, `app/index.html`, `package.json`, `package-lock.json` and `playwright.config.js` differ from `main`. No secret and nothing personal in the difference.
+- **Note 25 / D45:** with "Mastered 10,820/10,820", in en, ja and ko at 390, 768 and 1280 px, on load, after every tab, after a Glyphs filter and after a resize: the selected tab is cut by at most 0.47 px (limit 1 px), page overflow 0 px.
+
+### F. Upgrade from the real production app: PASS
+
+The owner's records cannot be exported, so the gate made them on `https://kanjibridge-app.pages.dev/app/` (Stage 2) at 390 px: grades with all four buttons ("Again" on the last card too), Vietnamese, Chinese and both, False friends flashcards, Sound rules, "add to cards" in Reading, the Glyphs quiz, mute, the language switch and reloads; some with a clock set days back. Each store was then loaded into a local build of `339d7c9` in a fresh profile. The expected migration was computed from the table of §8, not with the app's code.
+
+| Store | How it was made | `kb_srs` records (box 0 / 1 / 2 / 3 / 4 / 5) | Migrated cards (`zh` / `vi`) | Target buttons at the first start (`vi` / `zh`) | Graded after the upgrade |
+|---|---|---|---|---|---|
+| 1 | One session today; `vi`, `zh`, both; 4 words added in Reading; last target `zh` | 55 (5 / 47 / 3 / 0 / 0 / 0) | 55 / 0 | 10 / 5 | 9 (all that was due) |
+| 2 | Two sessions "1 day later", the first 3 days ago: due dates in the past; target `vi` | 57 (0 / 44 / 13 / 0 / 0 / 0) | 0 / 57 | 58 / 10 | 16 |
+| 3 | 19 study days over 40 days; target both; 3 added words | 582 (52 / 322 / 177 / 31 / 0 / 0) | 567 / 478 | 258 / 259 (200 reviews cap each) | 16 |
+| 4 | "Again" on the last card; target `zh` | 43 (2 / 41 / 0 / 0 / 0 / 0) | 43 / 0 | 10 / 2 | 4 (all that was due) |
+| 5 | "Again" on the last card, then a Vietnamese grade: production saved `due: 0`; target both | 113 (1 / 112 / 0 / 0 / 0 / 0) | 113 / 74 | 84 / 123 | 16 |
+| 6 | Six study days over eleven weeks; target `vi` | 120 (1 / 0 / 22 / 0 / 22 / 75) | 0 / 120 | 11 / 10; "Mastered 75" = box 5 | 16 |
+
+- In every store: 0 console errors and 0 page errors; every migrated record matches §8 (one card per record and selected language that has the word; one grade-0 log entry each); `kb_srs` and the other old keys are unchanged at the start; the target buttons show the numbers computed from the records; a reload does not migrate again; Cards, Sound rules (progress kept), False friends (list and Learn), Reading (added words still added), Glyphs and the language switch work.
+- **The `due: 0` case of G3-F1** was produced by production itself (store 5) and upgraded cleanly: that card became due at once.
+- **D41 as decided:** the records go to the language(s) selected at the first start of the new version. Words studied while another language was selected go to the selected one (if the word has it); the other language starts new. The owner checklist asks to look at the language button before the merge.
+- **Seen in production (Stage 2), no matter for Stage 3:** the limit of 20 new cards a day counts a card only when it is first shown after a load or a language change, so a long session can go far past 20; due reviews also come after the new cards that are still open. After the upgrade such a learner can have many reviews (at most 200 a day per language).
+
+### G. Screenshots: PASS
+
+The 72 review pictures of run 1 (12 scenes; en, ja, ko; 390 and 1280 px) were put beside the approved mocks. Order, colours and parts agree. The differences are approved wording (the strings table decides), later decisions (D49, D50), the speaker icon where a mock drew a note sign, and the dashed highlight boxes that exist only in the mocks. "ミュート" still wraps at 390 px in ja (inherited, Open note 27). The final approval of the look is the owner's.
+
+### Notes (no fix needed)
+
+- If the browser storage were full at the very first start, the migration would still write `kb_srs_meta` although the cards were not saved (`kb_srs` stays). App v2 data is far too small to fill the storage, so this is not expected in practice.
+- At 390 px in en, with three-digit counts, "Play the answer automatically" and "517 left · about 88 min" each take two lines. Nothing is cut and the page does not scroll sideways; ja and ko stay on one line. A matter of look, for the owner if they want it changed.
+- Spec §13.5 still says a 30-minute CI limit; D54 (45 minutes) overrides it.
+- §14 item 7 (the owner's real records) cannot be done as written; check F stands in for it, and the owner confirms on the phone after the merge (item 13).

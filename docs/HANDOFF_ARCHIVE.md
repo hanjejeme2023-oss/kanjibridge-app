@@ -658,3 +658,42 @@ From the end of the file:
 2. **Claude (fresh session):** the Stage 3 gate (`STAGE3-BUILD-COMPLETE` is written).
 
 Next: a fresh Claude Code session runs the Stage 3 gate
+
+## 2026-12-02 — Claude (Stage 3 gate, round 2) — from 339d7c9
+
+From "Current status":
+
+**Stage 3 gate fixes: done, waiting for gate attempt 2** (builder: Claude Code, 2026-12-02, branch `stage3-learning`). G3-F1 to G3-F10 are fixed and D49–D53 are built; see "Stage 3 gate fixes after attempt 1" near the end of this file. **Do not merge PR #3 before gate attempt 2 passes.**
+
+From near the end of the file:
+
+## Owner test checklist for the Stage 3 preview (オーナー用チェックリスト)
+
+プレビュー: <https://stage3-learning.kanjibridge-app.pages.dev/app/?lang=ja>
+
+スマホとPCの両方で試してください。プレビューの記録は、本番サイトの記録とは別です。本番の記録は変わりません。
+**7番・8番・9番は 2026-12-02 に直しました。** もう一度見てください。
+
+1. **カードを開く。** 「残り 10 枚・約4分」と出る。ベトナム語と中国語のボタンに、それぞれ 10 と出る。
+2. **わざとまちがった読みを入れて、答えを見る。** 自分の答えと正しい答えのちがいが見える。下に4つのボタンがあり、「1分後」「8日後」などの時間が出る。
+3. **数枚答えて、ページを再読み込みする。** 残りの枚数は変わらない。同じカードから続く。
+4. **「もう知ってる」と「今日はパス」を押す。** 上に「もう知ってる（1）・今日パス（1）」と出る。それを押すとリストが開き、「戻す」「取り消す」でカードが戻る。
+5. **「まとめて」を押す。** 中国語とベトナム語のカードが、かわるがわる出る。カードの上に言語の名前が出る。
+6. **「1日の新しいカード」を 10 から 5 に変える。** 「1日約◯分」の数字が小さくなる。残りの枚数も減る。見たら 10 に戻す。
+7. **聞き取りカード。** 新しいカードで「簡単」を押し、次の日（朝4時のあと）に開く。音だけのカードが出て、自動で音が鳴る。「聞き取りカード」を「なし」にすると、出なくなる。「もう一回」を押したあと、同じカードがまた出たら、音ももう一度鳴る。
+8. **今日のカードを全部終える。** 「今日の分は完了」と出る。「新しいカードをあと5枚」で、いつも5枚ふえる（「1日の新しいカード」を少なくしたあとでも同じ）。次の日は、自分の設定の枚数にもどる。「明日からの復習が多めになる。」は、「あと5枚」を使って、その日の新しいカードが20枚より多くなったときだけ出る。「練習モード」では、聞き取りカードも出る。答えても記録は変わらない。
+9. **「偽の友達」→「学ぶ」→「10語を学ぶ」。** 4つのボタンで10語を学べる。終わると「このまとまりは完了」と出る。上の数字が 1/10、2/10、3/10 と進む。全部「OK」にして、すぐもう一度押すと、次の新しい10語が出る。10分あとに押すと、前の語が先に出る。
+10. **スマホで、上のタブを全部押す。** 選んだタブの文字が、はしで切れない。画面が横に動かない。
+11. **下で言語を English と 한국어 に変える。** 文字がはみ出さない。変な言葉がない。
+12. **最後に「記録をリセット」を2回押す。** 残りが 10 枚に戻る。「もう知ってる」のリストも消える。
+
+From the end of the file:
+
+## NEXT ASSIGNMENT
+
+1. **Claude (fresh session, not the builder):** gate attempt 2 on the last commit of `stage3-learning`. Check G3-F1 to G3-F10 and D49–D53 again, and run the full `npm test` **twice with the PC plugged in**.
+2. **Owner:** now that G3-F1 is fixed, export the real study records (`kb_srs` and the other `kb_*` keys) from the browser on the production site, for a real-data check of the migration (§14 item 7). Give the file to the gate session. Never commit it: it is personal data and the repository is public.
+3. **Owner:** go through the checklist above on the preview, and look at the review screenshots (`test-results/stage3-shots/`, 72 pictures of the last full run on this PC).
+4. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
+
+Next: a fresh Claude Code session re-runs the Stage 3 gate (PC plugged in; full npm test twice)
