@@ -48,25 +48,6 @@ async function checkpointViews(pair, prefix, { styles = false } = {}) {
   }
 }
 
-test('P1-01..07 cards gate walk parity', async ({ isolatedBrowser: browser }) => {
-  const pair = await createParity(browser);
-  try {
-    await pair.checkpoint('P1-01', { styles: true });
-    const answer = await pair.valueFromBaseline((page) => page.evaluate(() => cur.v.normalize('NFD').replace(/[̣́̀̉̃]/g, '').normalize('NFC')));
-    await pair.act(async (page) => { await page.locator('#gvi').fill(answer); await page.locator('#gvi').press('Enter'); });
-    await pair.checkpoint('P1-02');
-    await pair.act((page) => page.keyboard.press('3')); await pair.checkpoint('P1-03');
-    await pair.act(async (page) => { await page.locator('#gvi').fill('zzz'); await page.locator('#gvi').press('Enter'); });
-    await pair.checkpoint('P1-04');
-    await pair.act((page) => page.keyboard.press('1'));
-    await pair.act(async (page) => { await page.locator(':focus').blur(); await page.keyboard.press('Space'); });
-    await pair.checkpoint('P1-05');
-    await pair.act((page) => page.keyboard.press('2'));
-    await pair.act((page) => page.locator('#target button[data-t="both"]').click()); await pair.checkpoint('P1-06');
-    await pair.act((page) => page.locator('#target button[data-t="vi"]').click()); await pair.checkpoint('P1-07');
-  } finally { await pair.close(); }
-});
-
 test('P1-08..16 rules gate walk parity', async ({ isolatedBrowser: browser }) => {
   const pair = await createParity(browser);
   try {
@@ -96,12 +77,8 @@ test('P1-17..27 false-friend gate walk parity', async ({ isolatedBrowser: browse
     await pair.act((page) => page.locator(`#fflist .tile[data-w="${paozi}"]`).click()); await pair.checkpoint('P1-18');
     await pair.act((page) => page.locator('#fffilter button[data-f="vi"]').click()); await pair.checkpoint('P1-19');
     await pair.act((page) => page.locator('#fffilter button[data-f="all"]').click()); await pair.checkpoint('P1-20');
-    await pair.act((page) => page.locator('#ffmode button[data-m="cards"]').click()); await pair.checkpoint('P1-21', { styles: true });
-    await pair.act((page) => page.keyboard.press('Enter')); await pair.checkpoint('P1-22');
-    await pair.act((page) => page.keyboard.press('1')); await pair.checkpoint('P1-23');
-    await pair.act(async (page) => { await page.keyboard.press('Space'); await page.keyboard.press('2'); }); await pair.checkpoint('P1-24');
-    await pair.act((page) => page.locator('#fflang button[data-l="vi"]').click()); await pair.checkpoint('P1-25');
-    await pair.act((page) => page.keyboard.press('Enter')); await pair.checkpoint('P1-26');
+    // Stage 3 (§13.3): Learn mode is new behaviour and is not compared; P1-21..26 (flashcards) moved to the False friends tests in cards.spec.js.
+    await pair.act((page) => page.locator('#ffmode button[data-m="cards"]').click());
     await pair.act((page) => page.locator('#ffmode button[data-m="list"]').click()); await pair.checkpoint('P1-27');
   } finally { await pair.close(); }
 });
@@ -239,15 +216,11 @@ test('P3 returning learner parity', async ({ isolatedBrowser: browser }) => {
   const storage = returningStorage(f);
   const pair = await createParity(browser, { storage });
   try {
+    // Stage 3 (§13.3): the Cards reviews of P3 moved to tests/browser/cards.spec.js.
     await checkpointViews(pair, 'P3-initial');
-    await pair.act((page) => nav(page, 'cards'));
-    for (const [index, rating] of [2, 3, 0].entries()) {
-      await pair.act(async (page) => { await page.keyboard.press('Enter'); await page.keyboard.press(String(rating)); });
-      await pair.checkpoint(`P3-review-${index + 1}`);
-    }
     await pair.act((page) => nav(page, 'read')); await pair.checkpoint('P3-read-checks');
     await pair.act(async (page) => { await nav(page, 'glyph'); await page.locator('#gfilter button[data-p="wrong"]').click(); }); await pair.checkpoint('P3-glyph-wrong');
-    await pair.act(async (page) => { await nav(page, 'ff'); await page.locator('#ffmode button[data-m="cards"]').click(); }); await pair.checkpoint('P3-ff-misses');
+    // Stage 3: P3-ff-misses compared the old flashcard order; Learn mode is not compared (§13.3).
   } finally { await pair.close(); }
 });
 
@@ -280,10 +253,12 @@ test('P1-reset-filled returning learner resets after four kinds of study', async
   const pair = await createParity(browser, { storage: returningStorage(f) });
   try {
     await pair.act(async (page) => {
-      const before = await page.evaluate(() => localStorage.getItem('kb_srs'));
+      // app v2 saves the review in kb_srs, Stage 3 in kb_fsrs_zh / kb_fsrs_vi.
+      const saved = () => page.evaluate(() => ['kb_srs', 'kb_fsrs_zh', 'kb_fsrs_vi'].map((key) => localStorage.getItem(key)).join('|'));
+      const before = await saved();
       await page.keyboard.press('Enter');
       await page.keyboard.press('3');
-      expect(await page.evaluate(() => localStorage.getItem('kb_srs')), 'filled reset: card review saved').not.toBe(before);
+      expect(await saved(), 'filled reset: card review saved').not.toBe(before);
     });
     await pair.act(async (page) => {
       await nav(page, 'glyph');
@@ -301,11 +276,16 @@ test('P1-reset-filled returning learner resets after four kinds of study', async
     await pair.act((page) => nav(page, 'ff'));
     await pair.act(async (page) => {
       await page.locator('#ffmode button[data-m="cards"]').click();
+      // Stage 3: Learn mode starts with a batch button (app v2 shows the first card at once).
+      if (await page.locator('#ffstart').count()) await page.locator('#ffstart').click();
       const ffBefore = await page.evaluate(() => localStorage.getItem('kb_ffcard'));
       await page.keyboard.press('Enter');
       await page.keyboard.press('1');
       expect(await page.evaluate(() => localStorage.getItem('kb_ffcard')), 'filled reset: false-friend rating saved').not.toBe(ffBefore);
     });
+    // Stage 3 (§13.3): Learn mode is not compared, so the walk goes back to List mode (same on both pages) before the reset;
+    // the saved rating is still compared in the storage snapshots of the later checkpoints.
+    await pair.act((page) => page.locator('#ffmode button[data-m="list"]').click());
     await pair.act(async (page) => {
       await nav(page, 'read');
       const before = await page.evaluate(() => JSON.parse(localStorage.getItem('kb_unknown') || '[]').length);
@@ -316,6 +296,9 @@ test('P1-reset-filled returning learner resets after four kinds of study', async
       await nav(page, 'cards');
       await page.locator('#reset').click();
       await page.locator('#reset').click();
+      // Stage 3 (§13.3): the Cards view is not compared and has another height, so the footer button leaves a different
+      // scroll position; both pages go back to the top before the checkpoints.
+      await page.evaluate(() => scrollTo(0, 0));
     });
     await checkpointViews(pair, 'P1-reset-filled');
   } finally { await pair.close(); }
@@ -324,37 +307,27 @@ test('P1-reset-filled returning learner resets after four kinds of study', async
 test('P5 storage unavailable parity', async ({ isolatedBrowser: browser }) => {
   const pair = await createParity(browser, { storageUnavailable: true });
   try {
-    await pair.checkpoint('P5-load');
-    await pair.act(async (page) => { await page.keyboard.press('Enter'); await page.keyboard.press('2'); }); await pair.checkpoint('P5-rate');
+    // Stage 3: P5-load and P5-rate were Cards checkpoints; the Cards check is in tests/browser/cards.spec.js.
     for (const view of ['rules', 'ff', 'read', 'glyph']) {
       await pair.act((page) => nav(page, view)); await pair.checkpoint(`P5-${view}`);
     }
   } finally { await pair.close(); }
 });
 
-for (const view of ['cards', 'rules', 'ff', 'read', 'glyph']) {
+for (const view of ['rules', 'ff', 'read', 'glyph']) {
   test(`P6 mobile ${view} initial parity`, async ({ isolatedBrowser: browser }) => {
     const pair = await createParity(browser, { viewport: { width: 390, height: 844 } });
     try {
-      if (view !== 'cards') await pair.act((page) => nav(page, view));
+      await pair.act((page) => nav(page, view));
       await pair.checkpoint(`P6-${view}`, { styles: true });
     } finally { await pair.close(); }
   });
 }
 
-test('P6 mobile card back and About parity', async ({ isolatedBrowser: browser }) => {
-  const pair = await createParity(browser, { viewport: { width: 390, height: 844 } });
-  try {
-    await pair.act((page) => page.keyboard.press('Enter')); await pair.checkpoint('P6-card-back', { styles: true });
-    await pair.act((page) => page.locator('#about').click()); await pair.checkpoint('P6-about', { styles: true });
-  } finally { await pair.close(); }
-});
-
 test('P7 speech stub parity', async ({ isolatedBrowser: browser }) => {
   const pair = await createParity(browser);
   try {
-    await pair.act((page) => page.keyboard.press('Enter')); await pair.checkpoint('P7-auto');
-    await pair.act((page) => page.keyboard.press('V')); await pair.checkpoint('P7-key');
+    // Stage 3: P7-auto and P7-key were Cards checkpoints (tests/browser/cards.spec.js covers card speech).
     await pair.act(async (page) => { await nav(page, 'read'); await page.locator('#v-read .spk').first().click(); }); await pair.checkpoint('P7-read');
   } finally { await pair.close(); }
 });
@@ -367,20 +340,3 @@ for (const speech of ['missing', 'none']) {
     } finally { await pair.close(); }
   });
 }
-
-test('P8 done for today parity', async ({ isolatedBrowser: browser }) => {
-  const f = await baselineFixtures(browser);
-  const due = new Date('2026-12-01T10:00:00+09:00').getTime();
-  const ids = f.deck.slice(0, 20);
-  const pair = await createParity(browser, { storage: jsonStorage({
-    kb_newtoday: { date: '2026-11-24', ids },
-    kb_srs: Object.fromEntries(ids.map((id) => [id, { box: 3, due }])),
-  }) });
-  try {
-    await pair.checkpoint('P8-done');
-    await expect(pair.baseline.locator('#cardbox')).toContainText('今日はここまで');
-    await expect(pair.current.locator('#cardbox')).toContainText('今日はここまで');
-    expect(await pair.baseline.locator('#prog').evaluate((node) => node.style.width)).toBe('100%');
-    expect(await pair.current.locator('#prog').evaluate((node) => node.style.width)).toBe('100%');
-  } finally { await pair.close(); }
-});

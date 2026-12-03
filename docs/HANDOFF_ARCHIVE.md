@@ -263,7 +263,7 @@ From "NEXT ASSIGNMENT":
 
 Gate 1B items 11–12 passed on the preview (`docs/GATES.md`). Nothing blocks the merge.
 
-1. **Optional, before merging:** open `C:\Users\Anna Tran\kb-gate1b-shots\` and look at the screenshots side by side (`preview-<view>.png` and `published-<view>.png`; STAGE1_SPEC §11 item 12 asks the owner to look). Also, if you like, check steps A11 (Build comments) and A13 (preview Access policy) in Cloudflare. Neither one blocks the merge.
+1. **Optional, before merging:** open `<home>\kb-gate1b-shots\` and look at the screenshots side by side (`preview-<view>.png` and `published-<view>.png`; STAGE1_SPEC §11 item 12 asks the owner to look). Also, if you like, check steps A11 (Build comments) and A13 (preview Access policy) in Cloudflare. Neither one blocks the merge.
 2. On PR #1, wait until `build-and-test` is **green on the last commit** (this gate's docs commit). The ruleset blocks the merge until then.
 3. Check that every conversation on PR #1 is **resolved** (the ruleset requires it).
 4. Click **Merge pull request** (a normal merge commit is fine; Squash is not needed). Do not delete anything else.
@@ -585,3 +585,115 @@ From `docs/STAGE1_INVENTORY.md` §6. Each line names the stage it belongs to.
 **G2-F1 — DONE (`991f77c`), local full suite and CI green.** The Japanese desktop nav assertion depended on this PC's fonts (attempt 1 CI red).
 Claude re-runs Stage 2 gate 2A attempt 2: review G2-F1 and the Test-harness additions, full local npm test, green CI on the fix, and the two item 9 layout tests with a temporary vi.json on mains. Then continue with 2B. The owner's preview/wording approval and D28–D31 are still for that gate session to record, as described in the archived assignment. No merge or main-branch work was performed.
 Next: Claude — Stage 2 gate 2A attempt 2 and 2B.
+
+## 2026-12-01 — Claude — from 73211ca
+
+## NEXT ASSIGNMENT
+
+1. **Owner:** wait until `build-and-test` is green on the last commit of PR #2 (this docs-only gate commit; public API `/repos/hanjejeme2023-oss/kanjibridge-app/commits/<sha>/check-runs`, or the PR page). Then merge PR #2 (`stage2-languages` → `main`) and open `https://kanjibridge-app.pages.dev/` and `/app/` to see that production works. Report the merge commit under "Owner answers".
+2. **Claude:** Stage 2 gate item 15 (production): the item 13 checks on `https://kanjibridge-app.pages.dev` against a local build of the merge commit, plus `build-and-test` and "Cloudflare Pages" green on it. Then Stage 2 is complete; archive the answered Stage 2 notes (14–24, 26, 29) and the Stage 2 harness sections under the archive rule.
+3. **Claude:** the Stage 3 (learning system, FSRS) specification on a new branch, after the owner hands over `claude/srs-design-notes.md` (D28). Follow D32: measure and run small trials first; state Codex's decision limits in the assignment. Include Open note 25 (D30) and the per-target-language record shape that Stage 4 sync will use.
+
+Next: Owner — merge PR #2 after `build-and-test` is green on its last commit, then Claude — Stage 2 item 15 (production) and the Stage 3 specification.
+
+## 2026-12-01 — Claude — from 4df2154
+
+**Stage 3 (learning system): specification drafted, waiting for the owner** (Claude, 2026-12-01, branch `stage3-learning` from `5cb96b9`). `docs/STAGE3_DESIGN_NOTES.md` (the owner's decisions SRS-1 … SRS-23 in English), `docs/STAGE3_SPEC.md` (draft; ten questions in §19, proposals P14–P19 in §18) and `docs/STAGE3_STRINGS.md` (draft; 40 new keys, 4 changed, 3 removed). Mock screenshots of every proposed visible change: `<home>\kb-stage3-shots\` (outside the repo). No D-number is added until the owner answers. Codex does not start yet. See "Stage 3 progress" below.
+
+  - Open: Stage 3 proposals **P14–P19** (proposed, 2026-12-01; `docs/DECISIONS.md` §B, `docs/STAGE3_SPEC.md` §18).
+
+## NEXT ASSIGNMENT
+
+1. **Owner:** read `docs/STAGE3_SPEC.md` §19 (questions Q1–Q10, with Claude's recommendation for each) next to the screenshots in `<home>\kb-stage3-shots\` (legend `README.txt`), and the ★ rows of `docs/STAGE3_STRINGS.md`. Answer with the number and letter (for example "Q1 a, Q2 b …") or in your own words. The proposals P14–P19 (§18) are confirmed together unless you say otherwise.
+2. **Claude:** record the answers as D-numbers, finalise `docs/STAGE3_SPEC.md` and `docs/STAGE3_STRINGS.md`, and write the first Codex prompt (step 1 of §15). Still open from Stage 2 (no hurry): archive the answered Stage 2 notes (14–24, 26, 29) and the Stage 2 harness sections under the archive rule.
+3. **Codex:** Stage 3, step by step as in `docs/STAGE3_SPEC.md` §15, under §16 (CODEX DECISION RULES). Not before step 2.
+
+Next: Owner answers the questions → Claude finalises the spec → Codex builds.
+
+## 2026-12-01 — Claude Code (builder) — from 0d24d54
+
+## NEXT ASSIGNMENT
+
+1. **Owner:** look at the screenshots `skipped-list-*` and `listening-toggle-*` in `<home>\kb-stage3-shots\` next to the ★ rows of `docs/STAGE3_STRINGS.md` §3.7–§3.8 (8 keys). Answer "OK", or write the changes.
+2. **Claude:** record the answer in `docs/STAGE3_STRINGS.md` (remove the ★), then write the first Codex prompt (step 1 of `docs/STAGE3_SPEC.md` §15). Still open from Stage 2 (no hurry): archive the answered Stage 2 notes (14–24, 26, 29) and the Stage 2 harness sections under the archive rule.
+3. **Codex:** Stage 3, step by step as in `docs/STAGE3_SPEC.md` §15, under §16 (CODEX DECISION RULES).
+
+Next: owner looks at skipped-list and listening-toggle screenshots → Codex builds Stage 3 from docs/STAGE3_SPEC.md §15
+
+## 2026-12-02 — Claude Code (builder) — from 5a30e15
+
+From the top of the file:
+
+BLOCKED-NEEDS-OWNER: QB3 - add parity normalisation N12 (ignore the Cards nav count text in Together)? Steps 1-8 done; step 9 waits for this answer.
+
+From "Stage 3 build log":
+
+- **Step 9, in progress (2026-12-02):** `tests/browser/stage3-shots.spec.js` (§13.4) writes 72 PNGs (12 states × en/ja/ko × 390/1280: card front, card back with the Hard note, Together settings line, Already-known and Skipped today, listening front and back, completion, completion with the warning, practice, False friends Learn start, card back and batch done) to `test-results/stage3-shots/` and attaches them to the report; run `npx playwright test tests/browser/stage3-shots.spec.js` (6 tests, 2.4 min). Checked by eye: ja 1280 (known/skipped, completion warning, batch done), en 390 (listening front), ko 390 (Together settings line); they match the approved mocks. **CI:** the workflow runs on `pull_request` and on pushes to `main` only, so a branch push has no `build-and-test` run (checked with the public API for `29b3d3e`, `a3f0520`, `e464e4e`); only "Cloudflare Pages" ran and is green on all three. The owner's PR (agents cannot open one) is what starts `build-and-test`. **Not finished:** QB3 (below) keeps two parity tests red, so the full `npm test` is not green and `STAGE3-BUILD-COMPLETE` is not written. When the owner answers QB3: add N12 (or the answer given), run the full `npm test`, write the step 9 "done" entry, add "Next: a fresh Claude Code session runs the Stage 3 gate" and the `STAGE3-BUILD-COMPLETE` line.
+
+### Questions for the owner
+
+Non-urgent (nothing waits for them; asked at the gate):
+
+- **QB1 (behaviour): does "Already know" on a new card use one of today's new-card places?** The spec (§5.1 item 5) counts every new card shown today as "introduced", and §5.5 makes an exception only for Skip today. So, as built, a learner who marks 3 of today's 10 new cards "Already know" gets 7 new cards to learn today, not 10. **Recommendation:** treat "Already know" like Skip today (no place used), so the daily number stays the number of words actually learned (Anki does the same for suspended new cards). It is a one-line change in `src/app/srs/queue.js`. Built as the spec says until the owner answers.
+
+- **QB2 (behaviour): Learn shows "come back in a few minutes" instead of showing waiting cards early.** §7.1 says that when no card is due now "the next one is shown early (as §5.2)", but it also defines the batch-done screen with "N words come back in a few minutes" (strings `ff.again_soon`, screenshot `ff-batch-done-*`). Both cannot be true: with early showing the batch would never end with waiting words. **Built:** the batch-done screen with the waiting count (the approved string and screenshot); the waiting words are the first of the next batch ("unfinished items come first in the next session"). **Recommendation:** keep it. If early showing is wanted, say after how many minutes.
+
+**Blocking question (a parity check, §16): QB3 — the Cards nav count in Together.** §5.7 fixes the Together count as the zh count plus the vi count (the mock shows 10,820), but §13.3 requires every non-Cards checkpoint to equal app v2 under N1–N11 only, and app v2's count for Together is the words with both readings (3,837). P3 and P1-reset-filled use `kb_target: 'both'`, so their "Japanese header geometry" check fails by the width of the number (5 digits against 4). **Built:** §5.7 as written. **Recommendation:** add one normalisation, "N12: the text of `#count-cards` is ignored (it is equalised on both pages like N8) when `kb_target` is `both`", the same way as N8. Until the owner answers, the two tests stay red and are not weakened. **`STAGE3-BUILD-COMPLETE` is not written while they are red.**
+
+From the end of the file:
+
+Next: Claude Code — Stage 3 step 9 (review screenshots, full `npm test`, CI); QB3 needs the owner
+
+## 2026-12-02 — Claude (Stage 3 gate) — from fb05b55
+
+From "Current status":
+
+**Stage 3 build in progress (builder: Claude Code, unattended runner).** The owner decided on 2026-12-01 that Claude Code builds Stage 3 instead of Codex, this time only (Codex usage is used up). The owner approved the ★ strings of D37 and D43 and their screenshots on 2026-12-01 22:21. Progress is in "Stage 3 build log" near the end of this file.
+
+From the end of the file:
+
+## NEXT ASSIGNMENT
+
+1. **Owner:** open a draft PR from `stage3-learning` so CI `build-and-test` runs.
+2. **Claude (fresh session):** the Stage 3 gate (`STAGE3-BUILD-COMPLETE` is written).
+
+Next: a fresh Claude Code session runs the Stage 3 gate
+
+## 2026-12-02 — Claude (Stage 3 gate, round 2) — from 339d7c9
+
+From "Current status":
+
+**Stage 3 gate fixes: done, waiting for gate attempt 2** (builder: Claude Code, 2026-12-02, branch `stage3-learning`). G3-F1 to G3-F10 are fixed and D49–D53 are built; see "Stage 3 gate fixes after attempt 1" near the end of this file. **Do not merge PR #3 before gate attempt 2 passes.**
+
+From near the end of the file:
+
+## Owner test checklist for the Stage 3 preview (オーナー用チェックリスト)
+
+プレビュー: <https://stage3-learning.kanjibridge-app.pages.dev/app/?lang=ja>
+
+スマホとPCの両方で試してください。プレビューの記録は、本番サイトの記録とは別です。本番の記録は変わりません。
+**7番・8番・9番は 2026-12-02 に直しました。** もう一度見てください。
+
+1. **カードを開く。** 「残り 10 枚・約4分」と出る。ベトナム語と中国語のボタンに、それぞれ 10 と出る。
+2. **わざとまちがった読みを入れて、答えを見る。** 自分の答えと正しい答えのちがいが見える。下に4つのボタンがあり、「1分後」「8日後」などの時間が出る。
+3. **数枚答えて、ページを再読み込みする。** 残りの枚数は変わらない。同じカードから続く。
+4. **「もう知ってる」と「今日はパス」を押す。** 上に「もう知ってる（1）・今日パス（1）」と出る。それを押すとリストが開き、「戻す」「取り消す」でカードが戻る。
+5. **「まとめて」を押す。** 中国語とベトナム語のカードが、かわるがわる出る。カードの上に言語の名前が出る。
+6. **「1日の新しいカード」を 10 から 5 に変える。** 「1日約◯分」の数字が小さくなる。残りの枚数も減る。見たら 10 に戻す。
+7. **聞き取りカード。** 新しいカードで「簡単」を押し、次の日（朝4時のあと）に開く。音だけのカードが出て、自動で音が鳴る。「聞き取りカード」を「なし」にすると、出なくなる。「もう一回」を押したあと、同じカードがまた出たら、音ももう一度鳴る。
+8. **今日のカードを全部終える。** 「今日の分は完了」と出る。「新しいカードをあと5枚」で、いつも5枚ふえる（「1日の新しいカード」を少なくしたあとでも同じ）。次の日は、自分の設定の枚数にもどる。「明日からの復習が多めになる。」は、「あと5枚」を使って、その日の新しいカードが20枚より多くなったときだけ出る。「練習モード」では、聞き取りカードも出る。答えても記録は変わらない。
+9. **「偽の友達」→「学ぶ」→「10語を学ぶ」。** 4つのボタンで10語を学べる。終わると「このまとまりは完了」と出る。上の数字が 1/10、2/10、3/10 と進む。全部「OK」にして、すぐもう一度押すと、次の新しい10語が出る。10分あとに押すと、前の語が先に出る。
+10. **スマホで、上のタブを全部押す。** 選んだタブの文字が、はしで切れない。画面が横に動かない。
+11. **下で言語を English と 한국어 に変える。** 文字がはみ出さない。変な言葉がない。
+12. **最後に「記録をリセット」を2回押す。** 残りが 10 枚に戻る。「もう知ってる」のリストも消える。
+
+From the end of the file:
+
+## NEXT ASSIGNMENT
+
+1. **Claude (fresh session, not the builder):** gate attempt 2 on the last commit of `stage3-learning`. Check G3-F1 to G3-F10 and D49–D53 again, and run the full `npm test` **twice with the PC plugged in**.
+2. **Owner:** now that G3-F1 is fixed, export the real study records (`kb_srs` and the other `kb_*` keys) from the browser on the production site, for a real-data check of the migration (§14 item 7). Give the file to the gate session. Never commit it: it is personal data and the repository is public.
+3. **Owner:** go through the checklist above on the preview, and look at the review screenshots (`test-results/stage3-shots/`, 72 pictures of the last full run on this PC).
+4. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
+
+Next: a fresh Claude Code session re-runs the Stage 3 gate (PC plugged in; full npm test twice)

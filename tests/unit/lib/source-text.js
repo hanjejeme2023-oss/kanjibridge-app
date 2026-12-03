@@ -37,7 +37,7 @@ export function uiTextFailures(text, file, line = 1) {
   const failures = [];
   const allowed = raw => {
     const value = raw.replace(/\{\{[^{}]+\}\}/g, '').trim();
-    return !/\p{L}/u.test(value) || /^(?:Enter|V|C|LICENSE-DATA)$/.test(value)
+    return !/\p{L}/u.test(value) || /^(?:Enter|Space|V|C|LICENSE-DATA)$/.test(value)
       || /^(?:https?:\/\/|github\.com\/)[^\s]+$/.test(value)
       || /^[\w.-]+\.(?:md|txt|json|js|html|png)$/.test(value);
   };

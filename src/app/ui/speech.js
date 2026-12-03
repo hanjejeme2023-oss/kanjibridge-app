@@ -12,6 +12,13 @@ function syncMute(){$('#mute').classList.toggle('on',state.mute);$('#mute').setA
 
 function loadVoices(){if(!TTS.ok)return;try{TTS.voices=speechSynthesis.getVoices()||[]}catch(e){}}
 
+// §5.5 "No voice": browsers often give the voice list some time after the load. Tells the Cards view when a language
+// gets (or loses) its voice: on voiceschanged, and once after 2 s for browsers that do not send the event.
+let voiceState='',onVoices=()=>{};
+const voicesNow=()=>['zh','vi'].filter(pickVoice).join();
+function checkVoices(){loadVoices();const next=voicesNow();if(next===voiceState)return;voiceState=next;onVoices()}
+function onVoicesChange(fn){onVoices=fn}
+
 function pickVoice(lang){
   const vs=TTS.voices.filter(v=>{const l=(v.lang||'').toLowerCase().replace('_','-');
     return lang==='zh'?(l.startsWith('zh-cn')||l==='zh'||l.startsWith('cmn')||(l.startsWith('zh')&&!/hk|tw|yue/.test(l))):l.startsWith('vi')});
@@ -19,8 +26,9 @@ function pickVoice(lang){
   return vs.sort((a,b)=>score(b)-score(a))[0]||null;
 }
 
-function speak(text,lang,btn,quiet){
-  if(state.mute)return;
+// force: a listening card's own sound ignores Mute (D38; Mute still stops autoplay elsewhere).
+function speak(text,lang,btn,quiet,force){
+  if(state.mute&&!force)return;
   if(!TTS.ok){if(!quiet)toast(t('speech.unsupported'));return}
   loadVoices();
   const v=pickVoice(lang);
@@ -45,7 +53,7 @@ TTS={ok:typeof window.speechSynthesis!=='undefined',voices:[],warned:new Set()};
 state.mute=S.get('kb_mute',false);
 $('#mute').onclick=()=>{state.mute=!state.mute;S.set('kb_mute',state.mute);if(state.mute)stopSpeech();syncMute()};
 syncMute();
-if(TTS.ok){loadVoices();try{speechSynthesis.addEventListener('voiceschanged',loadVoices)}catch(e){}}
+if(TTS.ok){loadVoices();voiceState=voicesNow();try{speechSynthesis.addEventListener('voiceschanged',checkVoices)}catch(e){}if(!TTS.voices.length)setTimeout(checkVoices,2000)}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.spk');if(!b)return;e.stopPropagation();e.preventDefault();stopSpeech();speak(b.dataset.say,b.dataset.lang,b)},true);
 }
 
@@ -55,4 +63,4 @@ $('#autoplay').onclick=()=>{state.autoplay=!state.autoplay;S.set('kb_auto',state
 syncAuto();
 }
 
-export { SPK_SVG, TTS, syncMute, loadVoices, pickVoice, speak, stopSpeech, spk, syncAuto, langName, initSpeech, initAutoplay };
+export { SPK_SVG, TTS, syncMute, loadVoices, onVoicesChange, pickVoice, speak, stopSpeech, spk, syncAuto, langName, initSpeech, initAutoplay };

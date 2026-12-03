@@ -1,4 +1,4 @@
-import { assertClickedNavVisible } from './layout.js';
+import { assertClickedNavVisible, selectedNavOverflow, NAV_VISIBILITY_OVERFLOW_PX } from './layout.js';
 import { expect, test } from '@playwright/test';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -11,6 +11,8 @@ const { PNG } = require(path.join(playwrightCoreDirectory, 'lib/utilsBundle.js')
 const BASELINE_URL = 'http://127.0.0.1:4174/index.html';
 const NEW_URL = 'http://127.0.0.1:4173/app/?lang=ja';
 const FIXED_TIME = '2026-11-24T10:00:00+09:00';
+// Stage 3 N10 (docs/STAGE3_SPEC.md §13.3): the new learning-system keys of §3.2 and kb_newtoday.
+const N10_KEYS = /^(?:kb_fsrs_(?:zh|vi)|kb_revkeys|kb_revlog_\d{4}-\d{2}|kb_srs_(?:known|day|cfg|ui|meta)|kb_newtoday)$/;
 
 function initScript({ seed, speech = 'voices', storage = {}, storageUnavailable = false }) {
   let randomState = seed >>> 0;
@@ -110,6 +112,24 @@ async function neutralPointer(pages) {
 }
 
 async function withCaptureSetup(pages, name, capture) {
+  // Stage 3 N11 (§13.3): the nav's scrollLeft is not compared (the Note 25 / D45 fix scrolls the new app's nav).
+  // The visibility guard replaces the comparison; both navs are then set to 0 so the geometry is comparable.
+  // Stage 3 N8 (§13.3): #topstat text is ignored, its geometry compared: both pages show the new app's text while measuring.
+  const topstat = await pages[1].evaluate(() => document.querySelector('#topstat').textContent);
+  const baselineTopstat = await pages[0].evaluate((text) => { const el = document.querySelector('#topstat'), old = el.textContent; el.textContent = text; return old; }, topstat);
+  // Stage 3 N9 (§13.3): the False friends mode button label ("Flashcards" -> "Learn"), text only: both pages show the new label.
+  const modeLabel = await pages[1].evaluate(() => document.querySelector('#ffmode button[data-m="cards"]').textContent);
+  const baselineMode = await pages[0].evaluate((text) => { const el = document.querySelector('#ffmode button[data-m="cards"]'), old = el.textContent; el.textContent = text; return old; }, modeLabel);
+  // Stage 3 N12 (§13.3, D46): in Together (kb_target "both") the Cards nav count counts both decks (§5.7), so its text is
+  // ignored like N8: both pages show the new app's text while measuring. In every other target it is compared as before.
+  // The value itself is tested in cards.spec.js ("Together: the Cards nav count ...").
+  const together = await pages[1].evaluate(() => { try { return localStorage.getItem('kb_target') === '"both"'; } catch { return false; } });
+  const navCount = together ? await pages[1].evaluate(() => document.querySelector('#count-cards').textContent) : null;
+  const baselineCount = together ? await pages[0].evaluate((text) => { const el = document.querySelector('#count-cards'), old = el.textContent; el.textContent = text; return old; }, navCount) : null;
+  const overflow = await selectedNavOverflow(pages[1]);
+  expect(Math.max(...Object.values(overflow)), `${name}: nav clipping ${JSON.stringify(overflow)}`).toBeLessThanOrEqual(NAV_VISIBILITY_OVERFLOW_PX);
+  const savedScroll = await pages[1].evaluate(() => document.querySelector('#nav').scrollLeft);
+  await Promise.all(pages.map(page => page.evaluate(() => { document.querySelector('#nav').scrollLeft = 0; })));
   const [baseline, current] = await Promise.all(pages.map(page => page.evaluate(() => {
     const nav = document.querySelector('#nav');
     const rect = element => element?.getBoundingClientRect().toJSON() ?? null;
@@ -145,6 +165,9 @@ async function withCaptureSetup(pages, name, capture) {
       if (style === null) select.removeAttribute('style');
       else select.setAttribute('style', style);
     }, prior);
+    await pages[1].evaluate((left) => { document.querySelector('#nav').scrollLeft = left; }, savedScroll);
+    await pages[0].evaluate(([stat, mode]) => { document.querySelector('#topstat').textContent = stat; document.querySelector('#ffmode button[data-m="cards"]').textContent = mode; }, [baselineTopstat, baselineMode]);
+    if (together) await pages[0].evaluate((text) => { document.querySelector('#count-cards').textContent = text; }, baselineCount);
   }
 }
 
@@ -160,9 +183,14 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     document.getAnimations().forEach((animation) => animation.finish());
   });
-  const value = await page.evaluate(({ styles, normalise }) => {
+  const value = await page.evaluate(({ styles, normalise, n10: n10Source }) => {
+    const n10 = new RegExp(n10Source);
     const clone = document.body.cloneNode(true);
     clone.querySelectorAll('script').forEach((node) => node.remove());
+    // Stage 3 Cards removal (§13.3): the Cards view is not compared, also while hidden behind another view.
+    clone.querySelector('#v-cards')?.replaceChildren();
+    // Stage 3 N8: #topstat text ignored (its geometry is still compared in the header check and screenshots).
+    clone.querySelector('#topstat')?.replaceChildren();
     if (normalise) {
       // N1: invisible translation markers only.
       clone.querySelectorAll('*').forEach(element => {
@@ -198,14 +226,14 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       .flatMap(sheet => [...sheet.cssRules].map(allowedRule)) : null;
     const metadata = [...document.head.querySelectorAll('meta,title,link[rel="preconnect"],link[href*="fonts.googleapis.com"]')]
       .map((element) => element.outerHTML);
-    const forms = [...document.querySelectorAll('input')].map((input) => [
+    const forms = [...document.querySelectorAll('input')].filter((input) => !input.closest('#v-cards')).map((input) => [
       input.id ? `#${input.id}` : input.dataset.testCell ? `[data-test-cell="${input.dataset.testCell}"]` : input.outerHTML,
       input.value,
       input.checked,
     ]);
     let storage;
     try {
-      storage = Object.keys(localStorage).sort().map((key) => [key, localStorage.getItem(key)]);
+      storage = Object.keys(localStorage).filter((key) => !n10.test(key)).sort().map((key) => [key, localStorage.getItem(key)]);
     } catch (error) {
       storage = [`unavailable: ${error.message}`];
     }
@@ -216,7 +244,7 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
     if (styles) {
       const elements = [
         ...document.querySelectorAll('header *'),
-        ...[...document.querySelectorAll('main *')].slice(0, 400),
+        ...[...document.querySelectorAll('main *')].filter((element) => !element.closest('#v-cards')).slice(0, 400),
         ...document.querySelectorAll('footer *'),
       ];
       const compared = normalise ? elements.filter(element => !element.closest('#lang-footer')) : elements;
@@ -241,9 +269,10 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       cssAllowed,
       logoStyleIndices,
     };
-  }, { styles, normalise });
+  }, { styles, normalise, n10: N10_KEYS.source });
   value.focus = await selectorPath(page, normalise);
-  value.screenshot = captureScreenshot ? await page.screenshot({ animations: 'disabled', caret: 'hide' }) : null;
+  // N8: the #topstat box is masked on both pages (same geometry, text ignored).
+  value.screenshot = captureScreenshot ? await page.screenshot({ animations: 'disabled', caret: 'hide', mask: [page.locator('#topstat')], maskColor: '#FF00FF' }) : null;
   return value;
 }
 
@@ -377,6 +406,10 @@ export async function createParity(browser, options = {}) {
       if (settle) await Promise.all(pages.map(quiet));
     },
     async checkpoint(name, { styles = false, screenshot = true } = {}) {
+      // Stage 3 (§13.3): a checkpoint taken while the Cards view is shown is no longer compared.
+      const cardsShown = await Promise.all(pages.map((page) => page.evaluate(() => !document.querySelector('#v-cards').classList.contains('hidden'))));
+      expect(cardsShown[1], `${name}: both apps show the same view`).toBe(cardsShown[0]);
+      if (cardsShown[1]) { test.info().annotations.push({ type: 'cards-checkpoint-skipped', description: name }); return; }
       await Promise.all(pages.map((page) => page.evaluate(() => document.fonts.ready)));
       const [left, right] = await withCaptureSetup(pages, name, async () => screenshot
         ? [await rawSnapshot(pages[0], styles, true, false), await rawSnapshot(pages[1], styles, true, true)]

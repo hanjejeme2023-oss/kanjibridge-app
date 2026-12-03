@@ -1,13 +1,16 @@
-import { t } from '../../i18n/index.js';
+import { localeMeta, t } from '../../i18n/index.js';
 import { $, $$, esc } from '../dom.js';
-import { appendFFMiss, ffExampleRow, newFFRoundIds, orderedFFPool } from '../lib/ff.js';
+import { ffExampleRow, orderedFFPool } from '../lib/ff.js';
 import { cleanFFStats } from '../lib/results.js';
 import { S } from '../storage.js';
 import { state } from '../state.js';
 import { model } from '../data/instance.js';
 import { stopSpeech, spk } from '../ui/speech.js';
 import { cancelChunks, renderChunked, ensureChunk } from '../ui/chunks.js';
-import { markedTarget } from './cards.js';
+import { markedTarget, intervalLabel } from './cards.js';
+import { grade, preview } from '../srs/index.js';
+import { parseKey } from '../srs/store.js';
+import { batchPosition, batchStatus, batchWarning, ffLearnedToday, markGraded, nextBatchSize, startBatch, waitingCount, BATCH_SIZE } from '../srs/learn.js';
 import { updateCounts, render } from '../nav.js';
 
 function ffLine(row){const reading=row.reading?(row.meaning&&!/^（.*）$/.test(row.reading)?t('ff.reading_paren',{r:row.reading}):row.reading):'';
@@ -21,7 +24,11 @@ function ffExamples(f,onlyLang=null){const langs=onlyLang?[onlyLang]:['zh','vi']
 
 function ffPool(lang){return orderedFFPool(model.FF,lang,state.ffstats)}
 
-function startFFRound(){const ids=newFFRoundIds(model.FF,state.fflang,state.ffstats);state.ffround={ids,queue:ids.slice()};state.ffflipped=false}
+const now=()=>Date.now();
+const num=n=>Number(n).toLocaleString(localeMeta().numberLocale);
+// The Learn mode keeps no round of its own: a batch is a list of card keys (srs/learn.js).
+function resetLearn(){state.ffbatch=null;state.ffcur=null;state.ffflipped=false;state.ffprev=null}
+function startFFRound(){resetLearn()}
 
 function syncFFControls(labelsOnly=false){
   if(!labelsOnly){
@@ -50,22 +57,52 @@ function renderFFList(){
   renderChunked('ff',$('#fflist'),'',list,ffTile,bindFFTiles);
 }
 
-function renderFFCard(preserve=false){
-  if(!preserve&&(!state.ffround||!state.ffround.queue.length))startFFRound();const id=(state.ffround?.queue||[])[0],f=model.FF.find(row=>row.id===id);$('#fflist').className='';
-  if(!f){$('#fflist').innerHTML=`<div class="empty">${esc(t('ff.empty'))}</div>`;return}
-  const target=f.rows.find(row=>row.lang===state.fflang&&row.trap),others=f.rows.filter(row=>row.lang!==state.fflang);
-  $('#fflist').innerHTML=`<div class="ff-card" data-ff-card="${f.id}" role="button" tabindex="0"><div class="giant han">${esc(f.w)}</div>
-    ${state.ffflipped?`<div class="back-line">${target?ffLine(target):''}${target?spk(state.fflang==='zh'?f.word.z:target.reading,state.fflang):''}</div>${ffExamples(f,state.fflang)}
-      <div class="rate"><button class="pill" data-ff-rate="miss">${esc(t('ff.rate_miss'))}<span class="key">1</span></button><button class="pill dark" data-ff-rate="ok">${esc(t('ff.rate_ok'))}<span class="key">2</span></button></div>`:
-      `<div class="front-lines">${others.map(ffLine).join('')}</div><div class="hint">${esc(t('ff.hint'))}</div>`}</div>`;
-  const card=$('[data-ff-card]');if(!state.ffflipped){const flip=()=>{state.ffflipped=true;renderFF()};card.onclick=flip;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip()}}}
-  $$('[data-ff-rate]').forEach(b=>b.onclick=e=>{e.stopPropagation();rateFFCard(b.dataset.ffRate==='ok')});
-}
+// The false-friend card face (§7.1), also used by the Cards tab for graduated cards.
+function ffFace(f,lang,flipped,extra=''){
+  const target=f.rows.find(row=>row.lang===lang&&row.trap),others=f.rows.filter(row=>row.lang!==lang);
+  return `<div class="giant han">${esc(f.w)}</div>
+    ${flipped?`<div class="back-line">${target?ffLine(target):''}${target?spk(lang==='zh'?f.word.z:target.reading,lang):''}</div>${ffExamples(f,lang)}${extra}`:
+      `<div class="front-lines">${others.map(ffLine).join('')}</div><div class="hint">${esc(t('ff.hint'))}</div>`}`}
 
-function rateFFCard(right){if(!state.ffround||!state.ffflipped||!state.ffround.queue.length)return;const id=state.ffround.queue[0],key=`${id}:${state.fflang}`,row=state.ffstats[key]||{miss:0,ok:0};right?row.ok++:row.miss++;state.ffstats[key]=row;S.set('kb_ffcard',state.ffstats);
-  const rest=state.ffround.queue.slice(1);state.ffround.queue=right?rest:appendFFMiss(rest,id);state.ffflipped=false;if(!state.ffround.queue.length)startFFRound();renderFF()}
+function ffRateRow(previews){return `<div class="rate">${['cards.rate_again','cards.rate_hard','cards.rate_ok','cards.rate_easy'].map((key,i)=>`<button class="pill" data-ff-r="${i}"><span class="key">${i+1}</span>${esc(t(key))}<small>${esc(previews?intervalLabel(previews[i]):'')}</small></button>`).join('')}</div>`}
 
-function renderFF(preserve=false){cancelChunks('ff');syncFFControls();state.ffmode==='cards'?renderFFCard(preserve):renderFFList()}
+const learnWarning=lang=>batchWarning(lang,new Date(now()))?`<div style="font-size:13px;color:var(--wrong);margin-top:10px">${esc(t('ff.batch_warning'))}</div>`:'';
+
+// "N words come back in a few minutes": every word of the language that waits for its step, also from earlier batches.
+function waitingLine(lang){const n=waitingCount(lang,now());return n?`<p class="sub">${esc(t('ff.again_soon',{n:num(n)}))}</p>`:''}
+
+function learnButton(lang){const n=nextBatchSize(lang,model.FF,state.ffstats,now());
+  if(n)return `<div><button class="pill dark" id="ffstart" style="margin-top:16px">${esc(t('ff.learn_batch',{n:num(n)}))}</button></div>${learnWarning(lang)}`;
+  return waitingCount(lang,now())?learnWarning(lang):`<div class="sub" style="margin-top:12px">${esc(ffPool(lang).length?t('ff.all_learned'):t('ff.empty'))}</div>`}
+
+function bindLearnStart(lang){const b=$('#ffstart');if(!b)return;
+  b.onclick=()=>{const batch=startBatch(lang,{entries:model.FF,stats:state.ffstats,now:new Date(now()),size:BATCH_SIZE});if(!batch)return;
+    state.ffbatch=batch;state.ffcur=null;state.ffflipped=false;state.ffprev=null;renderFF();updateCounts()}}
+
+function renderFFLearn(){const box=$('#fflist'),lang=state.fflang;box.className='';
+  if(!state.ffbatch||state.ffbatch.lang!==lang){
+    const left=nextBatchSize(lang,model.FF,state.ffstats,now());
+    box.innerHTML=`<div class="done"><p class="sub" style="font-size:20px">${esc(t('ff.learned_today',{n:num(ffLearnedToday(lang,new Date(now())))}))}</p>${left?'':waitingLine(lang)}${learnButton(lang)}</div>`;bindLearnStart(lang);return}
+  const st=batchStatus(state.ffbatch.keys,now());
+  if(!state.ffflipped)state.ffcur=st.next;
+  if(!state.ffcur){
+    box.innerHTML=`<div class="done"><h2>${esc(t('ff.batch_done'))}</h2>${waitingLine(lang)}${learnButton(lang)}</div>`;bindLearnStart(lang);return}
+  const k=parseKey(state.ffcur),f=model.FF_BY_ID.get(k.wordId);if(!f){state.ffcur=null;renderFFLearn();return}
+  const progress=`<div class="sub small" style="text-align:center;margin-bottom:14px">${esc(t('ff.batch_progress',{b:num(state.ffbatch.b),i:num(batchPosition(state.ffbatch)),n:num(st.total)}))}</div>`;
+  box.innerHTML=`${progress}<div class="ff-card" data-ff-card="${f.id}" role="button" tabindex="0">${ffFace(f,lang,state.ffflipped,ffRateRow(state.ffprev))}</div>`;
+  const card=$('[data-ff-card]');
+  if(!state.ffflipped){card.onclick=flipFFCard;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flipFFCard()}};state.ffShownAt=state.ffShownAt||now()}
+  $$('[data-ff-r]').forEach(b=>b.onclick=e=>{e.stopPropagation();rateFFLearn(+b.dataset.ffR)})}
+
+function flipFFCard(){if(state.ffflipped||!state.ffcur)return;state.ffRevealAt=now();state.ffprev=preview(state.ffcur,new Date(state.ffRevealAt));state.ffflipped=true;renderFF()}
+
+function rateFFLearn(index){if(!state.ffflipped||!state.ffcur)return;stopSpeech();const key=state.ffcur,k=parseKey(key);
+  grade(key,index+1,{now:new Date(state.ffRevealAt),duration:(now()-(state.ffShownAt||state.ffRevealAt))/1000});
+  if(state.ffbatch)markGraded(state.ffbatch,key);
+  const id=`${k.wordId}:${k.lang}`,row=state.ffstats[id]||{miss:0,ok:0};index===0?row.miss++:row.ok++;state.ffstats[id]=row;S.set('kb_ffcard',state.ffstats);
+  state.ffflipped=false;state.ffcur=null;state.ffprev=null;state.ffShownAt=0;renderFF();updateCounts()}
+
+function renderFF(preserve=false){cancelChunks('ff');syncFFControls();state.ffmode==='cards'?renderFFLearn():renderFFList()}
 
 function showFFWord(wordId){state.ffmode='list';state.fff='all';state.ffopen=new Set([wordId]);state.view='ff';stopSpeech();$$('#nav button').forEach(x=>x.classList.toggle('on',x.dataset.v==='ff'));$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!=='v-ff'));render();ensureChunk('ff',model.FF.findIndex(f=>f.id===wordId));const tile=$(`#fflist .tile[data-w="${wordId}"]`);if(tile)tile.focus()}
 
@@ -75,11 +112,11 @@ state.fff='all';
 state.fflang='zh';
 state.ffopen=new Set();
 state.ffstats=cleanFFStats(S.get('kb_ffcard',{}));
-state.ffround=null;
+state.ffbatch=null;state.ffcur=null;state.ffprev=null;
 state.ffflipped=false;
-$$('#ffmode button').forEach(b=>b.onclick=()=>{state.ffmode=b.dataset.m;if(state.ffmode==='cards'&&!state.ffround)startFFRound();renderFF();updateCounts()});
+$$('#ffmode button').forEach(b=>b.onclick=()=>{state.ffmode=b.dataset.m;renderFF();updateCounts()});
 $$('#fffilter button').forEach(b=>b.onclick=()=>{state.fff=b.dataset.f;renderFF();updateCounts()});
-$$('#fflang button').forEach(b=>b.onclick=()=>{state.fflang=b.dataset.l;startFFRound();renderFF();updateCounts()});
+$$('#fflang button').forEach(b=>b.onclick=()=>{state.fflang=b.dataset.l;resetLearn();renderFF();updateCounts()});
 }
 
-export { ffLine, ffExampleMarkup, ffExamples, ffPool, startFFRound, syncFFControls, ffTile, bindFFTiles, toggleFFTile, renderFFList, renderFFCard, rateFFCard, renderFF, showFFWord, initFF };
+export { ffLine, ffExampleMarkup, ffExamples, ffFace, ffRateRow, ffPool, startFFRound, resetLearn, syncFFControls, ffTile, bindFFTiles, toggleFFTile, renderFFList, flipFFCard, rateFFLearn, renderFF, showFFWord, initFF };

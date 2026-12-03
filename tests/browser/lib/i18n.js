@@ -14,7 +14,8 @@ export const states = ['cards-front', 'cards-back', 'rules-answered', 'rules-tes
 export const jsonStorage = values => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
 
 // Same clock, random algorithm, speech stub and offline font routing as parity.
-function init({ storage, storageUnavailable }) {
+// voicesAfter: the voices arrive that many ms after the load, with (default) or without the voiceschanged event.
+function init({ storage, storageUnavailable, noVoices, voicesAfter, voicesEvent }) {
   let randomState = 20261124;
   window.__randomCalls = 0;
   Math.random = () => {
@@ -26,11 +27,14 @@ function init({ storage, storageUnavailable }) {
     return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
   };
   window.__speech = [];
+  let voicesReady = !voicesAfter;
+  const voiceListeners = [];
+  if (voicesAfter) addEventListener('load', () => setTimeout(() => { voicesReady = true; if (voicesEvent) voiceListeners.forEach((listener) => listener()); }, voicesAfter));
   class Utterance { constructor(text) { this.text = text; this.lang = ''; this.rate = 1; this.voice = null; } }
   Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: Utterance });
   Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
-    getVoices: () => [{ name: 'Test zh', lang: 'zh-CN' }, { name: 'Test vi', lang: 'vi-VN' }],
-    addEventListener: () => {}, cancel: () => {},
+    getVoices: () => noVoices || !voicesReady ? [] : [{ name: 'Test zh', lang: 'zh-CN' }, { name: 'Test vi', lang: 'vi-VN' }],
+    addEventListener: (type, listener) => { if (type === 'voiceschanged') voiceListeners.push(listener); }, cancel: () => {},
     speak: utterance => { window.__speech.push([utterance.text, utterance.lang, utterance.rate]); utterance.onend?.(); },
   } });
   if (storageUnavailable) {
@@ -53,11 +57,11 @@ export async function quiet(page) {
   }));
 }
 
-export async function openApp(browser, { locale = 'ja-JP', code, storage = {}, storageUnavailable = false, viewport = { width: 1280, height: 800 }, network = false, query } = {}) {
+export async function openApp(browser, { locale = 'ja-JP', code, storage = {}, storageUnavailable = false, viewport = { width: 1280, height: 800 }, network = false, query, noVoices = false, voicesAfter = 0, voicesEvent = true } = {}) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, locale, timezoneId: 'Asia/Tokyo', reducedMotion: 'reduce' });
   const record = { errors: [], pageErrors: [], requests: [], aborted: [] };
   try {
-    await context.addInitScript(init, { storage, storageUnavailable });
+    await context.addInitScript(init, { storage, storageUnavailable, noVoices, voicesAfter, voicesEvent });
     await context.route('**/*', async route => {
       const url = new URL(route.request().url());
       record.requests.push(url.href);
@@ -99,7 +103,7 @@ export async function prepareState(page, state) {
   if (state.startsWith('ff-')) {
     await nav(page, 'ff');
     if (state === 'ff-open') await page.locator('#fflist .tile').first().click();
-    else { await page.locator('#ffmode [data-m="cards"]').click(); await page.locator('[data-ff-card]').click(); }
+    else { await page.locator('#ffmode [data-m="cards"]').click(); await page.locator('#ffstart').click(); await page.locator('[data-ff-card]').click(); }
   }
   if (state === 'read-selected') { await nav(page, 'read'); await page.locator('.tok.sino .s').first().click(); }
   if (state.startsWith('glyph-')) {

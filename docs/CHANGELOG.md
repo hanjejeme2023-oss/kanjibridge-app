@@ -2,6 +2,46 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-02 — Claude — Stage 3 gate, round 2: PASS
+
+- Independent re-check of `339d7c9`: `docs/STAGE3_GATE.md`, "Round 2" (checks A–G; no fix list). Full `npm test` twice, CI, own probes of G3-F1 to G3-F10 and D49–D53, an upgrade test with stores made on the production app, and the review screenshots. HANDOFF has the result, a new owner checklist in Japanese and the next assignment. Docs only; no app code or test changed.
+
+## 2026-12-02 — Claude Code (builder) — Stage 3 gate fixes G3-F1 to G3-F10, D49–D53
+
+- **Fixed:** odd saved data no longer stops the app (G3-F1); listening cards appear when the voices load late (G3-F2) and play on every showing (G3-F3); "Learn 10 words" always has words to show (G3-F4, D49); no grade is lost around 00:00 UTC (G3-F5); the Learn line shows the position (G3-F6, D50); a gap before "Space" on "Play again" (G3-F7).
+- **Owner's answers:** "+5 new cards" always adds 5 for today (D51); practice includes listening cards (D52); the note about more reviews needs "+5" and over 20 new cards (D53). Recorded in `docs/DECISIONS.md`; spec updated.
+- **Tests and docs:** full-page review screenshots (G3-F8), the storage-guard browser test and tests for every fix (G3-F9), no user-folder path in the repository (G3-F10; git history unchanged). The browser tests may take 10 minutes each on a PC; CI keeps 3.
+
+## 2026-12-02 — Claude — Stage 3 gate, attempt 1: FAIL
+
+- Independent check of `fb05b55`: `docs/STAGE3_GATE.md` (evidence for checks A–H, fix list G3-F1 to G3-F10, questions GQ1–GQ4). HANDOFF has the result, the owner test checklist in Japanese and the next assignment. Docs only; no app code or test changed.
+
+## 2026-12-02 — Claude Code (builder) — Stage 3 step 9, QB1–QB3 (D46–D48)
+
+- Recorded the owner's and architect's answers as D46 (parity normalisation N12 for the Together nav count), D47 ("Already know" uses no new-card place) and D48 (Learn keeps the batch-done screen). Spec §5.1, §5.5, §7.1, §13.2, §13.3, §14, §16, §17 updated. Full `npm test` passed (174 unit, 4 build checks, 127 browser). `STAGE3-BUILD-COMPLETE` written; the Stage 3 gate is next.
+
+## 2026-12-02 — Claude Code (builder) — Stage 3 steps 4–8
+
+- Migration and Reset (step 4), the Cards tab (step 5), listening cards and the listening setting (step 6), False friends Learn (step 7), the owner panel and the nav visibility fix of Open note 25 / D45 (step 8). Parity changes N8–N11 as in the spec. Two parity checks wait for the owner (QB3 in HANDOFF). Evidence is in HANDOFF, "Stage 3 build log".
+
+## 2026-12-01 — Claude Code (builder) — Stage 3 build started
+
+- The owner decided on 2026-12-01: because Codex usage is used up, Claude Code builds Stage 3 instead of Codex, this time only (unattended runner; commit prefix `[Claude Code build] Stage 3:`). A separate, fresh Claude Code session runs the gate.
+- The owner approved the 8 ★ strings of D37 and D43 and the screenshots `skipped-list-*` and `listening-toggle-*` as drafted (2026-12-01 22:21); `docs/STAGE3_STRINGS.md` is fully approved.
+
+## 2026-12-01 — Claude — Stage 3 specification final (D33–D45)
+
+- Recorded the owner's answers ("all recommendations", with the architect's review) as D33–D45: Q5 = (b), a "Skipped today" section with Undo all day (D37); new Q11 = (b), a per-language "Listening cards: On / Off" setting (D43); P14–P19 accepted with a Stage 4 amendment to P15 (D44, Open note 32); the ja 1280 nav overflow fixed with the Note 25 method (D45). `docs/STAGE3_SPEC.md` final; `docs/STAGE3_STRINGS.md` approved except the 8 new ★ keys of D37 and D43, for the owner's check on two new mock screenshot sets. D45 and the settings-line fit measured in the scratch clone.
+
+## 2026-12-01 — Claude — Stage 3 specification draft
+
+- Measured and prototyped before writing (D32): ts-fsrs versions, licence and bundle size; FSRS intervals; box → FSRS migration; one-year load and storage simulation; header, button and answer-side room; word-order data; speech voices; false friends; Open note 25 (reproduced, fix prototyped). 102 mock screenshots outside the repo.
+- Added `docs/STAGE3_DESIGN_NOTES.md` (SRS-1 … SRS-23), `docs/STAGE3_SPEC.md` (draft, questions Q1–Q10, proposals P14–P19) and `docs/STAGE3_STRINGS.md` (draft). No D-number added. Next: the owner answers.
+
+## 2026-12-01 — Claude — Stage 2 item 15 PASS; Stage 3 started
+
+- Stage 2 gate item 15 (production): CI green on the merge commit `5cb96b9`; production byte-identical to a local build of it; footer switch, `kb_lang` after reload and 0 console errors checked at 390/768/1280. Stage 2 is complete. Branch `stage3-learning` created. Open note 31 (build quirk when the clone folder is named `app`).
+
 ## 2026-11-30 — Claude — Stage 2 gate: 2A PASS (attempt 2), 2B items 13–14 PASS; D28–D32
 
 - Gate 2A attempt 2 on `e896550`: G2-F1 and Note 29 verified with no weakened check; full local `npm ci && npm test` green (94 browser tests, 24.0 min); CI green on `991f77c` and `e896550`; item 9's layout tests pass with a temporary `vi.json`. 2B: the preview equals a local build of `e896550` with 0 errors; the owner approved the wording and the look. Item 15 follows the merge of PR #2.

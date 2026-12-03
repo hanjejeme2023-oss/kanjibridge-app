@@ -1,6 +1,6 @@
 import { t, tHtml } from '../../i18n/index.js';
 import { $, $$, esc } from '../dom.js';
-import { cleanTestResults } from '../lib/results.js';
+import { cleanRuleProgress, cleanTestResults } from '../lib/results.js';
 import { shuffle } from '../lib/text.js';
 import { S } from '../storage.js';
 import { state } from '../state.js';
@@ -61,7 +61,7 @@ function newQuiz(r){
 
 function initRules(){
 state.ruleSel='k';
-state.rprog=S.get('kb_rules',{});
+state.rprog=cleanRuleProgress(S.get('kb_rules',{}));
 state.quiz=null;
 state.ruleTest=false;
 state.ruleResults=cleanTestResults(S.get('kb_ruletest',{}));

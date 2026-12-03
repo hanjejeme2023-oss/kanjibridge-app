@@ -11,6 +11,7 @@ import { initRead } from './views/read.js';
 import { initGlyph } from './views/glyph.js';
 import { initKeyboard } from './keyboard.js';
 import { initAbout, initReset } from './footer.js';
+import { initOwner } from './owner/panel.js';
 
 import { isLocale, resolveLocale, setLocale } from '../i18n/index.js';
 import { applyLanguage } from './language.js';
@@ -38,6 +39,7 @@ async function start() {
   initAbout();
   initReset();
   render();
+  initOwner();
 }
 
 start();

@@ -5,7 +5,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  timeout: 180_000,
+  // A slow PC needs more time (on battery one parity test took 5.9 min, docs/STAGE3_GATE.md A); CI keeps the 3 minutes.
+  timeout: process.env.CI ? 180_000 : 600_000,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     ...devices['Desktop Chrome'],
