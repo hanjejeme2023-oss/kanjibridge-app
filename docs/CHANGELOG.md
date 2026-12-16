@@ -2,6 +2,12 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-16 — Claude — Stage 3.1 specification drafted
+
+- Recorded the owner's decisions D55 (undo), D56 (Sound pairs), D57 ("Together" unchanged) and D58 (no merged review cards).
+- New: `docs/STAGE3_1_SPEC.md` (draft, 8 questions for the owner) and `docs/STAGE3_1_STRINGS.md` (10 new keys, all ★). Trials in a throwaway clone: undo restores storage exactly (12 cases); 3,837 deck words have both readings and all align syllable by syllable; mock screenshots outside the repository.
+- HANDOFF: status, Open notes 33–35, next assignment (old text moved to the archive). Docs only; no app code, test or package change. The full test suite was not run.
+
 ## 2026-12-02 — Claude — Stage 3 gate, round 2: PASS
 
 - Independent re-check of `339d7c9`: `docs/STAGE3_GATE.md`, "Round 2" (checks A–G; no fix list). Full `npm test` twice, CI, own probes of G3-F1 to G3-F10 and D49–D53, an upgrade test with stores made on the production app, and the review screenshots. HANDOFF has the result, a new owner checklist in Japanese and the next assignment. Docs only; no app code or test changed.

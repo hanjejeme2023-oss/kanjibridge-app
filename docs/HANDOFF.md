@@ -12,6 +12,10 @@ Read `PROMPT.md` first, then this file. Do **one** assignment for your role. The
 
 **Archive rule:** text removed from this file is moved **verbatim** to `docs/HANDOFF_ARCHIVE.md` **in the same commit**, under a heading with the date, the author and the commit it was taken from. Nothing is reworded on the way. Never drop an open problem, a note for a later stage or a rule that is still valid. Those stay here until they are done.
 
+## Stage 3.1 (2026-12-16)
+
+**Stage 3.1 spec drafted; next: owner answers → builder** (Claude, 2026-12-16, branch `stage3-1` from `95c640f`). Docs only. D55–D58 (owner) are in `docs/DECISIONS.md`. The draft is `docs/STAGE3_1_SPEC.md` (undo and Sound pairs), the new wording `docs/STAGE3_1_STRINGS.md` (all ★). The owner answers the 8 questions of spec §15 and the ★ strings, with the mock screenshots in `<home>\kb-stage3-1-shots\` (`README.txt` explains each file). Then the architect marks the spec FINAL and the builder follows its §12. Trials ran in `<home>\kb-stage3-1-scratch\` (not part of the repository).
+
 ## Current status (2026-12-02)
 
 **Stage 3 gate, round 2: PASS** (Claude, fresh session, 2026-12-02, commit `339d7c9`). G3-F1 to G3-F10 are fixed, D49–D53 work as written, the full local `npm test` passed twice (232 unit, 4 build checks, 151 browser tests), CI on PR #3 is green (22 min 4 s), and six stores made on the real production app upgrade without errors. Evidence: `docs/STAGE3_GATE.md`, "Round 2". No fix list. The owner tests the preview and merges; §14 item 13 (production) is open until after the merge.
@@ -200,6 +204,12 @@ From `docs/STAGE1_INVENTORY.md` §6. Each line names the stage it belongs to. St
 31. **Build quirk (Claude, 2026-12-01; no effect on users or CI).** `vite/i18n-html.js` treats any HTML file whose path ends in `/app/index.html` as the app page. In a clone whose own folder is named `app`, the overview `…/app/index.html` matches too, and `npm run build` fails with "i18n text marker/placeholder mismatch: header.logo_text". Workaround: do not name the clone folder `app`. A fix (compare the path relative to the Vite root) is a build-only change with no visible effect; Codex may make it in Stage 3 and record it.
 
 32. **Stage 4 requirement: the storage guard and sync (D44, owner, 2026-12-01).** The Stage 3 storage guard (`docs/STAGE3_SPEC.md` §3.7) deletes the oldest review-log months when the `kb_` keys exceed 4.0 M characters. From Stage 4 on, once the log is synced, the guard may delete **only log months that the server has confirmed as uploaded**. A month not yet confirmed is never deleted; if space runs out, the log write is dropped and counted in `kb_srs_ui.logDropped`, and the card state is still written. The Stage 4 specification must include this and a test for it.
+
+33. **Stage 4 requirement: undo and log sync (D55, Claude, 2026-12-16).** Undo removes a review-log entry (`docs/STAGE3_1_SPEC.md` §4.4). Sync merges logs by adding entries (SRS-11), so an uploaded and then undone entry would come back. Proposal: upload log entries only for finished study days. The Stage 4 specification must decide this and test it.
+
+34. **Cards: the typed-answer difference and 11 pinyin words (Claude, 2026-12-16; inherited from Stage 3).** `syllables()` in `src/app/lib/diff.js` reads two syllables as one where the data has no apostrophe (11 deck words with both readings, for example `běiōu`, `tíàn`, `yīshíèrniǎo`; words with no Vietnamese reading were not counted). The rule "a second tone mark starts a new syllable" fixes all 11. Stage 3.1 uses it only in Sound pairs; changing the Cards view is a visible change and needs the owner's yes.
+
+35. **Later, after Sound pairs has been used (D58).** A separate "pair" card type with its own FSRS record (like listening cards). Not decided.
 
 ## Stage 3 progress
 
@@ -450,10 +460,13 @@ The fix list is in `docs/STAGE3_GATE.md`. The owner answered GQ1–GQ4 on 2026-1
 
 ## NEXT ASSIGNMENT
 
-1. **Owner:** go through the checklist above on the preview, and look at the review screenshots (`test-results/stage3-shots/`, 72 pictures of the last full run on this PC).
-2. **Owner:** before the merge, check the language button on the production site on the phone (checklist item 10). Merge PR #3 when `build-and-test` is green on its last commit.
-3. **Owner:** after the merge, open production on the phone and confirm the real upgrade (checklist item 12). The records on that phone cannot be exported; the gate used stores it made on production instead.
-4. **Claude, after the merge:** §14 item 13 (production equals a local build of the merge commit; CI and "Cloudflare Pages" green).
-5. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
+1. **Owner:** answer `docs/STAGE3_1_SPEC.md` §15 (8 questions, screenshots in `<home>\kb-stage3-1-shots\`) and approve or change the ★ strings of `docs/STAGE3_1_STRINGS.md`.
+2. **Claude (architect):** record the answers, mark the spec FINAL.
+3. **Builder:** `docs/STAGE3_1_SPEC.md` §12 on `stage3-1`.
 
-Next: Owner tests the preview with the checklist, merges PR #3, then opens production on the phone to confirm the real upgrade
+Still open from Stage 3 (no record here that they are done):
+4. **Owner:** confirm on the phone that production upgraded the real records (checklist item 12 above).
+5. **Claude:** Stage 3 §14 item 13 (production equals a local build of the merge commit `95c640f`; CI and "Cloudflare Pages" green).
+6. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
+
+Next: Owner answers docs/STAGE3_1_SPEC.md §15 and the ★ strings, then the builder starts Stage 3.1
