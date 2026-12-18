@@ -174,8 +174,10 @@ function frontLinks(){return state.screen==='practice'
 function answerOf(w,lang){return lang==='zh'?w.p:w.v}
 
 function diffHtml(typed,w,lang){const best=bestDiff(typed,lang==='zh'?[w.p]:[w.v,...(w.va||[])],lang);if(!best)return esc(typed);
-  const mine=best.diff.typed.map(p=>`${esc(p.sep)}<span class="${p.ok?'ok':'ng'}"${p.ok?'':` style="${ST.wrongSyl}"`}>${esc(p.text)}</span>`).join('');
-  const right=best.diff.answer.map(p=>`${esc(p.sep)}${p.ok?esc(p.text):`<b>${esc(p.text)}</b>`}`).join('');
+  // D69: when the whole answer is judged correct, every syllable is shown as correct (also typed without spaces or tone marks).
+  const whole=(lang==='vi'?judge(typed,'vi',[w.v],w.va||[]):judge(typed,'zh',[w.p]))==='ok';
+  const mine=best.diff.typed.map(p=>{const ok=whole||p.ok;return `${esc(p.sep)}<span class="${ok?'ok':'ng'}"${ok?'':` style="${ST.wrongSyl}"`}>${esc(p.text)}</span>`}).join('');
+  const right=best.diff.answer.map(p=>`${esc(p.sep)}${whole||p.ok?esc(p.text):`<b>${esc(p.text)}</b>`}`).join('');
   return `${mine} → ${right}`}
 
 function otherLanguage(w,lang){if(lang==='vi')return w.p?`<div style="${ST.other}"><span><b style="${ST.otherLabel}">${esc(t('lang.short_zh'))}</b><span class="zh">${esc(w.z)}</span> ${esc(w.p)}</span></div>`:'';

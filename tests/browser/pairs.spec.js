@@ -286,3 +286,44 @@ test('Cards: D67 typed answer for a word like 北歐 (běiōu) marks every sylla
     await expect(page.locator('#cardbox .you.sub .ng'), 'no syllable is marked wrong').toHaveCount(0);
   } finally { await app.close(); }
 });
+
+// D69: when the whole typed answer is judged Correct, every typed syllable is shown as correct, also without spaces or tone marks.
+const typedWithout = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s']/g, '').toLowerCase();
+
+test('Cards: D69 "beiou" and "xian" typed as one string are judged Correct and no syllable is marked wrong', async ({ browser }) => {
+  const NOW = new Date('2026-11-24T10:00:00+09:00').getTime();
+  const due = Math.round((NOW - 60000) / 60000), last = Math.round((NOW - 3 * 86400000) / 60000);
+  // 北歐 (běiōu) has no apostrophe in the data; 平安 (píng'ān) and 可愛 (kě'ài) have one: the same display, as `xian` for xī'ān.
+  const cases = [['w11289', 'beiou'], ['w00916', 'pingan'], ['w00819', 'keai']];
+  for (const [id] of cases) expect(typedWithout(model.WORD_BY_ID.get(id).p)).toBe(cases.find((row) => row[0] === id)[1]);
+  for (const [id, typed] of cases) {
+    const app = await openApp(browser, { storage: jsonStorage({ kb_target: 'zh', kb_fsrs_zh: { [`${id}:r`]: [due, 3, 5, 2, 3, 0, 0, last] }, kb_srs_meta: { v: 1, migratedFrom: 'kb_srs' }, kb_srs: {} }) });
+    const { page } = app;
+    try {
+      expect(await page.locator('#cardbox .stage').getAttribute('data-card')).toBe(`${id}:zh:r`);
+      await page.locator('#gzh').fill(typed);
+      await page.locator('#flip').click();
+      await expect(page.locator('#cardbox .you.ok')).toContainText(ja['common.correct']);
+      await expect(page.locator('#cardbox .you.sub .ng'), `${typed}: no syllable is marked wrong`).toHaveCount(0);
+      expect((await page.locator('#cardbox .you.sub .ok').allTextContents()).join(''), 'the typed text is all in the correct style').toBe(typed);
+    } finally { await app.close(); }
+  }
+});
+
+test('Sound pairs: D69 a correct answer typed without tone marks and spaces shows no wrong syllable; a wrong one still does', async ({ browser }) => {
+  const app = await openPairs(browser);
+  const { page } = app;
+  try {
+    await setDir(page, 'vi-zh');
+    let word = model.WORD_BY_ID.get(await pairId(page));
+    await page.locator('#pguess').fill(typedWithout(word.p));
+    await page.locator('#pguess').press('Enter');
+    await expect(page.locator('#pairsbox .you.ok')).toContainText(ja['common.correct']);
+    await expect(page.locator('#pairsbox .you.sub .ng')).toHaveCount(0);
+    await rate(page, 'good');
+    word = model.WORD_BY_ID.get(await pairId(page));
+    await page.locator('#pguess').fill('xaxa');
+    await page.locator('#pguess').press('Enter');
+    await expect(page.locator('#pairsbox .you.sub .ng')).not.toHaveCount(0);
+  } finally { await app.close(); }
+});

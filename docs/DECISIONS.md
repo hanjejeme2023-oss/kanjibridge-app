@@ -75,6 +75,8 @@ Only the owner makes decisions. Claude and Codex may **propose** one (section B)
 | D65 | **Words of a Sound pairs round (Q7 (a)).** Studied words at random, then new ones from the most basic level. A word does not come twice until the page is reloaded (§5.3). | 2026-12-18 | owner |
 | D66 | **Speech in Sound pairs (Q8 (a)).** The given reading is spoken when the question appears, if "Play the answer automatically" is on (§5.5). | 2026-12-18 | owner |
 | D67 | **Typed-answer difference for the 11 words like `běiōu` (Open note 34).** The Cards typed-answer difference is fixed so that each syllable of these words is compared correctly: a second tone mark within one chunk starts a new syllable. This is a visible change of the Cards view, approved by the owner; a regression test is added. | 2026-12-18 | owner |
+| D68 | **Parity N13 (Sound pairs switch), test method.** In the parity suite the "Rules \| Sound pairs" switch is `display:none` on the new page from the moment it exists, and it and the Sound pairs box are left out of the cloned markup, the computed-style list, the input list and the `nth-child` focus path. It touches only these two new elements; no other normalisation is widened. Approved by the architect. | 2026-12-18 | architect |
+| D69 | **Typed-answer difference when the whole answer is judged correct (Open note 36).** In Cards and Sound pairs, when the verdict is Correct, every typed syllable is shown in the "correct" style and nothing in the answer is marked, also for input without spaces or tone marks (`beiou`, `xian`). A visible change of the Cards view, approved by the owner; regression tests are added. | 2026-12-18 | owner |
 
 ## B. Proposals awaiting the owner
 
