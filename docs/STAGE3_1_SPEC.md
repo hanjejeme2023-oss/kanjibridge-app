@@ -2,7 +2,7 @@
 
 Claude (architect), 2026-12-16. Read `PROMPT.md` and `docs/HANDOFF.md` first, then this file and `docs/STAGE3_1_STRINGS.md`. `docs/STAGE3_SPEC.md` stays valid where this file does not change it.
 
-**Status: DRAFT.** It waits for the owner's answers to §15 and for the ★ strings. The text describes the recommended option of every question; §15 says what changes under the others. **The builder does not start before the answers are recorded.**
+**Status: FINAL (answers recorded 2026-12-18).** The owner answered §15 with "all recommendations" (D59–D66) and approved the ★ strings. The text describes the chosen option (a) of every question. Options (b) and (c) stay in the text only as the record of what was not chosen. D67 (the typed-answer fix for the 11 `běiōu`-type words) is added to the scope, see §4.9.
 
 **Every builder prompt starts with the working-folder check:** `<home>\kanjibridge-app`; `git rev-parse --show-toplevel`, `git status`, `git branch --show-current`; stop if the top level is wrong or the tree is not clean (D32 (6)).
 
@@ -13,6 +13,8 @@ Claude (architect), 2026-12-16. Read `PROMPT.md` and `docs/HANDOFF.md` first, th
 **Goal.** Two additions to the learning system of Stage 3:
 1. **Undo** (D55): take back grades of the current study day, as many steps as wanted.
 2. **Sound pairs** (D56): a practice place that uses the sound likeness of the Chinese and Vietnamese readings. Nothing is recorded.
+
+3. **Typed-answer fix (D67):** the Cards typed-answer difference compares each syllable of the 11 words like `běiōu` correctly (§4.9).
 
 **Out of scope:** redo; undo across the 4:00 boundary; undo of anything that is not a grade or (Q3) Already know / Skip today; any change to FSRS scheduling; merged review cards (D58); a "pair" card type (D58, future); changes to "Together" (D57); sync.
 
@@ -182,16 +184,23 @@ The undone entry is **removed** from the log.
 - New pure module `src/app/srs/undo.js`, the only writer of `kb_srs_undo`: grade-with-history, known-with-history, skip-with-history, `undo(now)`, `canUndo(now)`, `removeStep(type, key)`. The four buttons of both places go through it. `grade()` of §4.2 keeps its meaning and additionally returns the log entry it wrote.
 - `store.js` gains `deleteCard(key)` and a function that removes one log entry (and keeps the cached chunk right). `appendLog` keeps returning a boolean (existing tests).
 
+### 4.9 Typed-answer difference fix (D67, Open note 34)
+
+- `syllables(text,'zh')` in `src/app/lib/diff.js` reads two syllables as one in 11 deck words that have no apostrophe in the data (`běiōu`, `tíàn`, `gūéryuàn`, `yīshíèrniǎo`, …).
+- The rule "within one chunk, a second tone mark starts a new syllable" is added to the splitter used by the Cards typed-answer difference, so each syllable is compared correctly. The same function serves Sound pairs (§5.2). Every other word keeps today's result (the 3,826 other deck words are unchanged; a unit test compares old and new output on all pinyin of `data.js` and lists the words that differ).
+- A regression test covers the 11 words (unit) and one typed-answer case in the browser.
+- This is a visible change of the Cards view, approved as D67. It adds no parity normalisation: the Cards view is not compared with app v2 since Stage 3 (§10).
+
 ## 5. Sound pairs (D56)
 
-### 5.1 Where it lives (Q5)
+### 5.1 Where it lives (Q5 = (a), D63)
 
-**Option A (recommended): a mode inside the Sound rules tab** (`pairs-a-*`).
+**Option A (chosen, D63): a mode inside the Sound rules tab** (`pairs-a-*`).
 - Under the tab's explanation line, a two-part switch **Rules | Sound pairs** (`.seg`). The tab opens on Rules after each load; the choice is kept in memory.
 - In pairs mode the explanation line shows `pairs.explain`, the rule bar and rule detail are hidden, and the rule quiz's keys are inactive.
 - The nav count stays the number of examples of the selected rule.
 
-**Option B: a new top tab "Sound pairs"** after Sound rules (`pairs-b-*`).
+**Option B (not chosen): a new top tab "Sound pairs"** after Sound rules (`pairs-b-*`).
 - Nav button with the number of pair words ("3,837"); section `v-pairs`; no switch.
 - Costs: the ja header overflows by 91 px at 1280 (§3.2; the Note 25 function keeps the selected tab visible, so Glyphs is off-screen when another tab is selected); the overview's "Five views" becomes six and needs a sixth screenshot.
 
@@ -247,7 +256,7 @@ No existing key changes its schema.
 
 ## 8. Strings
 
-All in `docs/STAGE3_1_STRINGS.md` (10 new keys, 185 in the catalog; 184 under Q5 (b), with `overview.views_heading` changed). All are ★ until the owner approves them. `tests/unit/i18n.test.js` reads the Stage 2 and Stage 3 string documents and expects 175 keys: the builder extends it to read this document too and expects the new count. No existing value changes.
+All in `docs/STAGE3_1_STRINGS.md` (10 new keys, 185 in the catalog; `overview.views_heading` does not change under Q5 (a)). All are approved (2026-12-18). `tests/unit/i18n.test.js` reads the Stage 2 and Stage 3 string documents and expects 175 keys: the builder extends it to read this document too and expects the new count. No existing value changes.
 
 ## 9. Tests
 
@@ -258,6 +267,7 @@ Machine safety as before: one worker; never a build and a headless browser at th
 | File | Cases (each a separate test) |
 |---|---|
 | `tests/unit/srs/undo.test.js` | every row of §3.1; also: Already know and Skip steps (Cards, including a false-friend card); toast Undo / Restore removes the step; a stale known step is skipped; a listening card born and then reviewed by someone else → history cleared; Reset removes the key; two time zones (`Asia/Tokyo`, `America/New_York`) for the 04:00 rule; a grade revealed 03:59 and clicked 04:01 belongs to the new day; storage equality helper compares all keys but `kb_srs_undo` and `kb_revkeys` |
+| `tests/unit/diff.test.js` (extended) | D67: the 11 words of §3.3 compare syllable by syllable; every other pinyin of `data.js` gives the same result as before |
 | `tests/unit/pairs.test.js` | the splitter on the 11 words of §3.3; over the real `data.js`: 3,837 pair words, each with one syllable of each reading per character; round: studied first, fill order, no repeat within the visit, fewer than 20 studied, direction values and the default; no store writer is called |
 | `tests/unit/i18n.test.js` | §8 |
 
@@ -345,6 +355,8 @@ Non-urgent questions go under "Open notes" and are asked together at the end of 
 | Reset | §7 |
 
 ## 15. Questions for the owner
+
+**Answered 2026-12-18: all recommendations, (a) for Q1–Q8 (D59–D66).** Recorded in `docs/DECISIONS.md`. The question text below is kept as the record.
 
 Screenshots are in `<home>\kb-stage3-1-shots\`; each name exists for en/ja/ko at 390 and 1280 (`<name>-<lang>-<width>.png`).
 

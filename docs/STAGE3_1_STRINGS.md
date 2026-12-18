@@ -2,9 +2,9 @@
 
 Claude (architect), 2026-12-16. Companion to `docs/STAGE3_1_SPEC.md`. The builder copies these values into `src/i18n/en.json`, `ja.json` and `ko.json` without changing a character. Until the Stage 3.1 gate this file is the source of truth for the new wording; after it, the JSON files are.
 
-**Status: DRAFT.** Every row is marked ★ = waiting for the owner's approval. The screenshots are in `<home>\kb-stage3-1-shots\` (legend in `README.txt`; `<name>-<lang>-<width>.png`).
+**Status: APPROVED (owner, 2026-12-18, "all recommendations").** Every row marked ★ is approved as written; ★ stays in the tables only as the record of what was reviewed. The screenshots are in `<home>\kb-stage3-1-shots\` (legend in `README.txt`; `<name>-<lang>-<width>.png`).
 
-**Counts:** the catalog has **175** keys today. Stage 3.1 **adds 10**, changes 0 and removes 0, so **185** keys after Stage 3.1. Under option (b) of spec Q5 it adds 9 (`pairs.rules_tab` is dropped) and changes `overview.views_heading` (§4), so 184.
+**Counts:** the catalog has **175** keys today. Stage 3.1 **adds 10**, changes 0 and removes 0, so **185** keys after Stage 3.1. Spec Q5 = (a) (D63): Sound pairs is a mode inside Sound rules, so `overview.views_heading` does not change.
 
 **Style:** as `docs/STAGE3_STRINGS.md`: en sentence case, no full stop on labels; ja plain style; `{name}` = a value the app inserts, kept in every language.
 
@@ -37,12 +37,6 @@ Claude (architect), 2026-12-16. Companion to `docs/STAGE3_1_SPEC.md`. The builde
 
 The progress text "3 / 20" is numbers only and needs no key.
 
-## 4. Only under option (b) of spec Q5
-
-| ★ | Key | ja (today → new) | en (today → new) | ko (today → new) |
-|---|---|---|---|---|
-| ★ | `overview.views_heading` | 5つの画面 → **6つの画面** | Five views → **Six views** | 다섯 가지 화면 → **여섯 가지 화면** |
-
-## 5. Reused keys (no change)
+## 4. Reused keys (no change)
 
 `common.undo`, `common.correct`, `cards.practice_note` ("Practice is not recorded."), `cards.show_answer`, `cards.guess_placeholder`, `cards.no_tone_ok`, `cards.yours`, `cards.rate_again`, `cards.rate_ok`, `cards.play_vi`, `cards.play_zh`, `cards.play_sep`, `lang.vi`, `lang.zh`, `lang.zh_pinyin`, `lang.short_vi`, `lang.short_zh`, `rules.tag`, `rules.none_label`, `rules.exception`, `speech.*`.

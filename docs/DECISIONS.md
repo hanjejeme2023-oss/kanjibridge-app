@@ -66,6 +66,15 @@ Only the owner makes decisions. Claude and Codex may **propose** one (section B)
 | D56 | **Sound pairs.** A new practice place for words that have both a Chinese and a Vietnamese reading. The learner sees the word and one reading (for example quốc gia) and recalls the other (guó jiā), using the sound similarity as the cue. It is not recorded in FSRS: no card state, no review log, no daily counts (like practice mode). Spec `docs/STAGE3_1_SPEC.md` §5. | 2026-12-16 | owner |
 | D57 | **"Together" stays as it is.** It only interleaves the two languages' queues and does not affect FSRS (D35). | 2026-12-16 | owner |
 | D58 | **No merged review cards.** Normal review cards are never merged across languages, because a cue from one language would inflate the other language's FSRS grade. A possible later option, a note only: a separate "pair" card type with its own FSRS record (like listening cards), decided after the owner has used D56. | 2026-12-16 | owner |
+| D59 | **Undo button place (Stage 3.1 Q1 (a)).** The ↶ button is at the top left of the card, under the progress bar. On a small phone the page scrolls up a little after a grade or a ↶ so that the button stays visible (`docs/STAGE3_1_SPEC.md` §4.6). | 2026-12-18 | owner |
+| D60 | **After ↶ (Q2 (a)).** After a grade is undone, the answer side of the card is shown, ready to grade again (§4.5). | 2026-12-18 | owner |
+| D61 | **What ↶ covers (Q3 (a)).** ↶ also undoes "Already know" and "Skip today" (§4.1). | 2026-12-18 | owner |
+| D62 | **One undo history (Q4 (a)).** Cards and False friends Learn share one history. ↶ takes back the latest grade wherever it was made and opens the place where it happened (§4.5). | 2026-12-18 | owner |
+| D63 | **Where Sound pairs live (Q5 (a)).** A mode inside the Sound rules tab, with the switch "Rules \| Sound pairs". No new top-level tab, so the overview text "five views" stays unchanged (§5.1). | 2026-12-18 | owner |
+| D64 | **Likeness help on the answer side (Q6 (a)).** One colour per character in the word and in both readings, plus the Korean batchim tags that the card back already has (§5.4). | 2026-12-18 | owner |
+| D65 | **Words of a Sound pairs round (Q7 (a)).** Studied words at random, then new ones from the most basic level. A word does not come twice until the page is reloaded (§5.3). | 2026-12-18 | owner |
+| D66 | **Speech in Sound pairs (Q8 (a)).** The given reading is spoken when the question appears, if "Play the answer automatically" is on (§5.5). | 2026-12-18 | owner |
+| D67 | **Typed-answer difference for the 11 words like `běiōu` (Open note 34).** The Cards typed-answer difference is fixed so that each syllable of these words is compared correctly: a second tone mark within one chunk starts a new syllable. This is a visible change of the Cards view, approved by the owner; a regression test is added. | 2026-12-18 | owner |
 
 ## B. Proposals awaiting the owner
 
