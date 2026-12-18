@@ -112,6 +112,7 @@
   "pairs.direction": "{from} → {to}",
   "pairs.dir_mixed": "Mixed",
   "pairs.direction_label": "Direction",
+  "pairs.mode_label": "Mode",
   "pairs.round_done": "Round done",
   "pairs.next_round": "{n} more words",
   "tone.zh_1": "1st tone",

@@ -7,10 +7,10 @@ import { state } from '../state.js';
 import { model } from '../data/instance.js';
 import { stopSpeech, spk } from '../ui/speech.js';
 import { toast } from '../ui/toast.js';
-import { keepUndoVisible, undoSlotHtml, undoneTagText } from '../ui/undoButton.js';
+import { keepUndoVisible, undoSlotHtml, undoneTagHtml } from '../ui/undoButton.js';
 import { cancelChunks, renderChunked, ensureChunk } from '../ui/chunks.js';
-import { markedTarget, intervalLabel, performUndo } from './cards.js';
-import { canUndo, gradeWithHistory, preview, pruneHistory } from '../srs/index.js';
+import { markedTarget, intervalLabel, performUndo, undoAvailable } from './cards.js';
+import { gradeWithHistory, preview, pruneHistory } from '../srs/index.js';
 import { parseKey } from '../srs/store.js';
 import { batchPosition, batchStatus, batchWarning, ffLearnedToday, markGraded, nextBatchSize, startBatch, waitingCount, BATCH_SIZE } from '../srs/learn.js';
 import { updateCounts, render, switchView } from '../nav.js';
@@ -85,7 +85,7 @@ function bindLearnStart(lang){const b=$('#ffstart');if(!b)return;
 const UNDONE_TAG='display:inline-block;font-size:12px;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:18px';
 
 function renderFFLearn(){const box=$('#fflist'),lang=state.fflang;box.className='';pruneHistory(now());
-  const undoHtml=undoSlotHtml('undo-ff',canUndo(now()),'ff'),put=html=>{box.innerHTML=html;$('#undo-ff').onclick=performUndo};
+  const undoHtml=undoSlotHtml('undo-ff',undoAvailable('ff'),'ff'),put=html=>{box.innerHTML=html;$('#undo-ff').onclick=performUndo};
   if(!state.ffbatch||state.ffbatch.lang!==lang){
     const left=nextBatchSize(lang,model.FF,state.ffstats,now());
     put(`<div class="done">${undoHtml}<p class="sub" style="font-size:20px">${esc(t('ff.learned_today',{n:num(ffLearnedToday(lang,new Date(now())))}))}</p>${left?'':waitingLine(lang)}${learnButton(lang)}</div>`);bindLearnStart(lang);return}
@@ -95,7 +95,7 @@ function renderFFLearn(){const box=$('#fflist'),lang=state.fflang;box.className=
     put(`<div class="done">${undoHtml}<h2>${esc(t('ff.batch_done'))}</h2>${waitingLine(lang)}${learnButton(lang)}</div>`);bindLearnStart(lang);return}
   const k=parseKey(state.ffcur),f=model.FF_BY_ID.get(k.wordId);if(!f){state.ffcur=null;renderFFLearn();return}
   const progress=`<div class="sub small" style="text-align:center;margin-bottom:14px">${undoHtml}${esc(t('ff.batch_progress',{b:num(state.ffbatch.b),i:num(batchPosition(state.ffbatch)),n:num(st.total)}))}</div>`;
-  const tag=state.ffUndone===state.ffcur?`<div><span style="${UNDONE_TAG}">${esc(undoneTagText())}</span></div>`:'';
+  const tag=state.ffUndone===state.ffcur?`<div><span style="${UNDONE_TAG}">${undoneTagHtml()}</span></div>`:'';
   put(`${progress}<div class="ff-card" data-ff-card="${f.id}" role="button" tabindex="0">${tag}${ffFace(f,lang,state.ffflipped,ffRateRow(state.ffprev))}</div>`);
   const card=$('[data-ff-card]');
   if(!state.ffflipped){card.onclick=flipFFCard;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flipFFCard()}};state.ffShownAt=state.ffShownAt||now()}

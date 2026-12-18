@@ -1,8 +1,7 @@
 import { state } from './state.js';
 import { model } from './data/instance.js';
 import { speak, stopSpeech } from './ui/speech.js';
-import { doFlip, performUndo, rate } from './views/cards.js';
-import { canUndo } from './srs/index.js';
+import { doFlip, performUndo, rate, undoAvailable } from './views/cards.js';
 import { isApple } from './ui/undoButton.js';
 import { renderRules, pickRule } from './views/rules.js';
 import { pairsKey } from './views/pairs.js';
@@ -18,7 +17,7 @@ function undoShortcut(e){
   const el=e.target,tag=el&&el.tagName;
   if(tag==='SELECT'||tag==='TEXTAREA'||el&&el.isContentEditable)return false;
   if(tag==='INPUT'&&el.type!=='checkbox'&&el.dataset.typed==='1')return false;
-  if(e.isComposing||!canUndo(Date.now()))return false;
+  if(e.isComposing||!undoAvailable(state.view==='ff'?'ff':'cards'))return false;
   e.preventDefault();
   if(!e.repeat)performUndo();
   return true}

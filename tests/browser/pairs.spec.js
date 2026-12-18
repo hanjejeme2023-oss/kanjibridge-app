@@ -31,6 +31,7 @@ test('Sound pairs: a mode inside the Sound rules tab; Rules mode is as before', 
     expect(await page.locator('#nav [data-v]').count(), 'no new top-level tab').toBe(5);
     await nav(page, 'rules');
     await expect(page.locator('#pairsmode button.on')).toHaveText(ja['pairs.rules_tab']);
+    await expect(page.locator('#pairsmode [role="group"]'), 'N2: the switch has a name').toHaveAttribute('aria-label', ja['pairs.mode_label']);
     await expect(page.locator('#rulebar')).toBeVisible();
     await expect(page.locator('#pairsbox')).toBeHidden();
     await expect(page.locator('#v-rules .tab-explain')).toHaveText(ja['rules.explain']);

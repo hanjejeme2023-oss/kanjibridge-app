@@ -58,7 +58,10 @@ test('Cards: grade, ↶ → the same card on its answer side, with the same four
     expect(await cardKey(page), 'the same card').toBe(first);
     await expect(page.locator('#cardbox .reveal'), 'answer side').toBeVisible();
     expect(await labels(page), 'the same four intervals').toEqual(iv);
-    await expect(page.locator('#cardbox .stage')).toContainText(`↶ ${ja['common.undone']}`);
+    await expect(page.locator('#cardbox .stage')).toContainText(ja['common.undone']);
+    // N1: the arrow of the tag is the button's own SVG icon, not the ↶ character (missing from some fonts).
+    await expect(page.locator('#cardbox .stage span:has(> svg)')).toHaveText(ja['common.undone']);
+    await expect(page.locator('#cardbox .stage')).not.toContainText('↶');
     await expect(page.locator('#cardbox .you'), 'no "You:", verdict or "No answer" line').toHaveCount(0);
     await expect(page.locator('#cardbox .reveal'), 'the Hard note is shown (counter below 5)').toContainText(ja['cards.hard_note']);
     expect(await snapshot(page), 'storage equals the state before the grade').toEqual(before);
@@ -113,6 +116,48 @@ test('Cards: greyed in practice and on the Already-known screen; enabled on the 
     await page.locator('[data-srs-act="known"]').count();
     await grade(page, '4');
     await expect(page.locator('#cardbox .done')).toBeVisible();
+  } finally { await app.close(); }
+});
+
+// S1 of the gate: the key uses the same check as the button.
+test('Cards: Ctrl+Z does nothing in practice and on the Already-known screen, where the button is greyed', async ({ browser }) => {
+  const app = await openApp(browser);
+  const { page } = app;
+  try {
+    await asPlatform(page, 'Win32');
+    const raw = (p) => p.evaluate(() => localStorage.getItem('kb_srs_undo'));
+    // The Already-known / Skip screen: two grades and one Skip are in the history.
+    for (let i = 0; i < 2; i += 1) { await flip(page); await grade(page, '4'); }
+    await page.locator('[data-srs-act="skip"]').click();
+    expect(await steps(page)).toHaveLength(3);
+    await page.locator('#srslink').click();
+    await expect(undoButton(page)).toBeDisabled();
+    await expect(page.locator('[data-srs-act="undo-skip"]')).toBeVisible();
+    const listStore = await snapshot(page), listHistory = await raw(page);
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('[data-srs-act="undo-skip"]'), 'still on the list').toBeVisible();
+    expect(await snapshot(page), 'card state and log unchanged').toEqual(listStore);
+    expect(await raw(page), 'history unchanged').toBe(listHistory);
+    await page.locator('[data-srs-act="back"]').click();
+    // Practice mode (from the completion screen).
+    while (await page.locator('#cardbox .stage').count()) { await flip(page); await grade(page, '4'); }
+    await expect(page.locator('#cardbox .done')).toBeVisible();
+    await page.locator('[data-srs-act="practice"]').first().click();
+    await expect(page.locator('#cardbox .stage')).toBeVisible();
+    await expect(undoButton(page)).toBeDisabled();
+    const practiceCard = await cardKey(page), practiceStore = await snapshot(page), practiceHistory = await raw(page);
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('[data-srs-act="end-practice"]'), 'still in practice').toBeVisible();
+    expect(await cardKey(page)).toBe(practiceCard);
+    expect(await snapshot(page), 'card state and log unchanged').toEqual(practiceStore);
+    expect(await raw(page), 'history unchanged').toBe(practiceHistory);
+    // Back on the completion screen the same key works again.
+    await page.locator('[data-srs-act="end-practice"]').click();
+    await expect(undoButton(page)).toBeEnabled();
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    const before = (await steps(page)).length;
+    await page.keyboard.press('Control+z');
+    expect((await steps(page)).length).toBe(before - 1);
   } finally { await app.close(); }
 });
 
@@ -241,7 +286,9 @@ test('Learn: grade, ↶ → the batch and its number as before; a graduation is 
     expect(await page.locator('[data-ff-card]').getAttribute('data-ff-card'), 'the same card').toBe(first);
     expect(await progressText(page), 'the batch number and position as before').toContain(fill(ja['ff.batch_progress'], { b: 1, i: 1, n: 10 }));
     await expect(page.locator('#fflist .back-line'), 'the answer side').toBeVisible();
-    await expect(page.locator('#fflist')).toContainText(`↶ ${ja['common.undone']}`);
+    await expect(page.locator('#fflist')).toContainText(ja['common.undone']);
+    await expect(page.locator('#fflist span:has(> svg)')).toHaveText(ja['common.undone']);
+    await expect(page.locator('#fflist')).not.toContainText('↶');
     expect(await snapshot(page)).toEqual(before);
     expect((await stored(page, 'kb_fsrs_zh')) ?? {}).toEqual({});
     await expect(page.locator('#undo-ff')).toBeDisabled();

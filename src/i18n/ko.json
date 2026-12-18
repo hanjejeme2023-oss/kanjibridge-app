@@ -112,6 +112,7 @@
   "pairs.direction": "{from} → {to}",
   "pairs.dir_mixed": "섞기",
   "pairs.direction_label": "문제 방향",
+  "pairs.mode_label": "모드",
   "pairs.round_done": "이번 회차 완료",
   "pairs.next_round": "{n}개 더",
   "tone.zh_1": "1성",

@@ -709,3 +709,9 @@ Next: a fresh Claude Code session re-runs the Stage 3 gate (PC plugged in; full 
 5. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
 Next: Owner tests the preview with the checklist, merges PR #3, then opens production on the phone to confirm the real upgrade
+
+## 2026-12-18 — Claude Code (gate follow-up, N4) — from 937034a
+
+From "Stage 3.1 build log", "Step 5 and D67" (resolved by D69; the same text is kept in Open note 36):
+
+- **Open question (for the end):** typed **without spaces and without tone marks** (`beiou` for `běiōu`, `xian` for `xī'ān`): the verdict says Correct (the judge compares whole strings) but the "You: …" difference marks the word as different, because one typed chunk is compared with two answer syllables. This was already so for words with an apostrophe and is not changed by D67. A possible fix: when the typed text and the answer are equal as whole strings, mark every syllable correct. It would change the Cards display for those inputs, so it needs the owner's yes.

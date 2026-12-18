@@ -95,6 +95,13 @@ function restoreFF(key, row) {
   return stats;
 }
 
+// A write that storage refused (§4.3): warn, drop the stale cache, and tell undo() to keep the history unchanged.
+function failed(step, why) {
+  console.warn(`kanjibridge: undo of ${step.k} skipped, ${why}; the history is unchanged`);
+  resetStoreCache();
+  return { failed: true };
+}
+
 // ---------- the three steps ----------
 
 // §4.2: grade() with its history step. `clickedAt` is the real time of the click (the study day of the step); `now` is the
@@ -157,12 +164,15 @@ function undoGrade(step) {
     const listening = getCard(lKey);
     if (listening && (listening[3] !== 0 || listening[4] !== 0 || listening[7] !== 0)) return false;
   }
-  try {
-    if (step.p === null) deleteCard(step.k); else putCard(step.k, step.p);
-  } catch {
-    return false;
+  // N3: a card write that storage refuses leaves the history as it is (the caller changes nothing more); nothing is half done.
+  const written = (() => {
+    try { return step.p === null ? deleteCard(step.k) : putCard(step.k, step.p); } catch { return false; }
+  })();
+  if (!written) return failed(step, 'the card could not be written');
+  if (step.l && !deleteCard(lKey)) {
+    putCard(step.k, step.a); // put the grade back: a card restored without its listening card removed would be a hole
+    return failed(step, 'the listening card could not be removed');
   }
-  if (step.l) deleteCard(lKey);
   if (step.m) removeLogEntry(step.m, step.e);
   const stats = step.ff ? restoreFF(step.k, step.ff.row) : null;
   clearEstimateCache();
@@ -185,6 +195,7 @@ export function undo(now) {
     let done = null;
     if (step.t === 'g') {
       const result = undoGrade(step);
+      if (result && result.failed) return null; // storage refused a write: the history stays as it was
       if (!result) { S.remove(KEYS.undo); return null; }
       done = { type: 'grade', key: step.k, step, stats: result.stats, batch: step.ff ? step.ff.b : null };
     } else if (step.t === 'k') {

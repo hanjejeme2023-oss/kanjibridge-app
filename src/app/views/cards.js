@@ -11,7 +11,7 @@ import { jr, kr } from '../lib/word.js';
 import { ruleTags } from '../ui/ruleTags.js';
 import { langName, onVoicesChange, pickVoice, speak, stopSpeech, spk } from '../ui/speech.js';
 import { hideToast, toast, toastAction } from '../ui/toast.js';
-import { keepUndoVisible, setUndoButton, undoSlotHtml, undoneTagText } from '../ui/undoButton.js';
+import { keepUndoVisible, setUndoButton, undoSlotHtml, undoneTagHtml } from '../ui/undoButton.js';
 import { ffFace } from './ff.js';
 import { clearUnknown } from './read.js';
 import { render, switchView, updateCounts } from '../nav.js';
@@ -130,6 +130,8 @@ function renderListsLink(){const link=$('#srslink');if(!link)return;const text=l
 // Stage 3.1 (D59): the undo button is always there; greyed when there is nothing to undo, in practice and in the lists.
 let undoTimer=null;
 function undoEnabled(){return state.screen!=='practice'&&state.screen!=='lists'&&canUndo(now())}
+// The one check of the button and of ⌘Z / Ctrl+Z (S1 of the gate): Learn ('ff') has no practice or lists screen.
+function undoAvailable(place){return place==='ff'?canUndo(now()):undoEnabled()}
 function renderUndo(){setUndoButton('undo-cards',undoEnabled());
   // At 04:00 the history of the day ends: grey the button then, also when nobody touches the page.
   clearTimeout(undoTimer);undoTimer=setTimeout(()=>{if(state.view==='cards')renderUndo()},Math.max(1000,nextDayStart(now())-now()+500))}
@@ -158,10 +160,10 @@ function cardExample(w,lang){const x=model.EXAMPLES.get(`${w.id}:${lang}:card`);
 
 function cardExamples(w,showVi,showZh){const rows=[showZh?cardExample(w,'zh'):'',showVi?cardExample(w,'vi'):''].filter(Boolean);return rows.length?`<div class="examples">${rows.join('')}</div>`:''}
 
-function cardTag(item){const undone=state.undone===item.key&&state.screen==='cards'?[undoneTagText()]:[];
+function cardTag(item){const undone=state.undone===item.key&&state.screen==='cards'?[undoneTagHtml()]:[];
   const tags=[item.type==='l'?t('cards.listen_tag',{lang:langName(item.lang)}):'',state.screen==='practice'?t('cards.practice_tag'):''].filter(Boolean);
-  const all=undone.concat(tags.length||state.target!=='both'?tags:[t('cards.lang_tag',{lang:langName(item.lang)})]);
-  return all.length?`<div>${all.map(text=>`<span style="${ST.tag}">${esc(text)}</span>`).join(' ')}</div>`:''}
+  const all=undone.concat((tags.length||state.target!=='both'?tags:[t('cards.lang_tag',{lang:langName(item.lang)})]).map(esc));
+  return all.length?`<div>${all.map(html=>`<span style="${ST.tag}">${html}</span>`).join(' ')}</div>`:''}
 
 function frontHead(w){return `<div class="giant han">${esc(w.j)}</div>
     ${w.h!==w.j?`<div class="alt">${esc(t('cards.korean_hanja',{h:w.h}))}</div>`:''}
@@ -398,4 +400,4 @@ $$('#target button').forEach(b=>{b.onclick=()=>{state.target=state.targetRaw=b.d
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.view==='cards'&&dayKey(now())!==state.day)refreshCards()});
 }
 
-export { diffHtml, performUndo, DAY, localDay, customWords, deck, topStat, markedTarget, cardExample, cardExamples, renderCards, ivLabel, intervalLabel, doFlip, rate, initCards, cardsCount, refreshCards };
+export { diffHtml, performUndo, undoAvailable, DAY, localDay, customWords, deck, topStat, markedTarget, cardExample, cardExamples, renderCards, ivLabel, intervalLabel, doFlip, rate, initCards, cardsCount, refreshCards };

@@ -207,7 +207,7 @@ export function syncPairsMode(rerender) {
     section.appendChild(box);
   }
   const mode = state.pairsMode === 'pairs' ? 'pairs' : 'rules';
-  bar.innerHTML = `<div class="seg" role="group">${[['rules', t('pairs.rules_tab')], ['pairs', t('pairs.title')]].map(([value, text]) => `<button type="button" data-p="${value}" class="${value === mode ? 'on' : ''}" aria-pressed="${value === mode}">${esc(text)}</button>`).join('')}</div>`;
+  bar.innerHTML = `<div class="seg" role="group" aria-label="${esc(t('pairs.mode_label'))}">${[['rules', t('pairs.rules_tab')], ['pairs', t('pairs.title')]].map(([value, text]) => `<button type="button" data-p="${value}" class="${value === mode ? 'on' : ''}" aria-pressed="${value === mode}">${esc(text)}</button>`).join('')}</div>`;
   $$('#pairsmode button').forEach((b) => { b.onclick = () => { if (state.pairsMode === b.dataset.p) return; stopSpeech(); state.pairsMode = b.dataset.p; rerender(); if (b.dataset.p === 'pairs') playSide(memory.phase); }; });
   const explain = section.querySelector('.tab-explain');
   // The marker follows the mode, so that a language switch fills the right line.

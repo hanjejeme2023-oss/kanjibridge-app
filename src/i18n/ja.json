@@ -112,6 +112,7 @@
   "pairs.direction": "{from} → {to}",
   "pairs.dir_mixed": "まぜる",
   "pairs.direction_label": "出題の向き",
+  "pairs.mode_label": "モード",
   "pairs.round_done": "この回は完了",
   "pairs.next_round": "あと{n}語",
   "tone.zh_1": "1声",

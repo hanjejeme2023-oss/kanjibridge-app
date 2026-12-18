@@ -2,7 +2,8 @@
 import { t } from '../../i18n/index.js';
 import { $, esc } from '../dom.js';
 
-const UNDO_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+const undoSvg = (size, style = '') => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${style ? ` style="${style}"` : ''}><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>`;
+const UNDO_SVG = undoSvg(18);
 
 // Apple devices (Mac, iPad, iPhone) use ⌘Z, the others Ctrl+Z. Read at the call time.
 export const isApple = () => /Mac|iPhone|iPad|iPod/i.test(navigator.platform || '') || /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
@@ -32,8 +33,9 @@ export function setUndoButton(id, enabled) {
   button.setAttribute('aria-label', title);
 }
 
-// "↶ Undone": the tag above the word of a card brought back by ↶ (the app puts "↶ " before the string).
-export const undoneTagText = () => `↶ ${t('common.undone')}`;
+// "↶ Undone": the tag above the word of a card brought back by ↶. The arrow is the button's own icon, scaled to the tag text
+// (N1 of the gate: the ↶ character is missing from some fonts). Returns markup; the string is escaped here.
+export const undoneTagHtml = () => `${undoSvg(12, 'vertical-align:-2px;margin-right:4px')}${esc(t('common.undone'))}`;
 
 // §4.6 scroll rule: if the button is under the sticky header, scroll up just enough to show it 8 px below the header.
 // It never scrolls down.

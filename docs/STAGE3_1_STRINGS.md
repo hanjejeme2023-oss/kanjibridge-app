@@ -4,7 +4,7 @@ Claude (architect), 2026-12-16. Companion to `docs/STAGE3_1_SPEC.md`. The builde
 
 **Status: APPROVED (owner, 2026-12-18, "all recommendations").** Every row marked ★ is approved as written; ★ stays in the tables only as the record of what was reviewed. The screenshots are in `<home>\kb-stage3-1-shots\` (legend in `README.txt`; `<name>-<lang>-<width>.png`).
 
-**Counts:** the catalog has **175** keys today. Stage 3.1 **adds 10**, changes 0 and removes 0, so **185** keys after Stage 3.1. Spec Q5 = (a) (D63): Sound pairs is a mode inside Sound rules, so `overview.views_heading` does not change.
+**Counts:** the catalog has **175** keys today. Stage 3.1 **adds 11** (10 in the spec, plus `pairs.mode_label` added by the owner's gate follow-up of 2026-12-18), changes 0 and removes 0, so **186** keys after Stage 3.1. Spec Q5 = (a) (D63): Sound pairs is a mode inside Sound rules, so `overview.views_heading` does not change.
 
 **Style:** as `docs/STAGE3_STRINGS.md`: en sentence case, no full stop on labels; ja plain style; `{name}` = a value the app inserts, kept in every language.
 
@@ -32,6 +32,7 @@ Claude (architect), 2026-12-16. Companion to `docs/STAGE3_1_SPEC.md`. The builde
 | ★ | `pairs.direction` | {from} → {to} | {from} → {to} | {from} → {to} | `{from}`, `{to}` = `lang.short_vi` / `lang.short_zh` | `pairs-a-front-*` |
 | ★ | `pairs.dir_mixed` | まぜる | Mixed | 섞기 | third direction button. Not まとめて: that word means the Cards mode of D35 | `pairs-a-front-*` |
 | ★ | `pairs.direction_label` | 出題の向き | Direction | 문제 방향 | `aria-label` of the three buttons; not shown | |
+| ★ | `pairs.mode_label` | モード | Mode | 모드 | `aria-label` of the Rules / Sound pairs switch; not shown. Added at the gate follow-up (owner, 2026-12-18, N2) | |
 | ★ | `pairs.round_done` | この回は完了 | Round done | 이번 회차 완료 | end of a round | `pairs-a-done-*` |
 | ★ | `pairs.next_round` | あと{n}語 | {n} more words | {n}개 더 | button at the end of a round; `{n}` = 20 (or fewer). Worded like "5 more new cards" | `pairs-a-done-*` |
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { at, DAY, MIN, seed, setup, wid } from './fixture.js';
 import { snapshot, stepsOf } from './undo-helpers.js';
 import {
@@ -209,6 +209,22 @@ describe('undo: safety (§4.3)', () => {
     expect(getCard(rk(2))).not.toBeNull();
     expect(env.storage.getItem('kb_srs_undo')).toBeNull(); // never a history with a hole
     expect(canUndo(NOW)).toBe(false);
+  });
+
+  it('N3: a card write that storage refuses keeps the history unchanged and warns; the next try works', () => {
+    g(rk(1), GOOD);
+    const history = env.storage.getItem('kb_srs_undo'), after = snapshot(env.storage);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    env.storage.fail = (key) => key === 'kb_fsrs_vi';
+    expect(undo(NOW)).toBeNull();
+    env.storage.fail = null;
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+    expect(env.storage.getItem('kb_srs_undo'), 'history unchanged').toBe(history);
+    expect(snapshot(env.storage), 'cards and log unchanged').toEqual(after);
+    expect(canUndo(NOW)).toBe(true);
+    expect(undo(NOW)).toMatchObject({ type: 'grade', key: rk(1) });
+    expect(getCard(rk(1))).toBeNull();
   });
 
   it('a log write that was dropped leaves a step without a log entry; undo still restores the card', () => {

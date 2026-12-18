@@ -13,7 +13,7 @@ import { stage31Rows } from './lib/stage3-1-strings.js';
 const PENDING_STAGE3_KEYS = [];
 const stage3 = Object.fromEntries(Object.entries(stage3Rows()).filter(([key]) => !PENDING_STAGE3_KEYS.includes(key)));
 
-// Stage 3.1 rows of docs/STAGE3_1_STRINGS.md (10 new keys, approved 2026-12-18). Empty since step 6; the gate checks that it stays empty.
+// Stage 3.1 rows of docs/STAGE3_1_STRINGS.md (11 new keys: 10 approved 2026-12-18, `pairs.mode_label` added at the gate follow-up). Empty since step 6; the gate checks that it stays empty.
 const PENDING_STAGE31_KEYS = [];
 const stage31 = Object.fromEntries(Object.entries(stage31Rows()).filter(([key]) => !PENDING_STAGE31_KEYS.includes(key)));
 
@@ -37,7 +37,7 @@ describe('locale catalogs', () => {
     const keys = Object.keys(catalogs.en);
     const pendingNew = PENDING_STAGE3_KEYS.filter(key => !Object.hasOwn(catalogs.en, key) && !['ff.mode_cards', 'ff.rate_miss', 'ff.rate_ok'].includes(key)).length;
     const pendingRemoved = PENDING_STAGE3_KEYS.filter(key => ['ff.rate_miss', 'ff.rate_ok'].includes(key)).length;
-    expect(Object.keys(stage31Rows())).toHaveLength(10);
+    expect(Object.keys(stage31Rows())).toHaveLength(11);
     expect(keys).toHaveLength(175 - pendingNew + pendingRemoved + Object.keys(stage31).length);
     for (const [code, values] of Object.entries(catalogs)) {
       const file = `src/i18n/${code}.json`;
