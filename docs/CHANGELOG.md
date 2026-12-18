@@ -6,7 +6,7 @@ One entry per session, newest first. Each entry gives the date, the author and w
 
 - Built on branch `stage3-1` from the final spec (D59–D67): undo engine (`src/app/srs/undo.js`, history `kb_srs_undo`) and the ↶ button with ⌘Z / Ctrl+Z in Cards and False friends Learn; Reset clears the history; typed-answer fix D67 (`syllables()` in `diff.js`); Sound pairs as a mode of the Sound rules tab (`src/app/views/pairs.js`, `src/app/lib/pairs.js`, `kb_pairs_dir`); 10 + 8 new strings in en/ja/ko.
 - Tests: 27 undo unit tests, `diff`, `pairs` and strings unit tests (279 unit tests in all); browser: `undo.spec.js` (17), `pairs.spec.js` (11), review screenshots `stage3-1-shots.spec.js`. Parity: storage key `kb_srs_undo` in N10 and the switch normalisation N13; the test servers' ports can be set with `KB_PREVIEW_PORT` / `KB_BASELINE_PORT` (defaults unchanged).
-- HANDOFF: build log with the builder's decisions, Open notes 36–37 (two questions for the owner). The full `npm test` and the gate are still to do.
+- HANDOFF: build log with the builder's decisions, Open notes 36–37 (two questions for the owner). The full `npm test` passed (187 browser tests); the gate is still to do.
 
 ## 2026-12-16 — Claude — Stage 3.1 specification drafted
 

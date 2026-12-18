@@ -46,6 +46,8 @@ The owner answered the spec's questions on 2026-12-18 ("all recommendations"): D
 
 **D68 and D69 (after the owner's answers of 2026-12-18): done.** D68 = N13 as built, recorded. D69: `diffHtml` in `src/app/views/cards.js` asks the judge; when the verdict is Correct, all typed chunks get the correct style and nothing in the answer is bold (Cards and Sound pairs). `pairs.spec.js` now has 13 tests (two new D69 tests: `beiou`, `pingan`, `keai` in Cards; `gongren`-style input in Sound pairs, and a wrong answer still marks a syllable). Parity does not compare the Cards view, so it is unaffected.
 
+**Full `npm test` (2026-12-18, after D68 and D69, commit `659a353`): all green.** Data check; unit 279 passed (26 files); build tests 4 passed; browser 187 passed in 13.5 minutes (this Mac, ports 4401 / 4402, the other Claude Code session idle by the owner's word). The new browser tests (`undo.spec.js` 17, `pairs.spec.js` 13, `stage3-1-shots.spec.js` 6) take about 2 minutes together, inside the 6-minute CI budget. Not run here: CI itself (the owner opens the PR).
+
 ## Stage 3.1 (2026-12-16)
 
 **Stage 3.1 spec drafted; next: owner answers → builder** (Claude, 2026-12-16, branch `stage3-1` from `95c640f`). Docs only. D55–D58 (owner) are in `docs/DECISIONS.md`. The draft is `docs/STAGE3_1_SPEC.md` (undo and Sound pairs), the new wording `docs/STAGE3_1_STRINGS.md` (all ★). The owner answers the 8 questions of spec §15 and the ★ strings, with the mock screenshots in `<home>\kb-stage3-1-shots\` (`README.txt` explains each file). Then the architect marks the spec FINAL and the builder follows its §12. Trials ran in `<home>\kb-stage3-1-scratch\` (not part of the repository).
@@ -506,4 +508,4 @@ Still open from Stage 3 (no record here that they are done):
 5. **Claude:** Stage 3 §14 item 13 (production equals a local build of the merge commit `95c640f`; CI and "Cloudflare Pages" green).
 6. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
-Next: Owner answers docs/STAGE3_1_SPEC.md §15 and the ★ strings, then the builder starts Stage 3.1
+Next: a fresh Claude Code session runs the Stage 3.1 gate; owner opens a PR from stage3-1 so CI runs
