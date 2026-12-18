@@ -12,6 +12,18 @@ Read `PROMPT.md` first, then this file. Do **one** assignment for your role. The
 
 **Archive rule:** text removed from this file is moved **verbatim** to `docs/HANDOFF_ARCHIVE.md` **in the same commit**, under a heading with the date, the author and the commit it was taken from. Nothing is reworded on the way. Never drop an open problem, a note for a later stage or a rule that is still valid. Those stay here until they are done.
 
+## Stage 3.1 build log (Claude Code, builder; started 2026-12-18, branch `stage3-1`)
+
+The owner answered the spec's questions on 2026-12-18 ("all recommendations"): D59–D67 are in `docs/DECISIONS.md`, the spec is FINAL, the strings are approved (185 keys; Q5 = (a), so `overview.views_heading` does not change).
+
+**Decisions made by the builder under spec §13 (no visible effect):**
+- **Ports.** The test servers' ports can be set with `KB_PREVIEW_PORT` and `KB_BASELINE_PORT` (`tests/browser/lib/ports.js`; `playwright.config.js`, parity, i18n, site and baseline tests read them). The defaults stay 4173 / 4174, so CI is unchanged. This session uses 4401 / 4402.
+- **Undo module API.** `src/app/srs/undo.js` exports `gradeWithHistory`, `knownWithHistory`, `skipWithHistory`, `undo`, `canUndo`, `pruneHistory`, `removeStep`, `lastStep` (re-exported by `srs/index.js`). `gradeWithHistory(key, rating, { now, duration, clickedAt, ff })`: `now` = the time the answer was shown (FSRS and the log), `clickedAt` = the real click time (the study day of the step). With `ff: { batch }` it also writes the Learn miss / ok counts (`kb_ffcard`) and keeps the batch as it was before. `grade()` additionally returns `prev`, `next` and `log` (`{ month, entry }` or null).
+- **Store.** `appendLogEntry()` returns `{ month, entry }`; `appendLog()` still returns a boolean. New `deleteCard()` and `removeLogEntry()`.
+- **Test helper.** `tests/unit/srs/undo-helpers.js` compares all stored keys except `kb_srs_undo` and `kb_revkeys`; an empty `[]` or `{}` counts as absent (the two harmless differences of spec §3.1).
+
+**Steps 1–2 (engine, Reset, parity storage): done.** `deleteCard`, `removeLogEntry`, `grade()` returns its entry, `src/app/srs/undo.js`, `kb_srs_undo` in `resetSrs`, in the parity N10 key list and in the odd-storage test keys. 27 new unit tests (`undo.test.js`, `undo-tokyo.test.js`): every row of spec §3.1, Already know / Skip, toast removal, stale known step, someone-else changes, unwritable history, Reset, the 04:00 rule in two time zones, 42 undos after a cache reset across a UTC month boundary. `npm run test:unit`: 259 passed. Touched browser test: `odd-storage.spec.js` 8 passed (on ports 4401 / 4402).
+
 ## Stage 3.1 (2026-12-16)
 
 **Stage 3.1 spec drafted; next: owner answers → builder** (Claude, 2026-12-16, branch `stage3-1` from `95c640f`). Docs only. D55–D58 (owner) are in `docs/DECISIONS.md`. The draft is `docs/STAGE3_1_SPEC.md` (undo and Sound pairs), the new wording `docs/STAGE3_1_STRINGS.md` (all ★). The owner answers the 8 questions of spec §15 and the ★ strings, with the mock screenshots in `<home>\kb-stage3-1-shots\` (`README.txt` explains each file). Then the architect marks the spec FINAL and the builder follows its §12. Trials ran in `<home>\kb-stage3-1-scratch\` (not part of the repository).

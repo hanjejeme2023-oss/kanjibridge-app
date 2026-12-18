@@ -1,6 +1,6 @@
 // FSRS scheduling (docs/STAGE3_SPEC.md §4). Pure: no DOM access, the time is passed in.
 import { createEmptyCard, fsrs, FSRSVersion, generatorParameters, Rating, State } from 'ts-fsrs';
-import { appendLog, fromArray, getCard, parseKey, putCard, toArray } from './store.js';
+import { appendLogEntry, fromArray, getCard, parseKey, putCard, toArray } from './store.js';
 import { listeningOn, retention } from './config.js';
 import { nextDayStart } from './day.js';
 
@@ -66,10 +66,12 @@ export function grade(key, rating, { now, duration = 0 } = {}) {
     const lKey = `${k.wordId}:${k.lang}:l`;
     if (!getCard(lKey)) listening = [lKey, toArray(createEmptyCard(new Date(nextDayStart(at))))];
   }
-  putCard(key, toArray(card, born));
+  const next = toArray(card, born);
+  putCard(key, next);
   if (listening) putCard(listening[0], listening[1]);
-  appendLog(key, rating, at.getTime(), duration);
-  return { card, intervalMs: card.due.getTime() - at.getTime(), born: !!listening };
+  const logged = appendLogEntry(key, rating, at.getTime(), duration);
+  // `prev`, `next` and `log` are what Stage 3.1 undo needs; `log` is null when the log write was dropped.
+  return { card, intervalMs: card.due.getTime() - at.getTime(), born: !!listening, prev: stored ? stored.slice() : null, next, log: logged };
 }
 
 // §4.2 preview: the four next intervals in ms ([Again, Hard, Good, Easy]), without writing.

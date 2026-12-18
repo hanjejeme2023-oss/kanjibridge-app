@@ -3,16 +3,17 @@ import { expect, test } from '@playwright/test';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { isAbortedFontError } from './console-errors.js';
+import { BASELINE_ORIGIN, PREVIEW_ORIGIN } from './ports.js';
 
 const require = createRequire(import.meta.url);
 const playwrightCoreDirectory = path.dirname(require.resolve('playwright-core'));
 const { PNG } = require(path.join(playwrightCoreDirectory, 'lib/utilsBundle.js'));
 
-const BASELINE_URL = 'http://127.0.0.1:4174/index.html';
-const NEW_URL = 'http://127.0.0.1:4173/app/?lang=ja';
+const BASELINE_URL = `${BASELINE_ORIGIN}/index.html`;
+const NEW_URL = `${PREVIEW_ORIGIN}/app/?lang=ja`;
 const FIXED_TIME = '2026-11-24T10:00:00+09:00';
-// Stage 3 N10 (docs/STAGE3_SPEC.md §13.3): the new learning-system keys of §3.2 and kb_newtoday.
-const N10_KEYS = /^(?:kb_fsrs_(?:zh|vi)|kb_revkeys|kb_revlog_\d{4}-\d{2}|kb_srs_(?:known|day|cfg|ui|meta)|kb_newtoday)$/;
+// Stage 3 N10 (docs/STAGE3_SPEC.md §13.3): the new learning-system keys of §3.2 and kb_newtoday; Stage 3.1 adds kb_srs_undo.
+const N10_KEYS = /^(?:kb_fsrs_(?:zh|vi)|kb_revkeys|kb_revlog_\d{4}-\d{2}|kb_srs_(?:known|day|cfg|ui|meta|undo)|kb_newtoday)$/;
 
 function initScript({ seed, speech = 'voices', storage = {}, storageUnavailable = false }) {
   let randomState = seed >>> 0;

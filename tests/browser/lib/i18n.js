@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { buildModel } from '../../../src/app/data/model.js';
 import { isAbortedFontError } from './console-errors.js';
+import { PREVIEW_ORIGIN } from './ports.js';
 
 export const catalogs = Object.fromEntries(fs.readdirSync('src/i18n').filter(file => file.endsWith('.json')).sort().map(file => [file.slice(0, -5), JSON.parse(fs.readFileSync(`src/i18n/${file}`, 'utf8'))]));
 const sandbox = { window: {} };
@@ -72,7 +73,7 @@ export async function openApp(browser, { locale = 'ja-JP', code, storage = {}, s
     page.on('pageerror', error => record.pageErrors.push(String(error)));
     page.on('console', message => { if (message.type() === 'error' && !isAbortedFontError(message, record.aborted)) record.errors.push({ text: message.text(), url: message.location().url }); });
     await page.clock.setFixedTime(new Date('2026-11-24T10:00:00+09:00'));
-    await page.goto(`http://127.0.0.1:4173/app/${query ?? (code ? `?lang=${code}` : '')}`, { waitUntil: 'load' });
+    await page.goto(`${PREVIEW_ORIGIN}/app/${query ?? (code ? `?lang=${code}` : '')}`, { waitUntil: 'load' });
     await page.locator('#cardbox .stage, #cardbox .done').waitFor();
     await page.evaluate(() => document.fonts.ready);
     await quiet(page);

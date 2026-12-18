@@ -7,6 +7,7 @@ export { grade, preview, retrievability, stability, memory } from './scheduler.j
 export { todayQueue, togetherQueue } from './queue.js';
 export { newPerDay, setNewPerDay, listeningOn, setListening } from './config.js';
 export { markKnown, restoreKnown, knownList, skipToday, undoSkip, skippedList, addExtraNew } from './today.js';
+export { gradeWithHistory, knownWithHistory, skipWithHistory, undo, canUndo, pruneHistory, removeStep, lastStep } from './undo.js';
 export { dayKey } from './day.js';
 export { lastStudied } from './store.js';
 

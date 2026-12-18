@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 import { SITE_ORIGIN } from '../../vite.config.js';
 import { overviewPath, readLocales } from '../../vite/i18n-html.js';
 
-const host = 'http://127.0.0.1:4173';
+import { PREVIEW_ORIGIN } from './lib/ports.js';
+
+const host = PREVIEW_ORIGIN;
 const catalogs = readLocales();
 const views = ['cards', 'rules', 'ff', 'read', 'glyph'];
 const notices = ['/app/NOTICE.md', '/app/LICENSE-DATA', '/app/DATA-LICENSE.md'];

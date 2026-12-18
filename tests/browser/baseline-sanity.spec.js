@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { BASELINE_ORIGIN } from './lib/ports.js';
 
 test('the imported app v2 gate harness passes', async ({ page }) => {
   await page.route('**/*', async (route) => {
@@ -6,7 +7,7 @@ test('the imported app v2 gate harness passes', async ({ page }) => {
     if (host !== '127.0.0.1') await route.abort();
     else await route.continue();
   });
-  await page.goto('http://127.0.0.1:4174/harness.html');
+  await page.goto(`${BASELINE_ORIGIN}/harness.html`);
   await expect(page).toHaveTitle('HARNESS DONE', { timeout: 170_000 });
   const output = JSON.parse(await page.locator('#harness-out').textContent());
   expect(output.errors).toEqual([]);

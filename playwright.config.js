@@ -1,4 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
+import { BASELINE_PORT, PREVIEW_PORT } from './tests/browser/lib/ports.js';
+
+// CI uses 4173 and 4174. KB_PREVIEW_PORT / KB_BASELINE_PORT move them (a second session on the same PC).
+const previewCommand = PREVIEW_PORT === 4173 ? 'npm run preview' : `npx vite preview --host 127.0.0.1 --port ${PREVIEW_PORT} --strictPort`;
 
 export default defineConfig({
   testDir: './tests/browser',
@@ -16,14 +20,14 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
-      command: 'npm run preview',
-      url: 'http://127.0.0.1:4173/',
+      command: previewCommand,
+      url: `http://127.0.0.1:${PREVIEW_PORT}/`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
     {
-      command: 'node tests/browser/lib/serve-baseline.mjs --port 4174',
-      url: 'http://127.0.0.1:4174/index.html',
+      command: `node tests/browser/lib/serve-baseline.mjs --port ${BASELINE_PORT}`,
+      url: `http://127.0.0.1:${BASELINE_PORT}/index.html`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
