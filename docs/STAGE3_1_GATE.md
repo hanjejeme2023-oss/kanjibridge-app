@@ -48,3 +48,27 @@ None.
 ## What was not checked
 
 The full `npm test` was not run here (instruction); CI ran it. Production and the Cloudflare preview were not opened by this review. The "mock screenshots" of the spec are not on this machine, so the match with them was judged from the spec text. The glyph problem in N1 depends on the device and must be looked at by the owner.
+
+## Follow-up fixes (owner decision: fix before the merge, same PR #4)
+
+Commit `ba9d04c` on `stage3-1`. Checked by the same reviewer; the changes touch only what the owner listed.
+
+| Finding | Fix | Evidence |
+|---|---|---|
+| S1 | `undoAvailable(place)` in `src/app/views/cards.js` is now the one check: the ↶ button, the Learn button (`ff.js`) and the keyboard shortcut (`keyboard.js`, `undoShortcut`) all call it. Practice mode and the Already-known screen are covered; Learn has neither. | New browser test `undo.spec.js` "Ctrl+Z does nothing in practice and on the Already-known screen": on both screens Ctrl+Z leaves the card, the stored records, the log and `kb_srs_undo` unchanged, and the key works again on the completion screen. The test fails with the old shortcut check (checked by putting it back temporarily) and passes with the fix. |
+| N1 | The "Undone" tag now draws the button's own SVG (12 px, `undoneTagHtml()` in `undoButton.js`) in Cards and Learn; the ↶ character is gone from the tag. | Browser tests check the SVG and that no `↶` character is in the text. Regenerated screenshot (ko 1280, after ↶): the arrow is clean and sits level with the text. |
+| N2 | New key `pairs.mode_label` (ja モード, en Mode, ko 모드) is the `aria-label` of the Rules / Sound pairs switch. Added to `docs/STAGE3_1_STRINGS.md` (11 new keys, 186 in all) and to the string test. | `pairs.spec.js` checks the `aria-label`; the i18n unit test and `i18n.spec.js` pass. |
+| N3 | `undoGrade` checks the result of the card write. If storage refuses it (or the listening-card removal), it warns with `console.warn`, puts the cache right, and `undo()` returns null with `kb_srs_undo` untouched. | New unit test in `undo.test.js`: history, cards and log are unchanged, one warning, and the next undo works. |
+| N4 | The resolved "Open question" bullet is removed from the Step 5 text of `docs/HANDOFF.md` and moved verbatim to `docs/HANDOFF_ARCHIVE.md`. Open note 36 keeps the same text. | `git diff` of the two docs. |
+
+### Results
+
+| Check | Result |
+|---|---|
+| `npm run test:unit` | PASS: 26 files, 280 tests |
+| `npm run build` | PASS |
+| Browser specs `undo`, `pairs`, `parity`, `cards`, `i18n`, `stage3-1-shots` (ports 4450 and 4451, one worker) | PASS: 144 passed in 9.3 min |
+| Full local `npm test` | not run (owner's instruction); CI ran it |
+| CI, PR #4, commit `ba9d04c` | PASS: `build-and-test` 22 min 26 s, Cloudflare Pages passed |
+
+Verdict stays **PASS**; no open SHOULD-FIX or NIT remains. The PR is not merged.
