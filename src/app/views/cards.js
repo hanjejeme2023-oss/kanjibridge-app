@@ -396,4 +396,4 @@ $$('#target button').forEach(b=>{b.onclick=()=>{state.target=state.targetRaw=b.d
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.view==='cards'&&dayKey(now())!==state.day)refreshCards()});
 }
 
-export { performUndo, DAY, localDay, customWords, deck, topStat, markedTarget, cardExample, cardExamples, renderCards, ivLabel, intervalLabel, doFlip, rate, initCards, cardsCount, refreshCards };
+export { diffHtml, performUndo, DAY, localDay, customWords, deck, topStat, markedTarget, cardExample, cardExamples, renderCards, ivLabel, intervalLabel, doFlip, rate, initCards, cardsCount, refreshCards };

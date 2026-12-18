@@ -9,10 +9,13 @@ import { kr } from '../lib/word.js';
 import { beginTableTest, tableTestCell, bindTableTests } from '../ui/tableTest.js';
 import { speak, stopSpeech, spk } from '../ui/speech.js';
 import { updateCounts } from '../nav.js';
+import { renderPairs, syncPairsMode } from './pairs.js';
 
 function saveRuleResult(key,lang,value){const row=state.ruleResults[key]||{};row[lang]=value;state.ruleResults[key]=row;S.set('kb_ruletest',state.ruleResults)}
 
 function renderRules(preserve=false){
+  // Stage 3.1 (D63): the switch Rules | Sound pairs. In Rules mode everything below is as before.
+  if(syncPairsMode(()=>{renderRules();updateCounts()})==='pairs'){renderPairs();return}
   beginTableTest();
   $('#rulebar').innerHTML=model.RULES.map(r=>{const d=(state.rprog[r.id]||[]).length;
     return `<button class="${r.id===state.ruleSel?'on':''}" data-id="${r.id}"><div class="r"><span class="ko">${r.kr}</span> → ${r.vi.map(v=>'-'+v).join('/')}</div><div class="p">${d}/${r.ex.length}</div></button>`}).join('');
@@ -61,6 +64,7 @@ function newQuiz(r){
 
 function initRules(){
 state.ruleSel='k';
+state.pairsMode='rules';
 state.rprog=cleanRuleProgress(S.get('kb_rules',{}));
 state.quiz=null;
 state.ruleTest=false;

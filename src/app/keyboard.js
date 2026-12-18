@@ -5,6 +5,7 @@ import { doFlip, performUndo, rate } from './views/cards.js';
 import { canUndo } from './srs/index.js';
 import { isApple } from './ui/undoButton.js';
 import { renderRules, pickRule } from './views/rules.js';
+import { pairsKey } from './views/pairs.js';
 import { flipFFCard, rateFFLearn } from './views/ff.js';
 
 // Stage 3.1 §4.7: ⌘Z on Apple devices, Ctrl+Z elsewhere; no Shift or Alt; only on the Cards tab and in Learn. A text field the
@@ -39,6 +40,7 @@ document.addEventListener('keydown',e=>{
     if(!state.ffflipped&&state.ffcur&&(e.key==='Enter'||e.key===' ')){e.preventDefault();flipFFCard();return}
     if(state.ffflipped&&state.ffcur&&n>=0){e.preventDefault();rateFFLearn(n);return}
   }
+  if(state.view==='rules'&&state.pairsMode==='pairs'){pairsKey(e);return}
   if(state.view==='rules'&&state.quiz){
     if(!state.quiz.ans&&n>=0&&n<state.quiz.opts.length){e.preventDefault();pickRule(state.quiz.opts[n]);return}
     if(state.quiz.ans&&(e.key==='Enter'||e.key===' ')){e.preventDefault();state.quiz=null;renderRules();return}

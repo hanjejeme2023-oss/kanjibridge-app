@@ -13,9 +13,8 @@ import { stage31Rows } from './lib/stage3-1-strings.js';
 const PENDING_STAGE3_KEYS = [];
 const stage3 = Object.fromEntries(Object.entries(stage3Rows()).filter(([key]) => !PENDING_STAGE3_KEYS.includes(key)));
 
-// Stage 3.1 rows of docs/STAGE3_1_STRINGS.md (10 new keys, approved 2026-12-18) that are built in a later step (spec §12).
-// Step 3 builds the undo keys; step 6 builds the Sound pairs keys and empties this list; the gate checks that it is empty.
-const PENDING_STAGE31_KEYS = ['pairs.title', 'pairs.rules_tab', 'pairs.explain', 'pairs.direction', 'pairs.dir_mixed', 'pairs.direction_label', 'pairs.round_done', 'pairs.next_round'];
+// Stage 3.1 rows of docs/STAGE3_1_STRINGS.md (10 new keys, approved 2026-12-18). Empty since step 6; the gate checks that it stays empty.
+const PENDING_STAGE31_KEYS = [];
 const stage31 = Object.fromEntries(Object.entries(stage31Rows()).filter(([key]) => !PENDING_STAGE31_KEYS.includes(key)));
 
 const catalogs = readLocales();

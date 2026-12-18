@@ -85,7 +85,7 @@ async function selectorPath(page, normalise) {
       if (current.parentElement) {
         // N3 / Note 26: count siblings as if the new footer switch were removed.
         const siblings = [...current.parentElement.children]
-          .filter(sibling => !normalise || sibling.id !== 'lang-footer');
+          .filter(sibling => !normalise || (sibling.id !== 'lang-footer' && sibling.id !== 'pairsmode' && sibling.id !== 'pairsbox')); // Stage 3.1 N13: also as if the Rules | Sound pairs elements were removed.
         part += `:nth-child(${siblings.indexOf(current) + 1})`;
       }
       parts.unshift(part);
@@ -158,10 +158,26 @@ async function withCaptureSetup(pages, name, capture) {
     select.style.display = 'none';
     return style;
   });
+  // Stage 3.1 N13 (docs/STAGE3_1_SPEC.md §10, D63): the Rules | Sound pairs switch of the Sound rules view is set to display:none on the
+  // new page before measuring, so that the view is compared as before. It and the Sound pairs box are left out of the markup
+  // and the style lists of the new page (rawSnapshot), like the footer switch of N3.
+  const pairsPrior = await pages[1].evaluate(() => {
+    const bar = document.querySelector('#pairsmode');
+    if (!bar) return null;
+    const style = bar.getAttribute('style');
+    bar.style.display = 'none';
+    return { style };
+  });
   try {
     if (name.split('-retry-')[0] === 'P1-56') await neutralPointer(pages);
     return await capture();
   } finally {
+    await pages[1].evaluate((prior) => {
+      const bar = document.querySelector('#pairsmode');
+      if (!bar || !prior) return;
+      if (prior.style === null) bar.removeAttribute('style');
+      else bar.setAttribute('style', prior.style);
+    }, pairsPrior);
     await pages[1].locator('#lang-footer').evaluate((select, style) => {
       if (style === null) select.removeAttribute('style');
       else select.setAttribute('style', style);
@@ -201,6 +217,8 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       const logo = clone.querySelector('.bar > a.logo');
       if (logo) { const div = document.createElement('div'); div.className = 'logo'; div.append(...logo.childNodes); logo.replaceWith(div); }
       clone.querySelectorAll('#lang-footer').forEach(element => element.remove());
+      // N13: the Rules | Sound pairs switch and the Sound pairs box (Stage 3.1) do not exist in app v2.
+      clone.querySelectorAll('#pairsmode, #pairsbox').forEach(element => element.remove());
       // N4: Japanese has no content notice, including in the live page.
       if (document.querySelector('.content-note')) throw new Error('N4: Japanese content notice must not exist');
     }
@@ -227,7 +245,7 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       .flatMap(sheet => [...sheet.cssRules].map(allowedRule)) : null;
     const metadata = [...document.head.querySelectorAll('meta,title,link[rel="preconnect"],link[href*="fonts.googleapis.com"]')]
       .map((element) => element.outerHTML);
-    const forms = [...document.querySelectorAll('input')].filter((input) => !input.closest('#v-cards')).map((input) => [
+    const forms = [...document.querySelectorAll('input')].filter((input) => !input.closest('#v-cards') && !(normalise && input.closest('#pairsbox'))).map((input) => [
       input.id ? `#${input.id}` : input.dataset.testCell ? `[data-test-cell="${input.dataset.testCell}"]` : input.outerHTML,
       input.value,
       input.checked,
@@ -245,7 +263,7 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
     if (styles) {
       const elements = [
         ...document.querySelectorAll('header *'),
-        ...[...document.querySelectorAll('main *')].filter((element) => !element.closest('#v-cards')).slice(0, 400),
+        ...[...document.querySelectorAll('main *')].filter((element) => !element.closest('#v-cards') && !(normalise && element.closest('#pairsmode, #pairsbox'))).slice(0, 400),
         ...document.querySelectorAll('footer *'),
       ];
       const compared = normalise ? elements.filter(element => !element.closest('#lang-footer')) : elements;
@@ -367,6 +385,15 @@ export async function createParity(browser, options = {}) {
     const context = contexts[index];
     const record = { errors: [], pageErrors: [], requests: [], aborted: [], fontErrors: [] };
     records.push(record);
+    // Stage 3.1 N13: on the new page only, the Rules | Sound pairs switch is display:none from the moment it exists (also while
+    // steps click and hover), so that its 62px never moves the clicked controls away from the pointer. Same effect as app v2.
+    if (index === 1) {
+      await context.addInitScript(() => {
+        const hide = () => { const bar = document.querySelector('#pairsmode'); if (bar && bar.style.display !== 'none') bar.style.display = 'none'; };
+        new MutationObserver(hide).observe(document, { childList: true, subtree: true });
+        document.addEventListener('DOMContentLoaded', hide);
+      });
+    }
     await context.addInitScript(initScript, {
       seed: 20261124,
       speech: options.speech ?? 'voices',
