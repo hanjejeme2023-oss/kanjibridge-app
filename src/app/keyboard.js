@@ -1,12 +1,30 @@
 import { state } from './state.js';
 import { model } from './data/instance.js';
 import { speak, stopSpeech } from './ui/speech.js';
-import { doFlip, rate } from './views/cards.js';
+import { doFlip, performUndo, rate } from './views/cards.js';
+import { canUndo } from './srs/index.js';
+import { isApple } from './ui/undoButton.js';
 import { renderRules, pickRule } from './views/rules.js';
 import { flipFFCard, rateFFLearn } from './views/ff.js';
 
+// Stage 3.1 §4.7: ⌘Z on Apple devices, Ctrl+Z elsewhere; no Shift or Alt; only on the Cards tab and in Learn. A text field the
+// learner has typed in since the card appeared keeps its own text undo; an untouched one does not. The browser's default stays
+// when the history is empty. Auto-repeat and IME composition do not undo.
+function undoShortcut(e){
+  if(typeof e.key!=='string'||e.key.toLowerCase()!=='z'||e.shiftKey||e.altKey)return false;
+  if(isApple()?!e.metaKey||e.ctrlKey:!e.ctrlKey||e.metaKey)return false;
+  if(!(state.view==='cards'||state.view==='ff'&&state.ffmode==='cards'))return false;
+  const el=e.target,tag=el&&el.tagName;
+  if(tag==='SELECT'||tag==='TEXTAREA'||el&&el.isContentEditable)return false;
+  if(tag==='INPUT'&&el.type!=='checkbox'&&el.dataset.typed==='1')return false;
+  if(e.isComposing||!canUndo(Date.now()))return false;
+  e.preventDefault();
+  if(!e.repeat)performUndo();
+  return true}
+
 function initKeyboard(){
 document.addEventListener('keydown',e=>{
+  if(undoShortcut(e))return;
   if(e.target.tagName==='SELECT')return;
   if(e.target.tagName==='INPUT'&&e.target.type!=='checkbox')return;
   if(e.ctrlKey||e.metaKey||e.altKey)return;

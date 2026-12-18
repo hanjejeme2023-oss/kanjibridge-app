@@ -32,6 +32,8 @@
   "common.list": "목록",
   "common.correct": "정답",
   "common.undo": "취소",
+  "common.undo_title": "취소 ({keys})",
+  "common.undone": "되돌렸어요",
   "word.rare_reading": "({r})",
   "cards.autoplay": "정답 자동 재생",
   "cards.queue": "남은 카드 {n}장 · 약 {m}분",

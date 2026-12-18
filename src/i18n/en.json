@@ -32,6 +32,8 @@
   "common.list": "List",
   "common.correct": "Correct",
   "common.undo": "Undo",
+  "common.undo_title": "Undo ({keys})",
+  "common.undone": "Undone",
   "word.rare_reading": "({r})",
   "cards.autoplay": "Play the answer automatically",
   "cards.queue": "{n} left · about {m} min",

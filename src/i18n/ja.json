@@ -32,6 +32,8 @@
   "common.list": "一覧",
   "common.correct": "正解",
   "common.undo": "取り消す",
+  "common.undo_title": "取り消す（{keys}）",
+  "common.undone": "元に戻した",
   "word.rare_reading": "（{r}）",
   "cards.autoplay": "答えを自動で再生",
   "cards.queue": "残り {n} 枚・約{m}分",

@@ -10,22 +10,24 @@ import { model } from '../data/instance.js';
 import { jr, kr } from '../lib/word.js';
 import { ruleTags } from '../ui/ruleTags.js';
 import { langName, onVoicesChange, pickVoice, speak, stopSpeech, spk } from '../ui/speech.js';
-import { toastAction } from '../ui/toast.js';
+import { hideToast, toast, toastAction } from '../ui/toast.js';
+import { keepUndoVisible, setUndoButton, undoSlotHtml, undoneTagText } from '../ui/undoButton.js';
 import { ffFace } from './ff.js';
 import { clearUnknown } from './read.js';
-import { updateCounts } from '../nav.js';
+import { render, switchView, updateCounts } from '../nav.js';
 import {
-  addExtraNew, grade, knownList, listeningOn, markKnown, newPerDay, setListening, preview, restoreKnown, setNewPerDay, skippedList, skipToday,
-  todayQueue, togetherQueue, undoSkip,
+  addExtraNew, canUndo, gradeWithHistory, knownList, knownWithHistory, listeningOn, newPerDay, setListening, preview, pruneHistory, removeStep, restoreKnown,
+  setNewPerDay, skippedList, skipWithHistory, todayQueue, togetherQueue, undo, undoSkip,
 } from '../srs/index.js';
 import { bumpUi, cardsOf, getUi, MINUTE, parseKey, setWordFilter } from '../srs/store.js';
 import { configure, fullOrder } from '../srs/context.js';
 import { isMastered, retrievabilityOf } from '../srs/scheduler.js';
 import { runMigration } from '../srs/migrate.js';
 import { introduce, moreReviewsNote } from '../srs/today.js';
-import { dayKey, dayStart } from '../srs/day.js';
+import { dayKey, dayStart, nextDayStart } from '../srs/day.js';
 import { NEW_PER_DAY_CHOICES } from '../srs/config.js';
 import { estimateDay, estimateToday } from '../srs/estimate.js';
+import { showLearnUndone } from './ff.js';
 
 const DAY=86400000;
 const PRACTICE_SIZE=20;
@@ -125,7 +127,14 @@ function listsLinkText(){const langs=langsOf(state.target),known=langs.reduce((s
 
 function renderListsLink(){const link=$('#srslink');if(!link)return;const text=listsLinkText();link.textContent=text;link.style.display=text?'':'none'}
 
-function renderToolbar(q){syncTargetButtons();renderSettings();renderListsLink();
+// Stage 3.1 (D59): the undo button is always there; greyed when there is nothing to undo, in practice and in the lists.
+let undoTimer=null;
+function undoEnabled(){return state.screen!=='practice'&&state.screen!=='lists'&&canUndo(now())}
+function renderUndo(){setUndoButton('undo-cards',undoEnabled());
+  // At 04:00 the history of the day ends: grey the button then, also when nobody touches the page.
+  clearTimeout(undoTimer);undoTimer=setTimeout(()=>{if(state.view==='cards')renderUndo()},Math.max(1000,nextDayStart(now())-now()+500))}
+
+function renderToolbar(q){syncTargetButtons();renderSettings();renderListsLink();renderUndo();
   $('#queueinfo').textContent=q.length&&state.screen==='cards'?t('cards.queue',{n:q.length,m:estimateToday(q)}):'';
   const total=q.length+state.doneToday;$('#prog').style.width=(total?state.doneToday/total*100:100)+'%'}
 
@@ -149,9 +158,10 @@ function cardExample(w,lang){const x=model.EXAMPLES.get(`${w.id}:${lang}:card`);
 
 function cardExamples(w,showVi,showZh){const rows=[showZh?cardExample(w,'zh'):'',showVi?cardExample(w,'vi'):''].filter(Boolean);return rows.length?`<div class="examples">${rows.join('')}</div>`:''}
 
-function cardTag(item){const tags=[item.type==='l'?t('cards.listen_tag',{lang:langName(item.lang)}):'',state.screen==='practice'?t('cards.practice_tag'):''].filter(Boolean);
-  if(tags.length)return `<div>${tags.map(text=>`<span style="${ST.tag}">${esc(text)}</span>`).join(' ')}</div>`;
-  return state.target==='both'?`<div><span style="${ST.tag}">${esc(t('cards.lang_tag',{lang:langName(item.lang)}))}</span></div>`:''}
+function cardTag(item){const undone=state.undone===item.key&&state.screen==='cards'?[undoneTagText()]:[];
+  const tags=[item.type==='l'?t('cards.listen_tag',{lang:langName(item.lang)}):'',state.screen==='practice'?t('cards.practice_tag'):''].filter(Boolean);
+  const all=undone.concat(tags.length||state.target!=='both'?tags:[t('cards.lang_tag',{lang:langName(item.lang)})]);
+  return all.length?`<div>${all.map(text=>`<span style="${ST.tag}">${esc(text)}</span>`).join(' ')}</div>`:''}
 
 function frontHead(w){return `<div class="giant han">${esc(w.j)}</div>
     ${w.h!==w.j?`<div class="alt">${esc(t('cards.korean_hanja',{h:w.h}))}</div>`:''}
@@ -211,7 +221,7 @@ function renderFront(item,w){const lang=item.lang;
         ${frontLinks()}
       </div></div>`;
   const input=$('#gvi')||$('#gzh');if(input){input.value=state.guess||'';input.focus()}
-  $$('#cardbox input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doFlip()}});
+  $$('#cardbox input').forEach(i=>{i.oninput=()=>{i.dataset.typed='1'};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doFlip()}}});
   $('#flip').onclick=doFlip;bindActions()}
 
 function renderBack(item,w){const lang=item.lang,guess=state.guess;
@@ -219,7 +229,7 @@ function renderBack(item,w){const lang=item.lang,guess=state.guess;
   const verdict=r=>r==='none'?'':r===null?`<div class="you sub">${esc(t('cards.no_input'))}</div>`:r==='ok'?`<div class="you ok">${esc(t('common.correct'))}</div>`:`<div class="you ng">${esc(answerOf(w,lang))}</div>`;
   const listening=item.type==='l';
   const yours=listening?'':guess?`<div class="you sub">${tHtml('cards.yours',{s:diffHtml(guess,w,lang)})}</div>`:'';
-  const result=listening?'none':lang==='vi'?judge(guess,'vi',[w.v],w.va||[]):judge(guess,'zh',[w.p]);
+  const result=listening||state.undone===item.key?'none':lang==='vi'?judge(guess,'vi',[w.v],w.va||[]):judge(guess,'zh',[w.p]);
   const metaRule=lang==='vi'?ruleTags(w):'';
   const metaGlyph=w.z!==w.j?`<span class="tag off">${tHtml('cards.glyph_tag',{j:esc(w.j),h:`<span class="ko">${esc(w.h)}</span>`,z:`<span class="zh">${esc(w.z)}</span>`})}</span>`:'';
   const value=lang==='vi'?`${esc(w.v)}${spk(w.v,'vi')}`:`<span class="zh">${esc(w.z)}</span> ${esc(w.p)}${spk(w.z,'zh')}`;
@@ -276,10 +286,10 @@ function practiceItem(){const key=state.practice?.keys[0];if(!key)return null;co
 
 // ---------- the current card ----------
 
-function showItem(item){state.cur=item;state.flipped=false;state.guess='';state.previews=null;state.hardNote=false;state.played=false;state.shownAt=now();state.revealAt=null;
+function showItem(item){state.cur=item;state.undone=null;state.flipped=false;state.guess='';state.previews=null;state.hardNote=false;state.played=false;state.shownAt=now();state.revealAt=null;
   if(item&&item.kind==='new'&&state.screen==='cards')introduce(item.lang,item.wordId,now())}
 
-function checkDay(){const day=dayKey(now());if(state.day!==day){state.day=day;state.doneToday=0;if(state.screen==='practice'){state.screen='cards';state.practice=null}state.cur=null;state.flipped=false}}
+function checkDay(){pruneHistory(now());const day=dayKey(now());if(state.day!==day){state.day=day;state.doneToday=0;if(state.screen==='practice'){state.screen='cards';state.practice=null}state.cur=null;state.flipped=false}}
 
 function renderCards(preserve=false){
   checkDay();
@@ -313,22 +323,49 @@ function rate(index){if(!state.cur||!state.flipped)return;stopSpeech();const ite
     if(!state.practice.keys.length){state.screen='cards';state.practice=null;state.cur=null;refreshCards();return}
     showItem(practiceItem());renderCards();return}
   const clicked=now();
-  grade(item.key,index+1,{now:new Date(state.revealAt??clicked),duration:(clicked-state.shownAt)/1000});
+  gradeWithHistory(item.key,index+1,{now:new Date(state.revealAt??clicked),clickedAt:new Date(clicked),duration:(clicked-state.shownAt)/1000});
   if(index!==0)state.doneToday++;
-  state.lastLang=item.lang;state.cur=null;state.flipped=false;
-  refreshCards()}
+  state.lastLang=item.lang;state.cur=null;state.flipped=false;state.undone=null;
+  refreshCards();keepUndoVisible('undo-cards')}
 
 function action(kind,data){const item=state.cur;
-  if(kind==='known'&&item){const key=item.key;markKnown(key);state.lastLang=item.lang;state.cur=null;refreshCards();
-    toastAction(t('cards.known_toast'),t('common.undo'),()=>{restoreKnown(key);refreshCards()})}
-  if(kind==='skip'&&item){const key=item.key;skipToday(key,now());state.lastLang=item.lang;state.cur=null;refreshCards();
-    toastAction(t('cards.skipped_toast'),t('common.undo'),()=>{undoSkip(key,now());refreshCards()})}
+  if(kind==='known'&&item){const key=item.key;knownWithHistory(key,now());state.lastLang=item.lang;state.cur=null;refreshCards();
+    toastAction(t('cards.known_toast'),t('common.undo'),()=>{restoreKnown(key);removeStep('k',key);refreshCards()})}
+  if(kind==='skip'&&item){const key=item.key;skipWithHistory(key,now());state.lastLang=item.lang;state.cur=null;refreshCards();
+    toastAction(t('cards.skipped_toast'),t('common.undo'),()=>{undoSkip(key,now());removeStep('s',key);refreshCards()})}
   if(kind==='more'){addExtraNew(data.lang,5,now());state.screen='cards';state.cur=null;refreshCards()}
   if(kind==='practice')startPractice(data.lang),renderCards();
   if(kind==='end-practice'){state.screen='cards';state.practice=null;state.cur=null;renderCards()}
-  if(kind==='restore'){restoreKnown(data.key);refreshCards()}
-  if(kind==='undo-skip'){undoSkip(data.key,now());refreshCards()}
+  if(kind==='restore'){restoreKnown(data.key);removeStep('k',data.key);refreshCards()}
+  if(kind==='undo-skip'){undoSkip(data.key,now());removeStep('s',data.key);refreshCards()}
   if(kind==='back'){state.screen='cards';refreshCards()}}
+
+// ---------- ↶ (Stage 3.1, D55, D59–D62) ----------
+
+// The nav click, the button and ⌘Z / Ctrl+Z all end here. A grade shows its answer side with fresh intervals (D60); Already know
+// and Skip show the front. Nothing is played (§4.5). The history is shared by the Cards tab and Learn (D62).
+function performUndo(){
+  const at=now();stopSpeech();
+  const done=undo(at);
+  hideToast();
+  if(!done){render(true);return false}
+  if(done.type==='grade'&&done.step.ff){showLearnUndone(done);return true}
+  const k=parseKey(done.key);
+  if(k.type==='l'&&(!listeningOn(k.lang)||!pickVoice(k.lang))){toast(t('common.undone'));
+    render(true);return true}
+  if(state.target!=='both'&&state.target!==k.lang){state.target=state.targetRaw=k.lang;S.set('kb_target',state.target)}
+  state.screen='cards';state.practice=null;
+  showItem({key:done.key,wordId:k.wordId,lang:k.lang,type:k.type,kind:'undone'});
+  if(k.type==='r'){const arr=cardsOf(k.lang)[`${k.wordId}:r`];if(!arr||arr[3]===0)introduce(k.lang,k.wordId,at)}
+  state.undone=done.key;state.played=true;
+  if(done.type==='grade'){
+    state.flipped=true;state.guess='';state.revealAt=at;state.shownAt=at;state.previews=preview(done.key,new Date(at));
+    state.hardNote=getUi().hardNote<5; // shown only while its counter is below 5, and not counted again
+    if(done.step.g!==1)state.doneToday=Math.max(0,state.doneToday-1)}
+  state.lastLang=k.lang;
+  switchView('cards',true);
+  topStat();updateCounts();keepUndoVisible('undo-cards');
+  return true}
 
 function openLists(){stopSpeech();state.screen='lists';state.flipped=false;state.cur=null;renderCards()}
 
@@ -349,6 +386,9 @@ state.screen='cards';
 state.practice=null;
 state.lastLang=null;
 state.day=dayKey(now());
+state.undone=null;
+const slot=document.createElement('div');slot.innerHTML=undoSlotHtml('undo-cards',false,'cards');$('#cardbox').before(slot.firstElementChild);
+$('#undo-cards').onclick=performUndo;
 const toolbar=$('#v-cards .toolbar');
 const link=document.createElement('button');link.type='button';link.id='srslink';link.style.cssText=ST.link;link.style.display='none';link.onclick=openLists;toolbar.appendChild(link);
 const settings=document.createElement('div');settings.id='srssettings';settings.style.cssText=ST.settings;toolbar.appendChild(settings);
@@ -356,4 +396,4 @@ $$('#target button').forEach(b=>{b.onclick=()=>{state.target=state.targetRaw=b.d
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.view==='cards'&&dayKey(now())!==state.day)refreshCards()});
 }
 
-export { DAY, localDay, customWords, deck, topStat, markedTarget, cardExample, cardExamples, renderCards, ivLabel, intervalLabel, doFlip, rate, initCards, cardsCount, refreshCards };
+export { performUndo, DAY, localDay, customWords, deck, topStat, markedTarget, cardExample, cardExamples, renderCards, ivLabel, intervalLabel, doFlip, rate, initCards, cardsCount, refreshCards };
