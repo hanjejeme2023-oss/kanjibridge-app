@@ -7,10 +7,15 @@ import { fillHtml, readLocales } from '../../vite/i18n-html.js';
 import { validateAppMarkers } from '../../vite/html-markers.js';
 import { templateTexts, uiTextFailures } from './lib/source-text.js';
 import { stage3Rows } from './lib/stage3-strings.js';
+import { stage31Rows } from './lib/stage3-1-strings.js';
 
 // Stage 3 rows of docs/STAGE3_STRINGS.md that are built in a later step (§15). Empty since step 7; the gate checks that it stays this list; the gate checks that it is empty.
 const PENDING_STAGE3_KEYS = [];
 const stage3 = Object.fromEntries(Object.entries(stage3Rows()).filter(([key]) => !PENDING_STAGE3_KEYS.includes(key)));
+
+// Stage 3.1 rows of docs/STAGE3_1_STRINGS.md (11 new keys: 10 approved 2026-12-18, `pairs.mode_label` added at the gate follow-up). Empty since step 6; the gate checks that it stays empty.
+const PENDING_STAGE31_KEYS = [];
+const stage31 = Object.fromEntries(Object.entries(stage31Rows()).filter(([key]) => !PENDING_STAGE31_KEYS.includes(key)));
 
 const catalogs = readLocales();
 const startupLocale = getLocale();
@@ -32,7 +37,8 @@ describe('locale catalogs', () => {
     const keys = Object.keys(catalogs.en);
     const pendingNew = PENDING_STAGE3_KEYS.filter(key => !Object.hasOwn(catalogs.en, key) && !['ff.mode_cards', 'ff.rate_miss', 'ff.rate_ok'].includes(key)).length;
     const pendingRemoved = PENDING_STAGE3_KEYS.filter(key => ['ff.rate_miss', 'ff.rate_ok'].includes(key)).length;
-    expect(keys).toHaveLength(175 - pendingNew + pendingRemoved);
+    expect(Object.keys(stage31Rows())).toHaveLength(11);
+    expect(keys).toHaveLength(175 - pendingNew + pendingRemoved + Object.keys(stage31).length);
     for (const [code, values] of Object.entries(catalogs)) {
       const file = `src/i18n/${code}.json`;
       const rawKeys = [...readFileSync(file, 'utf8').matchAll(/^\s*"([a-z0-9_.]+)"\s*:/gm)].map(match => match[1]);
@@ -60,7 +66,7 @@ describe('locale catalogs', () => {
     expect(changed.sort()).toEqual(['cards.interval_now', 'cards.queue', 'ff.mode_cards', 'ff.rate_miss', 'ff.rate_ok', 'lang.both']);
     for (const key of keys.filter(key => !changed.includes(key))) expect(catalogs.ja[key], key).toBe(old[key]);
   });
-  it('matches the approved tables character for character (Stage 2, then Stage 3)', () => {
+  it('matches the approved tables character for character (Stage 2, then Stage 3, then Stage 3.1)', () => {
     const section = readFileSync('docs/STAGE2_STRINGS.md', 'utf8').split('## 3. All keys')[1].split('## 4. Key count check')[0];
     const expected = { ja: {}, en: {}, ko: {} };
     let count = 0;
@@ -81,6 +87,9 @@ describe('locale catalogs', () => {
         if (row.removed) delete expected[code][key];
         else if (row[code] !== null) expected[code][key] = row[code];
       }
+    }
+    for (const [key, row] of Object.entries(stage31)) {
+      for (const code of ['ja', 'en', 'ko']) expected[code][key] = row[code];
     }
     for (const code of ['ja', 'en', 'ko']) expect(catalogs[code], code).toEqual(expected[code]);
   });

@@ -697,3 +697,21 @@ From the end of the file:
 4. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
 Next: a fresh Claude Code session re-runs the Stage 3 gate (PC plugged in; full npm test twice)
+
+## 2026-12-16 — Claude — from 95c640f
+
+## NEXT ASSIGNMENT
+
+1. **Owner:** go through the checklist above on the preview, and look at the review screenshots (`test-results/stage3-shots/`, 72 pictures of the last full run on this PC).
+2. **Owner:** before the merge, check the language button on the production site on the phone (checklist item 10). Merge PR #3 when `build-and-test` is green on its last commit.
+3. **Owner:** after the merge, open production on the phone and confirm the real upgrade (checklist item 12). The records on that phone cannot be exported; the gate used stores it made on production instead.
+4. **Claude, after the merge:** §14 item 13 (production equals a local build of the merge commit; CI and "Cloudflare Pages" green).
+5. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
+
+Next: Owner tests the preview with the checklist, merges PR #3, then opens production on the phone to confirm the real upgrade
+
+## 2026-12-18 — Claude Code (gate follow-up, N4) — from 937034a
+
+From "Stage 3.1 build log", "Step 5 and D67" (resolved by D69; the same text is kept in Open note 36):
+
+- **Open question (for the end):** typed **without spaces and without tone marks** (`beiou` for `běiōu`, `xian` for `xī'ān`): the verdict says Correct (the judge compares whole strings) but the "You: …" difference marks the word as different, because one typed chunk is compared with two answer syllables. This was already so for words with an apostrophe and is not changed by D67. A possible fix: when the typed text and the answer are equal as whole strings, mark every syllable correct. It would change the Cards display for those inputs, so it needs the owner's yes.

@@ -14,4 +14,7 @@ function toastAction(msg,label,onAction,ms=5000){const el=toastEl();
   el.querySelector('[data-toast-action]').onclick=()=>{clearTimeout(toastT);el.classList.add('hidden');onAction()};
   el.classList.remove('hidden');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.add('hidden'),ms)}
 
-export { toastT, toast, toastAction };
+// Spec 4.5: an open Already-know / Skip toast is closed by the undo button.
+function hideToast(){const el=$('#toast');if(el){clearTimeout(toastT);el.classList.add('hidden')}}
+
+export { toastT, toast, toastAction, hideToast };

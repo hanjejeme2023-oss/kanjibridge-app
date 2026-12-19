@@ -2,6 +2,18 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-18 — Claude Code (builder) — Stage 3.1 built: undo ↶ and Sound pairs
+
+- Built on branch `stage3-1` from the final spec (D59–D67): undo engine (`src/app/srs/undo.js`, history `kb_srs_undo`) and the ↶ button with ⌘Z / Ctrl+Z in Cards and False friends Learn; Reset clears the history; typed-answer fix D67 (`syllables()` in `diff.js`); Sound pairs as a mode of the Sound rules tab (`src/app/views/pairs.js`, `src/app/lib/pairs.js`, `kb_pairs_dir`); 10 + 8 new strings in en/ja/ko.
+- Tests: 27 undo unit tests, `diff`, `pairs` and strings unit tests (279 unit tests in all); browser: `undo.spec.js` (17), `pairs.spec.js` (11), review screenshots `stage3-1-shots.spec.js`. Parity: storage key `kb_srs_undo` in N10 and the switch normalisation N13; the test servers' ports can be set with `KB_PREVIEW_PORT` / `KB_BASELINE_PORT` (defaults unchanged).
+- HANDOFF: build log with the builder's decisions, Open notes 36–37 (two questions for the owner). The full `npm test` passed (187 browser tests); the gate is still to do.
+
+## 2026-12-16 — Claude — Stage 3.1 specification drafted
+
+- Recorded the owner's decisions D55 (undo), D56 (Sound pairs), D57 ("Together" unchanged) and D58 (no merged review cards).
+- New: `docs/STAGE3_1_SPEC.md` (draft, 8 questions for the owner) and `docs/STAGE3_1_STRINGS.md` (10 new keys, all ★). Trials in a throwaway clone: undo restores storage exactly (12 cases); 3,837 deck words have both readings and all align syllable by syllable; mock screenshots outside the repository.
+- HANDOFF: status, Open notes 33–35, next assignment (old text moved to the archive). Docs only; no app code, test or package change. The full test suite was not run.
+
 ## 2026-12-02 — Claude — Stage 3 gate, round 2: PASS
 
 - Independent re-check of `339d7c9`: `docs/STAGE3_GATE.md`, "Round 2" (checks A–G; no fix list). Full `npm test` twice, CI, own probes of G3-F1 to G3-F10 and D49–D53, an upgrade test with stores made on the production app, and the review screenshots. HANDOFF has the result, a new owner checklist in Japanese and the next assignment. Docs only; no app code or test changed.

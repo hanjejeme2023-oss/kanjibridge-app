@@ -7,7 +7,7 @@ import { clearEstimateCache } from './estimate.js';
 
 export function resetSrs(now) {
   const remove = [
-    ...LANGS.map(KEYS.cards), KEYS.revkeys, KEYS.known, KEYS.ui, KEYS.meta,
+    ...LANGS.map(KEYS.cards), KEYS.revkeys, KEYS.known, KEYS.ui, KEYS.meta, KEYS.undo,
     ...S.keys().filter((key) => key.startsWith(KEYS.revlogPrefix)),
   ];
   for (const key of remove) S.remove(key);

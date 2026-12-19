@@ -27,11 +27,11 @@ function keepSelectedTabVisible(){const nav=$('#nav'),on=nav&&nav.querySelector(
   if(b.right-n.right>0.5)nav.scrollLeft+=Math.ceil(b.right-n.right);
   else if(n.left-b.left>0.5)nav.scrollLeft-=Math.ceil(n.left-b.left)}
 
-function render(preserve=false){cancelChunks();({cards:renderCards,rules:renderRules,ff:renderFF,read:renderRead,glyph:renderGlyph})[state.view](preserve);topStat();updateCounts();keepSelectedTabVisible()}
+function render(preserve=false){cancelChunks();if(state.view!=='cards')state.undone=null;if(state.view!=='ff')state.ffUndone=null;({cards:renderCards,rules:renderRules,ff:renderFF,read:renderRead,glyph:renderGlyph})[state.view](preserve);topStat();updateCounts();keepSelectedTabVisible()}
 
 function rerenderAll(){const x=window.scrollX,y=window.scrollY;syncFFControls(true);syncResetLabel();render(true);flushChunks();window.scrollTo(x,y)}
 
-function switchView(view){if(state.view==='read'&&view!=='read')markPassageRead(state.pid);state.view=view;stopSpeech();$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!=='v-'+view));render()}
+function switchView(view,preserve=false){if(state.view==='read'&&view!=='read')markPassageRead(state.pid);state.view=view;stopSpeech();$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!=='v-'+view));render(preserve)}
 
 function initNav(){
 state.view='cards';

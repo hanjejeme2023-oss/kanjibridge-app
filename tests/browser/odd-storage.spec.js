@@ -48,7 +48,7 @@ test('G3-F1: an app v2 store with `due: 0` starts, shows the Cards tab and keeps
 
 const KEYS = [
   'kb_srs', 'kb_target', 'kb_newtoday', 'kb_custom', 'kb_rules', 'kb_ruletest', 'kb_ex_open', 'kb_ffcard', 'kb_read', 'kb_unknown', 'kb_glyphquiz', 'kb_glyph',
-  'kb_mute', 'kb_auto', 'kb_lang', 'kb_fsrs_zh', 'kb_fsrs_vi', 'kb_revkeys', 'kb_revlog_2026-11', 'kb_srs_known', 'kb_srs_day', 'kb_srs_cfg', 'kb_srs_ui', 'kb_srs_meta',
+  'kb_mute', 'kb_auto', 'kb_lang', 'kb_fsrs_zh', 'kb_fsrs_vi', 'kb_revkeys', 'kb_revlog_2026-11', 'kb_srs_known', 'kb_srs_day', 'kb_srs_cfg', 'kb_srs_ui', 'kb_srs_meta', 'kb_srs_undo',
 ];
 const VALUES = { null: 'null', number: '7', text: '"x"', list: '[null,1,"x",[],{}]', object: '{"a":null,"k":5,"vi":5,"zh":"x","ff":[]}', broken: '{bad' };
 for (const [name, value] of Object.entries(VALUES)) {

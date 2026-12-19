@@ -14,6 +14,7 @@ export const KEYS = {
   cfg: 'kb_srs_cfg',
   ui: 'kb_srs_ui',
   meta: 'kb_srs_meta',
+  undo: 'kb_srs_undo',
 };
 
 // §3.7 storage guard thresholds (characters of all kb_ keys, names included).
@@ -159,6 +160,16 @@ export function putCard(key, arr) {
   return S.set(KEYS.cards(k.lang), obj);
 }
 
+// Removes one card record (Stage 3.1 undo: a card that had no record before the grade). Returns whether storage accepted it.
+export function deleteCard(key) {
+  const k = parseKey(key);
+  if (!k) return false;
+  const obj = cardsOf(k.lang);
+  if (!(`${k.wordId}:${k.type}` in obj)) return true;
+  delete obj[`${k.wordId}:${k.type}`];
+  return S.set(KEYS.cards(k.lang), obj);
+}
+
 // Writes many records of one language at once (migration). A bad record is left out, never an error (§3.8).
 // Returns whether storage accepted it.
 export function putCards(lang, entries) {
@@ -221,8 +232,8 @@ export function logMonths() {
   return S.keys().map((key) => REVLOG_RE.exec(key)).filter(Boolean).map((m) => `${m[1]}-${m[2]}`).sort();
 }
 
-// Appends one log entry. Returns true when written, false when dropped (counted in kb_srs_ui.logDropped).
-export function appendLog(key, grade, atMs, durationSec = 0) {
+// Appends one log entry. Returns { month, entry } when written, null when dropped (counted in kb_srs_ui.logDropped).
+export function appendLogEntry(key, grade, atMs, durationSec = 0) {
   const month = monthOf(atMs);
   const entry = [
     Math.max(0, Math.floor((atMs - monthStart(atMs)) / 1000)),
@@ -240,10 +251,30 @@ export function appendLog(key, grade, atMs, durationSec = 0) {
   if (!ok) {
     chunk.entries.pop();
     bumpUi('logDropped');
-    return false;
+    return null;
   }
   guard(atMs);
-  return true;
+  return { month, entry };
+}
+
+// Appends one log entry. Returns true when written, false when dropped.
+export function appendLog(key, grade, atMs, durationSec = 0) { return appendLogEntry(key, grade, atMs, durationSec) !== null; }
+
+// Removes the newest log entry of `month` that equals `entry` ([offset, keyIndex, grade, duration]); the month key goes
+// when it is empty (Stage 3.1 undo, §4.4). Returns whether an entry was removed. The cached chunk stays right.
+export function removeLogEntry(month, entry) {
+  if (!REVLOG_RE.test(chunkKey(month)) || !Array.isArray(entry)) return false;
+  const chunk = chunkFor(month);
+  for (let i = chunk.entries.length - 1; i >= 0; i--) {
+    const e = chunk.entries[i];
+    if (e.length === entry.length && e.every((v, j) => v === entry[j])) {
+      chunk.entries.splice(i, 1);
+      if (chunk.entries.length) S.set(chunkKey(month), chunk.entries);
+      else S.remove(chunkKey(month));
+      return true;
+    }
+  }
+  return false;
 }
 
 // Appends many entries of one month at once (migration). Same drop rule as appendLog.

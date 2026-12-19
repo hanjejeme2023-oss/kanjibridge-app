@@ -6,12 +6,14 @@ import { S } from '../storage.js';
 import { state } from '../state.js';
 import { model } from '../data/instance.js';
 import { stopSpeech, spk } from '../ui/speech.js';
+import { toast } from '../ui/toast.js';
+import { keepUndoVisible, undoSlotHtml, undoneTagHtml } from '../ui/undoButton.js';
 import { cancelChunks, renderChunked, ensureChunk } from '../ui/chunks.js';
-import { markedTarget, intervalLabel } from './cards.js';
-import { grade, preview } from '../srs/index.js';
+import { markedTarget, intervalLabel, performUndo, undoAvailable } from './cards.js';
+import { gradeWithHistory, preview, pruneHistory } from '../srs/index.js';
 import { parseKey } from '../srs/store.js';
 import { batchPosition, batchStatus, batchWarning, ffLearnedToday, markGraded, nextBatchSize, startBatch, waitingCount, BATCH_SIZE } from '../srs/learn.js';
-import { updateCounts, render } from '../nav.js';
+import { updateCounts, render, switchView } from '../nav.js';
 
 function ffLine(row){const reading=row.reading?(row.meaning&&!/^（.*）$/.test(row.reading)?t('ff.reading_paren',{r:row.reading}):row.reading):'';
   return `<div><b>${esc({ja:()=>t('lang.short_ja'),ko:()=>t('lang.short_ko'),zh:()=>t('lang.short_zh'),vi:()=>t('lang.short_vi')}[row.lang]())}</b>${esc(row.meaning)}${reading?`<span class="ff-reading">${esc(reading)}</span>`:''}</div>`}
@@ -27,7 +29,7 @@ function ffPool(lang){return orderedFFPool(model.FF,lang,state.ffstats)}
 const now=()=>Date.now();
 const num=n=>Number(n).toLocaleString(localeMeta().numberLocale);
 // The Learn mode keeps no round of its own: a batch is a list of card keys (srs/learn.js).
-function resetLearn(){state.ffbatch=null;state.ffcur=null;state.ffflipped=false;state.ffprev=null}
+function resetLearn(){state.ffbatch=null;state.ffcur=null;state.ffflipped=false;state.ffprev=null;state.ffUndone=null}
 function startFFRound(){resetLearn()}
 
 function syncFFControls(labelsOnly=false){
@@ -77,19 +79,24 @@ function learnButton(lang){const n=nextBatchSize(lang,model.FF,state.ffstats,now
 
 function bindLearnStart(lang){const b=$('#ffstart');if(!b)return;
   b.onclick=()=>{const batch=startBatch(lang,{entries:model.FF,stats:state.ffstats,now:new Date(now()),size:BATCH_SIZE});if(!batch)return;
-    state.ffbatch=batch;state.ffcur=null;state.ffflipped=false;state.ffprev=null;renderFF();updateCounts()}}
+    state.ffbatch=batch;state.ffcur=null;state.ffflipped=false;state.ffprev=null;state.ffUndone=null;renderFF();updateCounts()}}
 
-function renderFFLearn(){const box=$('#fflist'),lang=state.fflang;box.className='';
+// Stage 3.1 (D59): the undo button is at the left edge of every Learn screen; it has no height of its own.
+const UNDONE_TAG='display:inline-block;font-size:12px;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:18px';
+
+function renderFFLearn(){const box=$('#fflist'),lang=state.fflang;box.className='';pruneHistory(now());
+  const undoHtml=undoSlotHtml('undo-ff',undoAvailable('ff'),'ff'),put=html=>{box.innerHTML=html;$('#undo-ff').onclick=performUndo};
   if(!state.ffbatch||state.ffbatch.lang!==lang){
     const left=nextBatchSize(lang,model.FF,state.ffstats,now());
-    box.innerHTML=`<div class="done"><p class="sub" style="font-size:20px">${esc(t('ff.learned_today',{n:num(ffLearnedToday(lang,new Date(now())))}))}</p>${left?'':waitingLine(lang)}${learnButton(lang)}</div>`;bindLearnStart(lang);return}
+    put(`<div class="done">${undoHtml}<p class="sub" style="font-size:20px">${esc(t('ff.learned_today',{n:num(ffLearnedToday(lang,new Date(now())))}))}</p>${left?'':waitingLine(lang)}${learnButton(lang)}</div>`);bindLearnStart(lang);return}
   const st=batchStatus(state.ffbatch.keys,now());
   if(!state.ffflipped)state.ffcur=st.next;
   if(!state.ffcur){
-    box.innerHTML=`<div class="done"><h2>${esc(t('ff.batch_done'))}</h2>${waitingLine(lang)}${learnButton(lang)}</div>`;bindLearnStart(lang);return}
+    put(`<div class="done">${undoHtml}<h2>${esc(t('ff.batch_done'))}</h2>${waitingLine(lang)}${learnButton(lang)}</div>`);bindLearnStart(lang);return}
   const k=parseKey(state.ffcur),f=model.FF_BY_ID.get(k.wordId);if(!f){state.ffcur=null;renderFFLearn();return}
-  const progress=`<div class="sub small" style="text-align:center;margin-bottom:14px">${esc(t('ff.batch_progress',{b:num(state.ffbatch.b),i:num(batchPosition(state.ffbatch)),n:num(st.total)}))}</div>`;
-  box.innerHTML=`${progress}<div class="ff-card" data-ff-card="${f.id}" role="button" tabindex="0">${ffFace(f,lang,state.ffflipped,ffRateRow(state.ffprev))}</div>`;
+  const progress=`<div class="sub small" style="text-align:center;margin-bottom:14px">${undoHtml}${esc(t('ff.batch_progress',{b:num(state.ffbatch.b),i:num(batchPosition(state.ffbatch)),n:num(st.total)}))}</div>`;
+  const tag=state.ffUndone===state.ffcur?`<div><span style="${UNDONE_TAG}">${undoneTagHtml()}</span></div>`:'';
+  put(`${progress}<div class="ff-card" data-ff-card="${f.id}" role="button" tabindex="0">${tag}${ffFace(f,lang,state.ffflipped,ffRateRow(state.ffprev))}</div>`);
   const card=$('[data-ff-card]');
   if(!state.ffflipped){card.onclick=flipFFCard;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flipFFCard()}};state.ffShownAt=state.ffShownAt||now()}
   $$('[data-ff-r]').forEach(b=>b.onclick=e=>{e.stopPropagation();rateFFLearn(+b.dataset.ffR)})}
@@ -97,10 +104,20 @@ function renderFFLearn(){const box=$('#fflist'),lang=state.fflang;box.className=
 function flipFFCard(){if(state.ffflipped||!state.ffcur)return;state.ffRevealAt=now();state.ffprev=preview(state.ffcur,new Date(state.ffRevealAt));state.ffflipped=true;renderFF()}
 
 function rateFFLearn(index){if(!state.ffflipped||!state.ffcur)return;stopSpeech();const key=state.ffcur,k=parseKey(key);
-  grade(key,index+1,{now:new Date(state.ffRevealAt),duration:(now()-(state.ffShownAt||state.ffRevealAt))/1000});
+  const clicked=now();
+  const result=gradeWithHistory(key,index+1,{now:new Date(state.ffRevealAt),clickedAt:new Date(clicked),duration:(clicked-(state.ffShownAt||state.ffRevealAt))/1000,ff:{batch:state.ffbatch}});
   if(state.ffbatch)markGraded(state.ffbatch,key);
-  const id=`${k.wordId}:${k.lang}`,row=state.ffstats[id]||{miss:0,ok:0};index===0?row.miss++:row.ok++;state.ffstats[id]=row;S.set('kb_ffcard',state.ffstats);
-  state.ffflipped=false;state.ffcur=null;state.ffprev=null;state.ffShownAt=0;renderFF();updateCounts()}
+  state.ffstats=result.stats; // the miss / ok counts (kb_ffcard) are written with the grade
+  state.ffflipped=false;state.ffcur=null;state.ffprev=null;state.ffShownAt=0;state.ffUndone=null;renderFF();updateCounts();keepUndoVisible('undo-ff')}
+
+// ↶ of a Learn grade (§4.5, D62): opens False friends → Learn → that language, with the batch of that moment and the answer side.
+function showLearnUndone(done){const batch=done.batch,k=parseKey(done.key);
+  if(done.stats)state.ffstats=done.stats;
+  if(!batch){resetLearn();toast(t('common.undone'));render(true);return}
+  state.ffmode='cards';state.fflang=batch.lang||k.lang;
+  state.ffbatch=batch;state.ffcur=done.key;state.ffflipped=true;state.ffUndone=done.key;
+  const at=now();state.ffRevealAt=at;state.ffShownAt=at;state.ffprev=preview(done.key,new Date(at));
+  switchView('ff',true);keepUndoVisible('undo-ff')}
 
 function renderFF(preserve=false){cancelChunks('ff');syncFFControls();state.ffmode==='cards'?renderFFLearn():renderFFList()}
 
@@ -112,11 +129,11 @@ state.fff='all';
 state.fflang='zh';
 state.ffopen=new Set();
 state.ffstats=cleanFFStats(S.get('kb_ffcard',{}));
-state.ffbatch=null;state.ffcur=null;state.ffprev=null;
+state.ffbatch=null;state.ffcur=null;state.ffprev=null;state.ffUndone=null;
 state.ffflipped=false;
 $$('#ffmode button').forEach(b=>b.onclick=()=>{state.ffmode=b.dataset.m;renderFF();updateCounts()});
 $$('#fffilter button').forEach(b=>b.onclick=()=>{state.fff=b.dataset.f;renderFF();updateCounts()});
 $$('#fflang button').forEach(b=>b.onclick=()=>{state.fflang=b.dataset.l;resetLearn();renderFF();updateCounts()});
 }
 
-export { ffLine, ffExampleMarkup, ffExamples, ffFace, ffRateRow, ffPool, startFFRound, resetLearn, syncFFControls, ffTile, bindFFTiles, toggleFFTile, renderFFList, flipFFCard, rateFFLearn, renderFF, showFFWord, initFF };
+export { ffLine, ffExampleMarkup, ffExamples, ffFace, ffRateRow, ffPool, startFFRound, resetLearn, syncFFControls, ffTile, bindFFTiles, toggleFFTile, renderFFList, flipFFCard, rateFFLearn, showLearnUndone, renderFF, showFFWord, initFF };
