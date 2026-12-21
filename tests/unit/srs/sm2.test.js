@@ -662,3 +662,12 @@ describe('評価の記録（revlog に近い形）', ()=>{
 it('all Good without fuzz', () => {
   expect(run([3,3,3,3,3]).map(c=>c.ivl)).toEqual([0,1,3,8,20]);
 });
+
+it('isolates the configured day boundary for replay and preview', () => {
+  const now = at(12,24,5,55);
+  const early = createScheduler({dayStart:4,fuzz:false});
+  const late = createScheduler({dayStart:6,fuzz:false});
+  expect(late.answerCard(undefined,KEY,3,now).card.due).toBe(at(12,24,6));
+  expect(late.previewIntervals(undefined,KEY,now)[2].secs).toBe(86400);
+  expect(early.previewIntervals(undefined,KEY,now)[2].secs).toBe(600);
+});

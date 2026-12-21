@@ -19,12 +19,12 @@ beforeEach(() => { env = setup({ words: 20, only: { w0019: 'zh', w0020: 'vi' } }
 const plain = createScheduler({fuzz:false});
 
 describe('migration mapping (§8)', () => {
-  it('maps box 0 to Relearning with S = w[0], the initial D of Again, last review 1 min before due', () => {
+  it('maps box 0 to Relearning with a one-day interval and 250% ease, last review 1 min before due', () => {
     const due = NOW - 5 * MIN;
     expect(boxToCard({ box: 0, due }, NOW)).toEqual([Math.round(due / MIN), 1, 2500, State.Relearning, 1, 0, 1, Math.round(due / MIN) - 1]);
   });
 
-  it('maps boxes 1–5 to Review with S = the v2 interval, D = 5 and reps = box', () => {
+  it('maps boxes 1–5 to Review with the v2 interval, 250% ease and reps = box', () => {
     const iv = [0, 1, 3, 7, 14, 30];
     for (let b = 1; b <= 5; b++) {
       const due = NOW + b * DAY;

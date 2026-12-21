@@ -34,9 +34,9 @@ describe('False friends: Learn batches (§7.1)', () => {
   });
 
   it('takes the unfinished words that are due now first, then fills with new words; waiting words are not taken (D49)', () => {
-    seed(fk(20), { due: NOW, last: NOW - 10 * MIN, state: 1, reps: 1, S: 1 });
-    seed(fk(21), { due: NOW - 5 * MIN, last: NOW - 15 * MIN, state: 1, reps: 1, S: 1 });
-    seed(fk(22), { due: NOW + MIN, last: NOW, state: 1, reps: 1, S: 1 });
+    seed(fk(20), { due: NOW, last: NOW - 10 * MIN, state: 1, reps: 1, ivl: 1 });
+    seed(fk(21), { due: NOW - 5 * MIN, last: NOW - 15 * MIN, state: 1, reps: 1, ivl: 1 });
+    seed(fk(22), { due: NOW + MIN, last: NOW, state: 1, reps: 1, ivl: 1 });
     expect(unfinishedKeys('zh')).toEqual([fk(21), fk(20), fk(22)]);
     expect(waitingCount('zh', NOW)).toBe(1);
     const batch = startBatch('zh', { entries, stats: {}, now: new Date(NOW) });
@@ -113,7 +113,7 @@ describe('False friends: Learn batches (§7.1)', () => {
   });
 
   it('words started on an earlier day are not newly learned today (D49)', () => {
-    for (let i = 1; i <= 15; i++) seed(fk(i), { due: NOW - DAY, last: NOW - DAY - 10 * MIN, state: 1, reps: 1, S: 1 });
+    for (let i = 1; i <= 15; i++) seed(fk(i), { due: NOW - DAY, last: NOW - DAY - 10 * MIN, state: 1, reps: 1, ivl: 1 });
     for (const size of [10, 10, 5]) for (const key of startBatch('zh', { entries, stats: {}, now: new Date(NOW), size }).keys) grade(key, 4, { now: new Date(NOW) });
     expect(ffLearnedToday('zh', new Date(NOW))).toBe(25);
     expect(batchWarning('zh', new Date(NOW)), '10 new words').toBe(false);
@@ -122,7 +122,7 @@ describe('False friends: Learn batches (§7.1)', () => {
   it('batch status: unseen cards, a due step, graduation after a 1 day interval, done with waiting cards', () => {
     const { keys: batch } = startBatch('zh', { entries, stats: {}, now: new Date(NOW), size: 3 });
     expect(batchStatus(batch, NOW)).toMatchObject({ total: 3, graduated: 0, next: batch[0], done: false });
-    grade(batch[0], 4, { now: new Date(NOW) }); // Easy: Review, 8 days
+    grade(batch[0], 4, { now: new Date(NOW) }); // Easy: Review, 3–5 days
     expect(batchStatus(batch, NOW)).toMatchObject({ graduated: 1, next: batch[1] });
     grade(batch[1], 3, { now: new Date(NOW) }); // Good: first learning step 10 min
     expect(batchStatus(batch, NOW)).toMatchObject({ graduated: 1, next: batch[2] });

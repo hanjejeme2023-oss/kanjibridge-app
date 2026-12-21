@@ -33,3 +33,11 @@ it('replays across months, keeps no-log cards, preserves daily data and clears u
   expect(upgrade()).toBe(true);
   expect([...s.map]).toEqual(before);
 });
+
+it('skips malformed keys without losing the original backup', () => {
+  const s = installStorage();
+  const old = {broken:[1,2,3,2,1,0,0,0]};
+  s.setItem('kb_fsrs_vi', JSON.stringify(old));
+  expect(upgrade()).toBe(true);
+  expect(s.json('kb_legacyFsrs').vi).toEqual(old);
+});

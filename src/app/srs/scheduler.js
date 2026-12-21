@@ -26,7 +26,7 @@ export function grade(key, rating, { now, duration = 0 } = {}) {
   if (k.type === 'r' && !born && card.ivl >= BIRTH_INTERVAL && listeningOn(k.lang)) {
     born = true;
     const lKey = `${k.wordId}:${k.lang}:l`;
-    if (!getCard(lKey)) listening = [lKey, toArray(newCard(nextDayStart(at)))];
+    if (!getCard(lKey)) listening = [lKey, toArray(newCard(nextDayStart(at, deck().dayStart)))];
   }
   const next = toArray(card, born);
   putCard(key, next);

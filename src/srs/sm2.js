@@ -148,7 +148,7 @@ export function isCard(v) {
 }
 
 export function createScheduler(options = {}) {
-  const config = { EASE_AGAIN, EASE_HARD, EASE_EASY, MIN_EASE, ...DEFAULT_CONFIG, ...options };
+  const config = { dayStart: 4, EASE_AGAIN, EASE_HARD, EASE_EASY, MIN_EASE, ...DEFAULT_CONFIG, ...options };
   const fuzzFactor = (key, reps)=>config.fuzz ? seededUnit(key, reps) : null;
   function learningFuzz(factor, secs) {
     if (factor === null) return secs;
@@ -395,8 +395,8 @@ export function createScheduler(options = {}) {
       k: 'new'
     };
     const secs = card.last ? Math.max(0, Math.round((card.due - card.last) / 1000)) : 0;
-    const today = dayNumber(now);
-    const dueDay = dayNumber(card.due);
+    const today = dayNumber(now, config.dayStart);
+    const dueDay = dayNumber(card.due, config.dayStart);
     const rev = {
       ivl: card.ivl,
       elapsed: card.state === State.Review ? Math.max(0, today - (dueDay - card.ivl)) : 0,
@@ -419,7 +419,7 @@ export function createScheduler(options = {}) {
     };
   }
   function span(secs, now) {
-    const until = Math.max(0, Math.floor((nextDayStart(now) - now) / 1000));
+    const until = Math.max(0, Math.floor((nextDayStart(now, config.dayStart) - now) / 1000));
     return secs >= until ? {
       days: Math.floor((secs - until) / DAY_SECS) + 1
     } : {
@@ -450,7 +450,7 @@ export function createScheduler(options = {}) {
       Object.assign(out, {
         state: State.Review,
         ivl: rs.rev.ivl,
-        due: dayStartOfNumber(dayNumber(now) + rs.rev.ivl),
+        due: dayStartOfNumber(dayNumber(now, config.dayStart) + rs.rev.ivl, config.dayStart),
         ease: Math.round(rs.rev.ease * 1000),
         lapses: rs.rev.lapses,
         left: 0
@@ -460,7 +460,7 @@ export function createScheduler(options = {}) {
     }
     if (rs.k === 'new') return out;
     const sp = span(rs.secs, now);
-    out.due = 'secs' in sp ? now + learningFuzz(fuzzFactor(key, base.reps), sp.secs) * 1000 : dayStartOfNumber(dayNumber(now) + sp.days);
+    out.due = 'secs' in sp ? now + learningFuzz(fuzzFactor(key, base.reps), sp.secs) * 1000 : dayStartOfNumber(dayNumber(now, config.dayStart) + sp.days, config.dayStart);
     out.left = rs.left;
     if (rs.k === 'learn') {
       Object.assign(out, {

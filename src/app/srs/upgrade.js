@@ -31,7 +31,7 @@ export function upgrade(options = {}) {
       cards.set(key, card);
       row.splice(4, 4, entry.ivl, entry.lastIvl, entry.ease, entry.type);
       if (k.type === 'r' && card.ivl >= BIRTH_INTERVAL && !births.has(key) && listeningOn(k.lang))
-        births.set(key, nextDayStart(at));
+        births.set(key, nextDayStart(at, options.dayStart));
     }
   }
   const out = {};
@@ -42,13 +42,14 @@ export function upgrade(options = {}) {
       if (!old) continue;
       const [word,type] = id.split(':');
       const key = `${word}:${lang}:${type}`;
+      if (!parseKey(key) || id !== word + ":" + type) continue;
       // No surviving grades (pruned logs or v2 import): keep due and counts,
       // infer the interval from dates and start with the deck's initial ease.
       if (!cards.has(key)) {
         const [due,, ,state,reps,lapses,step,last] = old;
         const ivl = state >= 2 ? Math.max(1, Math.min(36500, Math.round((due-last)/1440))) : 0;
         cards.set(key, { due: due*MINUTE, last: last*MINUTE, state, reps, lapses, ivl,
-          left: state === 1 ? Math.max(1, 2-step) : state === 3 ? 1 : 0,
+          left: state === 1 ? Math.max(1, (options.learningSteps?.length ?? 2)-step) : state === 3 ? (options.relearningSteps?.length ?? 1) : 0,
           ease: ivl ? Math.round((options.startingEase ?? 2.5)*1000) : 0 });
       }
       if (old[8]) cards.get(key).born = 1;

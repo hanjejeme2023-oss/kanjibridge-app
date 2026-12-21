@@ -72,7 +72,7 @@ export function deck() {
 }
 
 export function saveDeck(o, limits = {}) {
-  if (!validDeck(o)) return false;
+  if (!validDeck(o) || !Object.values(limits).every(n => Number.isSafeInteger(n) && n >= 0)) return false;
   const cfg = raw();
   cfg.deck = o;
   const perDay = isPlainObject(cfg.newPerDay) ? cfg.newPerDay : {};

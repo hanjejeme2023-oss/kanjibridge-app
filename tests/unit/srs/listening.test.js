@@ -14,8 +14,8 @@ let env;
 beforeEach(() => { env = setup(); });
 
 const seedListening = () => {
-  seed(`${wid(1)}:vi:l`, { due: NOW - DAY, last: NOW - 10 * DAY, S: 8 });
-  seed(`${wid(2)}:zh:l`, { due: NOW - DAY, last: NOW - 10 * DAY, S: 8 });
+  seed(`${wid(1)}:vi:l`, { due: NOW - DAY, last: NOW - 10 * DAY, ivl: 8 });
+  seed(`${wid(2)}:zh:l`, { due: NOW - DAY, last: NOW - 10 * DAY, ivl: 8 });
 };
 const hasL = (items, lang) => items.some((i) => i.type === 'l' && i.lang === lang);
 
@@ -48,9 +48,9 @@ describe('listening setting (D43)', () => {
     expect(hasL(together, 'zh')).toBe(true);
   });
 
-  it('Off: no birth and no born flag when a reading card reaches S ≥ 7 d', () => {
+  it('Off: no birth and no born flag when a reading card reaches interval ≥ 7 d', () => {
     setListening('vi', false);
-    seed(`${wid(1)}:vi:r`, { due: NOW, last: NOW - 3 * DAY, S: 3 });
+    seed(`${wid(1)}:vi:r`, { due: NOW, last: NOW - 3 * DAY, ivl: 3 });
     const { card, born } = grade(`${wid(1)}:vi:r`, Rating.Good, { now: new Date(NOW) });
     expect(card.ivl).toBeGreaterThanOrEqual(7);
     expect(born).toBe(false);
@@ -60,7 +60,7 @@ describe('listening setting (D43)', () => {
 
   it('Off keeps every listening record byte-identical', () => {
     seedListening();
-    seed(`${wid(3)}:vi:r`, { due: NOW, last: NOW - 3 * DAY, S: 3 });
+    seed(`${wid(3)}:vi:r`, { due: NOW, last: NOW - 3 * DAY, ivl: 3 });
     const before = JSON.stringify(getCard(`${wid(1)}:vi:l`));
     setListening('vi', false);
     todayQueue('vi', { now: NOW });
@@ -77,9 +77,9 @@ describe('listening setting (D43)', () => {
     expect(hasL(todayQueue('vi', { now: NOW }), 'vi')).toBe(true);
   });
 
-  it('On again: a reading card with S ≥ 7 d and no born flag gets its listening card at its next grade, not before', () => {
+  it('On again: a reading card with interval ≥ 7 d and no born flag gets its listening card at its next grade, not before', () => {
     setListening('vi', false);
-    seed(`${wid(1)}:vi:r`, { due: NOW, last: NOW - 3 * DAY, S: 3 });
+    seed(`${wid(1)}:vi:r`, { due: NOW, last: NOW - 3 * DAY, ivl: 3 });
     grade(`${wid(1)}:vi:r`, Rating.Good, { now: new Date(NOW) });
     setListening('vi', true);
     expect(getCard(`${wid(1)}:vi:l`)).toBeNull();

@@ -16,7 +16,7 @@ beforeEach(() => { env = setup(); });
 
 describe('Already know (SRS-22)', () => {
   it('never queues a known card, and Restore returns it', () => {
-    seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, S: 8 });
+    seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, ivl: 8 });
     expect(markKnown(`${wid(1)}:vi:r`)).toBe(true);
     expect(markKnown(`${wid(2)}:vi:r`)).toBe(true);
     const q = todayQueue('vi', { now: NOW });
@@ -35,7 +35,7 @@ describe('Already know (SRS-22)', () => {
   });
 
   it('keeps the card record unchanged', () => {
-    const arr = seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, S: 8 });
+    const arr = seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, ivl: 8 });
     markKnown(`${wid(1)}:vi:r`);
     expect(env.storage.json('kb_fsrs_vi')).toEqual({ [`${wid(1)}:r`]: arr });
   });
@@ -62,7 +62,7 @@ describe('Already know (SRS-22)', () => {
 
 describe('Skip today (D37)', () => {
   it('leaves today\'s queue and comes back the next day', () => {
-    seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, S: 8 });
+    seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, ivl: 8 });
     skipToday(`${wid(1)}:vi:r`, NOW);
     expect(words(todayQueue('vi', { now: NOW }))).not.toContain(wid(1));
     expect(words(todayQueue('vi', { now: NOW + DAY }))[0]).toBe(wid(1));
@@ -86,8 +86,8 @@ describe('Skip today (D37)', () => {
   });
 
   it('undoes at 09:00 and at 03:59 the next calendar day (same study day)', () => {
-    seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, S: 8 });
-    seed(`${wid(2)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, S: 8 });
+    seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, ivl: 8 });
+    seed(`${wid(2)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, ivl: 8 });
     skipToday(`${wid(1)}:vi:r`, NOW);
     skipToday(`${wid(2)}:vi:r`, NOW);
     expect(undoSkip(`${wid(1)}:vi:r`, at(2026, 12, 2, 9, 0))).toBe(true);
@@ -99,7 +99,7 @@ describe('Skip today (D37)', () => {
   });
 
   it('does nothing after 04:00, when the card is in the queue anyway and the list is empty', () => {
-    seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, S: 8 });
+    seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 10 * DAY, ivl: 8 });
     skipToday(`${wid(1)}:vi:r`, NOW);
     const next = at(2026, 12, 3, 4, 0);
     expect(skippedList('vi', next)).toEqual([]);

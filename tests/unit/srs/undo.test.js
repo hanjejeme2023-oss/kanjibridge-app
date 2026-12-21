@@ -39,8 +39,8 @@ describe('undo: one grade (§3.1, §4.2)', () => {
     expect(env.storage.getItem('kb_srs_undo')).toBeNull();
   });
 
-  it('a lapse on a review card: S, D, due, reps, lapses and step are as before', () => {
-    seed(rk(2), { due: NOW, last: NOW - 9 * DAY, S: 9, D: 5, reps: 4 });
+  it('a lapse on a review card: interval, ease, due, reps, lapses and step are as before', () => {
+    seed(rk(2), { due: NOW, last: NOW - 9 * DAY, ivl: 9, ease: 5, reps: 4 });
     const before = snapshot(env.storage), card = getCard(rk(2)).slice(), iv = preview(rk(2), NOW);
     g(rk(2), AGAIN);
     expect(getCard(rk(2))[5]).toBe(1);
@@ -51,7 +51,7 @@ describe('undo: one grade (§3.1, §4.2)', () => {
   });
 
   it('a grade that bore a listening card: the card is gone and the born flag is off', () => {
-    seed(rk(3), { due: NOW, last: NOW - 3 * DAY, S: 3 });
+    seed(rk(3), { due: NOW, last: NOW - 3 * DAY, ivl: 3 });
     const before = snapshot(env.storage);
     const result = g(rk(3), GOOD);
     expect(result.born).toBe(true);
@@ -64,7 +64,7 @@ describe('undo: one grade (§3.1, §4.2)', () => {
   });
 
   it('a later grade of an already-born card keeps its listening card', () => {
-    seed(rk(4), { due: NOW, last: NOW - 3 * DAY, S: 3 });
+    seed(rk(4), { due: NOW, last: NOW - 3 * DAY, ivl: 3 });
     g(rk(4), GOOD, NOW);
     const later = NOW + 20 * DAY;
     expect(g(rk(4), GOOD, later).born).toBe(false);
@@ -115,7 +115,7 @@ describe('undo: one grade (§3.1, §4.2)', () => {
 
 describe('undo: many steps, a reload, the month boundary (§3.1)', () => {
   it('40 grades, Already know and Skip across a UTC month boundary, after a cache reset: 42 undos return to the start', () => {
-    for (let i = 0; i < 10; i++) seed(`${wid(100 + i)}:zh:r`, { due: at(2026, 12, 31, 8), last: at(2026, 12, 20, 9), S: 8, D: 5, reps: 5 });
+    for (let i = 0; i < 10; i++) seed(`${wid(100 + i)}:zh:r`, { due: at(2026, 12, 31, 8), last: at(2026, 12, 20, 9), ivl: 8, ease: 5, reps: 5 });
     const start = at(2026, 12, 31, 18, 0); // 18:00 EST … 19:57 EST crosses 00:00 UTC of 2027-01-01
     getDay(start);
     const before = snapshot(env.storage);
@@ -191,7 +191,7 @@ describe('undo: safety (§4.3)', () => {
   });
 
   it('a listening card born by the grade and then reviewed by someone else: the history is cleared', () => {
-    seed(rk(3), { due: NOW, last: NOW - 3 * DAY, S: 3 });
+    seed(rk(3), { due: NOW, last: NOW - 3 * DAY, ivl: 3 });
     g(rk(3), GOOD);
     const lKey = `${wid(3)}:vi:l`;
     grade(lKey, GOOD, { now: new Date(NOW + DAY) });

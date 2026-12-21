@@ -112,7 +112,7 @@ describe('minutes estimate (§6.8)', () => {
     ];
     // 240 + 120 + 36 + 32 + 24 = 452 s -> 7.53 -> 8
     expect(estimateToday(items)).toBe(8);
-    seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 9 * DAY, S: 8 });
+    seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 9 * DAY, ivl: 8 });
     expect(estimateToday(todayQueue('vi', { now: NOW }))).toBe(5); // 10 new + 1 review = 250 s
   });
 });

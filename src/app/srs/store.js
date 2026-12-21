@@ -258,7 +258,7 @@ export function appendLogEntry(key, grade, atMs, durationSec = 0, result) {
 // Appends one log entry. Returns true when written, false when dropped.
 export function appendLog(key, grade, atMs, durationSec = 0) { return appendLogEntry(key, grade, atMs, durationSec) !== null; }
 
-// Removes the newest log entry of `month` that equals `entry` ([offset, keyIndex, grade, duration]); the month key goes
+// Removes the newest log entry of `month` that equals `entry` (the full D85 row); the month key goes
 // when it is empty (Stage 3.1 undo, §4.4). Returns whether an entry was removed. The cached chunk stays right.
 export function removeLogEntry(month, entry) {
   if (!REVLOG_RE.test(chunkKey(month)) || !Array.isArray(entry)) return false;
@@ -278,13 +278,16 @@ export function removeLogEntry(month, entry) {
 // Appends many entries of one month at once (migration). Same drop rule as appendLog.
 export function appendLogBatch(items, atMs) {
   const month = monthOf(atMs);
-  let id = Math.floor(atMs);
   const chunk = chunkFor(month);
   const before = chunk.entries.length;
   const used = new Set(chunk.entries.map(row => row[0]));
+  // At UTC month end allocate backwards so IDs cannot spill into the next chunk.
+  const direction = monthOf(atMs + items.length + before) === month ? 1 : -1;
+  let id = Math.floor(atMs);
   for (const [key, grade] of items) {
-    while (used.has(id)) id++;
-    chunk.entries.push(revRow(id++, keyIndex(key), grade, 0));
+    while (used.has(id)) id += direction;
+    chunk.entries.push(revRow(id, keyIndex(key), grade, 0));
+    id += direction;
   }
   let ok = S.set(chunkKey(month), chunk.entries);
   if (!ok) { guard(atMs); ok = S.set(chunkKey(month), chunk.entries); }

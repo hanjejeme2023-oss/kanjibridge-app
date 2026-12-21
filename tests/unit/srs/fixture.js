@@ -32,8 +32,8 @@ export function setup({ words = 300, only = {}, voice = true } = {}) {
 }
 
 // Stores a card record: Review state by default, last reviewed `last` (ms), due `due` (ms).
-export function seed(key, { due, last, S = 10, D = 2500, state = 2, reps = 3, lapses = 0, step = 0, born = false }) {
-  const arr = [Math.round(due / MIN), S, D, state, reps, lapses, step, last ? Math.round(last / MIN) : 0];
+export function seed(key, { due, last, ivl = 10, ease = 2500, state = 2, reps = 3, lapses = 0, step = 0, born = false }) {
+  const arr = [Math.round(due / MIN), ivl, ease, state, reps, lapses, step, last ? Math.round(last / MIN) : 0];
   if (born) arr.push(1);
   putCard(key, arr);
   return arr;
