@@ -140,3 +140,12 @@ Also for the owner (wording, not proposals): the rows marked ★ in `docs/STAGE2
 | P17 | The review cap (200) and the "> 20 new" warning count per language. |
 | P18 | The minutes-estimate constants of `docs/STAGE3_SPEC.md` §6.8. |
 | P19 | The owner panel at `/app/#owner`, English only, not linked. |
+
+
+## Stage 4 builder implementation notes (2026-12-21, Codex; invisible)
+
+- Sync normalizes membership lists to one row per item; same-day introduced IDs use union and numeric counters use maxima (§4.2).
+- Card wire values wrap the SM-2 array with the UUIDs of its source logs; this detects a stale snapshot after concurrent pushes without changing the scheduler.
+- Migration and sync share `src/srs/replay.js`; server pulls use inclusive timestamp cursors and keyset pagination in pages of 500.
+- The durable local replacement journal and outbox are acknowledged by revision, so a newer local edit cannot be removed by an older network response.
+- Storage-guard pruning is distinguished from learner undo; pruning never emits a server tombstone.

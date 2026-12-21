@@ -338,8 +338,9 @@ function pruneLog(nowMs, target) {
     if (size < target) break;
     if (keep.has(month)) continue;
     const key = chunkKey(month);
-    size -= key.length + S.size(key);
-    S.remove(key);
+    const bytes = key.length + S.size(key);
+    if (!S.remove(key, { prune: true })) continue;
+    size -= bytes;
     deleted.push(month);
     if (cache && cache.chunk && cache.chunk.month === month) cache.chunk = null;
   }

@@ -1,8 +1,9 @@
 // D86. Keep the original language keys for existing backups. The version is
 // committed last so an interrupted conversion can replay from the same copy.
 import { S } from '../storage.js';
-import { createScheduler, BIRTH_INTERVAL, newCard } from '../../srs/sm2.js';
+import { newCard } from '../../srs/sm2.js';
 import { KEYS, LANGS, chunkKey, convertRow, logMonths, parseKey, readCardArray, toArray, resetStoreCache, MINUTE } from './store.js';
+import { replayCard } from '../../srs/replay.js';
 import { listeningOn } from './config.js';
 import { nextDayStart } from './day.js';
 
@@ -14,10 +15,9 @@ export function upgrade(options = {}) {
   if (!months.length && !LANGS.some(lang => legacy[lang]) && !S.size(KEYS.undo)) return S.set(KEYS.version, 1);
   if (!S.set(KEYS.legacyFsrs, legacy)) return false;
 
-  const { answerCard } = createScheduler(options);
   const keys = S.get(KEYS.revkeys, []);
   const cards = new Map(), used = new Set(), births = new Map();
-  const chunks = [];
+  const chunks = [], reviews = new Map();
   for (const month of months) {
     const rows = S.get(chunkKey(month), null);
     if (!Array.isArray(rows)) continue;
@@ -27,12 +27,19 @@ export function upgrade(options = {}) {
     for (const row of converted.filter(r => Array.isArray(r) && r.length === 8 && r.every(Number.isInteger)).sort((a,b) => a[0]-b[0])) {
       const [at,index,rating] = row, key = keys?.[index], k = parseKey(key);
       if (!k || rating < 1 || rating > 4) continue;
-      const { card, entry } = answerCard(cards.get(key), key, rating, at);
-      cards.set(key, card);
-      row.splice(4, 4, entry.ivl, entry.lastIvl, entry.ease, entry.type);
-      if (k.type === 'r' && card.ivl >= BIRTH_INTERVAL && !births.has(key) && listeningOn(k.lang))
-        births.set(key, nextDayStart(at, options.dayStart));
+      if (!reviews.has(key)) reviews.set(key, []);
+      reviews.get(key).push({ id: at, at, rating, row });
     }
+  }
+  for (const [key, events] of reviews) {
+    const { card, entries, birthAt } = replayCard(key, events, options);
+    cards.set(key, card);
+    for (const event of events) {
+      const entry = entries.get(event.id);
+      event.row.splice(4, 4, entry.ivl, entry.lastIvl, entry.ease, entry.type);
+    }
+    if (birthAt !== null && listeningOn(parseKey(key).lang))
+      births.set(key, nextDayStart(birthAt, options.dayStart));
   }
   const out = {};
   for (const lang of LANGS) {
