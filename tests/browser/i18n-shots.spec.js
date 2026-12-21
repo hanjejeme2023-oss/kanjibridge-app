@@ -18,6 +18,7 @@ const test = base.extend({
 
 for (const code of ['ja', 'en', 'ko']) for (const width of [1280, 390]) {
   test('review screenshots for ' + code + ' at ' + width, async ({ reviewBrowser }, testInfo) => {
+    test.skip(code !== 'ja', 'D71: Japanese-only UI');
     const viewport = { width, height: width === 1280 ? 800 : 844 };
     const app = await openApp(reviewBrowser, { code, viewport, network: true });
     const { page } = app;

@@ -386,6 +386,7 @@ test('Keyboard: Ctrl+Z, and ⌘Z where the platform is a Mac; typed text keeps i
 
 for (const [code, locale, strings] of [['en', 'en-US', en], ['ja', 'ja-JP', ja], ['ko', 'ko-KR', ko]]) for (const width of [390, 1280]) {
   test(`Layout ${code} ${width}: the word does not move, nothing overflows, the button has a title`, async ({ browser }) => {
+    test.skip(code !== 'ja', 'D71: Japanese-only UI');
     const app = await openApp(browser, { code, locale, viewport: { width, height: 844 } });
     const { page } = app;
     try {
@@ -408,7 +409,7 @@ for (const [code, locale, strings] of [['en', 'en-US', en], ['ja', 'ja-JP', ja],
 }
 
 test('Layout 375 × 667: after a grade the page stays scrolled but the button is below the header', async ({ browser }) => {
-  const app = await openApp(browser, { code: 'en', locale: 'en-US', viewport: { width: 375, height: 667 } });
+  const app = await openApp(browser, { code: 'ja', locale: 'ja-JP', viewport: { width: 375, height: 667 } });
   const { page } = app;
   try {
     await flip(page);

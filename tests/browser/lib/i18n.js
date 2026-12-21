@@ -152,11 +152,11 @@ export async function bodySnapshot(page) {
 
 export async function assertLanguage(page, code) {
   const messages = catalogs[code];
-  await expect(page.locator('#lang-footer')).toHaveValue(code);
+  await expect(page.locator('header select, footer select, #lang-footer')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('lang', messages['meta.html_lang']);
   await expect(page).toHaveTitle(messages['app.title']);
   for (const view of views) expect(await page.locator(`#nav [data-v="${view}"]`).evaluate(button => button.firstChild.data)).toBe(messages[`nav.${view}`] + ' ');
-  await expect(page.locator('a.logo')).toHaveAttribute('href', code === 'en' ? '/' : `/${code}/`);
+  await expect(page.locator('a.logo')).toHaveAttribute('href', '/');
   if (code === 'ja') await expect(page.locator('.content-note')).toHaveCount(0);
   else await expect(page.locator('main > :first-child.content-note')).toHaveText(messages['notice.content_ja']);
   const counts = await page.locator('.tabcount').allTextContents();

@@ -224,7 +224,7 @@ test('Sound pairs: a whole round writes only kb_pairs_dir', async ({ browser }) 
   } finally { await app.close(); }
 });
 
-test('Sound pairs: studied words come first; the round survives a language switch and is lost on reload', async ({ browser }) => {
+test('Sound pairs: studied words come first; the round survives a tab switch and is lost on reload', async ({ browser }) => {
   const studiedId = model.WORDS[40].id;
   const app = await openPairs(browser, { storage: jsonStorage({ kb_srs_known: [`${studiedId}:vi:r`] }) });
   const { page } = app;
@@ -234,16 +234,17 @@ test('Sound pairs: studied words come first; the round survives a language switc
     await showBack(page); await rate(page, 'good');
     const second = await pairId(page);
     await page.locator('#pguess').fill('abc');
-    await page.selectOption('#lang-footer', 'en');
-    await expect(page.locator('#pairsmode button[data-p="pairs"]')).toHaveText(catalogs.en['pairs.title']);
+    await nav(page, 'cards');
+    await nav(page, 'rules');
+    await expect(page.locator('#pairsmode button[data-p="pairs"]')).toHaveText(catalogs.ja['pairs.title']);
     expect(await pairId(page), 'same word after the switch').toBe(second);
     expect((await counter(page)).trim()).toBe('2 / 20');
     await expect(page.locator('#pguess')).toHaveValue('abc');
-    await expect(page.locator('#v-rules .tab-explain')).toHaveText(catalogs.en['pairs.explain']);
+    await expect(page.locator('#v-rules .tab-explain')).toHaveText(catalogs.ja['pairs.explain']);
     await page.reload();
     await page.locator('#cardbox .stage, #cardbox .done').waitFor();
     await nav(page, 'rules');
-    await expect(page.locator('#pairsmode button.on')).toHaveText(catalogs.en['pairs.rules_tab']);
+    await expect(page.locator('#pairsmode button.on')).toHaveText(catalogs.ja['pairs.rules_tab']);
     await page.locator('#pairsmode button[data-p="pairs"]').click();
     expect((await counter(page)).trim(), 'a new round after a reload').toBe('1 / 20');
     expect(await stored(page, 'kb_pairs_dir'), 'the direction is kept').toBe('vi-zh');

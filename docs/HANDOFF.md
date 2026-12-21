@@ -1,6 +1,13 @@
-STAGE3-BUILD-COMPLETE
-
 # HANDOFF
+
+## Where we are (2026-12-21)
+
+Stage 3.1 merged in PR #4 (`84ac685`). Stage 3.2 on `stage3-2` is ready for owner preview. Read `AGENTS.md`, brief v2 and D70–D78 first. Earlier stage instructions below are historical. Stage 4 is specified only.
+
+- D71 applies to the overview and learner UI. The developer panel and attribution text are unchanged.
+- Existing overview bookmarks at `/ja/` and `/ko/` serve the same Japanese HTML as `/`. The app leaves stored preferences and query strings untouched.
+- Japanese keys may grow. English and Korean still match the approved tables exactly. Language-switch and non-Japanese browser cases remain skipped with D71 reasons.
+- Local checks use one Playwright worker on 4401/4402. CI runs the full suite.
 
 Read `PROMPT.md` first, then this file. Do **one** assignment for your role. Then:
 
@@ -496,15 +503,11 @@ The fix list is in `docs/STAGE3_GATE.md`. The owner answered GQ1–GQ4 on 2026-1
 11. **PR #3 の `build-and-test` が緑なのを確認して、マージする。**
 12. **数分後、スマホで本番サイトを開く。** すぐにカードが出る。前に勉強した言葉が復習に出る。「習得」の数が小さくなるのは正常。最初の日は復習が多いことがある（1つの言語で1日200枚まで）。おかしいときは、リセットしないで、画面の写真をとって知らせる。
 
-## NEXT ASSIGNMENT
-
-1. **Owner:** answer `docs/STAGE3_1_SPEC.md` §15 (8 questions, screenshots in `<home>\kb-stage3-1-shots\`) and approve or change the ★ strings of `docs/STAGE3_1_STRINGS.md`.
-2. **Claude (architect):** record the answers, mark the spec FINAL.
-3. **Builder:** `docs/STAGE3_1_SPEC.md` §12 on `stage3-1`.
+## Follow-up
 
 Still open from Stage 3 (no record here that they are done):
 4. **Owner:** confirm on the phone that production upgraded the real records (checklist item 12 above).
 5. **Claude:** Stage 3 §14 item 13 (production equals a local build of the merge commit `95c640f`; CI and "Cloudflare Pages" green).
 6. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
-Next: a fresh Claude Code session runs the Stage 3.1 gate; owner opens a PR from stage3-1 so CI runs
+Next: owner checks the stage3-2 preview and merges; then Codex starts Stage 4 per docs/STAGE4_SPEC.md (branch stage4 from main).

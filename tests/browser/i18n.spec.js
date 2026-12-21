@@ -2,30 +2,30 @@ import { selectedNavOverflow } from './lib/layout.js';
 import { test, expect } from '@playwright/test';
 import { openApp, quiet, nav, views, states, catalogs, prepareState, storageSnapshot, stateSnapshot, bodySnapshot, assertLanguage, assertNoLeftovers } from './lib/i18n.js';
 
-for (const [name, options, expected, stored] of [
-  ['browser ja', { locale: 'ja-JP' }, 'ja', null],
-  ['browser ko', { locale: 'ko-KR' }, 'ko', null],
-  ['browser en', { locale: 'en-US' }, 'en', null],
-  ['browser unsupported', { locale: 'fr-FR' }, 'en', null],
-  ['stored priority', { storage: { kb_lang: '"ko"' } }, 'ko', '"ko"'],
-  ...['"xx"', '123', 'not-json'].map(value => [`invalid stored ${value}`, { storage: { kb_lang: value } }, 'ja', value]),
-  ['query', { query: '?lang=ko#study', storage: { kb_lang: '"en"' } }, 'ko', '"ko"'],
-  ['invalid query', { query: '?lang=xx' }, 'ja', null],
-  ['storage unavailable', { locale: 'ko-KR', storageUnavailable: true }, 'ko', undefined],
+for (const [name, options, stored] of [
+  ['browser ja', { locale: 'ja-JP' }, null],
+  ['browser ko', { locale: 'ko-KR' }, null],
+  ['browser en', { locale: 'en-US' }, null],
+  ['browser unsupported', { locale: 'fr-FR' }, null],
+  ['stored ignored', { storage: { kb_lang: '"ko"' } }, '"ko"'],
+  ...['"xx"', '123', 'not-json'].map(value => [`invalid stored ${value}`, { storage: { kb_lang: value } }, value]),
+  ['query', { query: '?lang=ko#study', storage: { kb_lang: '"en"' } }, '"en"'],
+  ['invalid query', { query: '?lang=xx' }, null],
+  ['storage unavailable', { locale: 'ko-KR', storageUnavailable: true }, undefined],
 ]) test(`language resolution: ${name}`, async ({ browser }) => {
   const app = await openApp(browser, options);
   try {
-    await assertLanguage(app.page, expected);
-    expect(new URL(app.page.url()).search).toBe('');
+    await assertLanguage(app.page, 'ja');
+    expect(new URL(app.page.url()).search).toBe(options.query?.split('#')[0] ?? '');
     if (name === 'query') expect(new URL(app.page.url()).hash).toBe('#study');
     if (stored !== undefined) expect(await app.page.evaluate(() => localStorage.getItem('kb_lang'))).toBe(stored);
-    else { await app.page.selectOption('#lang-footer', 'en'); await assertLanguage(app.page, 'en'); }
   } finally { await app.close(); }
 });
 
 for (const width of [1280, 390]) for (const state of states) test(`switch at ${width} preserves ${state} and Japanese round trip`, async ({ browser }) => {
-  const control = '#lang-footer';
+  test.skip(true, 'D71: UI language switching is disabled');
   const app = await openApp(browser, { code: 'ja', viewport: { width, height: width === 390 ? 844 : 800 } });
+  const control = '#lang-footer';
   const page = app.page;
   try {
     await prepareState(page, state);
@@ -51,6 +51,7 @@ for (const width of [1280, 390]) for (const state of states) test(`switch at ${w
 });
 
 test('language choice survives reload; SELECT keyboard never flips cards', async ({ browser }) => {
+  test.skip(true, 'D71: UI language switching is disabled');
   const app = await openApp(browser, { code: 'ja' });
   try {
     for (const code of ['ko', 'ja']) {
@@ -86,10 +87,11 @@ async function assertNavLayout(page, current, width, code, label, testInfo) {
       .toEqual({ scrollWidth: Math.min(scrollWidth, clientWidth), offset: 0 });
   }
 }
-for (const width of [1280, 390]) test(`translated initial views and card back layout at ${width}`, async ({ browser }, testInfo) => {
+for (const width of [1280, 390]) for (const language of ['ja', 'en', 'ko']) test(`translated initial views and card back layout in ${language} at ${width}`, async ({ browser }, testInfo) => {
   const viewport = { width, height: width === 390 ? 844 : 800 };
+  test.skip(language !== 'ja', 'D71: Japanese-only UI');
   const baseline = {};
-  for (const code of ['ja', 'en', 'ko']) {
+  for (const code of new Set(['ja', language])) {
     const app = await openApp(browser, { code, viewport });
     try {
       for (const view of [...views, 'cards-back']) {
@@ -98,7 +100,10 @@ for (const width of [1280, 390]) test(`translated initial views and card back la
         await assertLanguage(app.page, code); await assertNoLeftovers(app.page, code);
         const current = await layout(app.page);
         await assertNavLayout(app.page, current, width, code, `${code} ${view}`, testInfo);
-        if (code === 'ja') baseline[view] = current;
+        if (code === 'ja') {
+          expect(current.width).toBeLessThanOrEqual(current.viewport);
+          baseline[view] = current;
+        }
         else {
           expect(current.width, `${code} ${view}: horizontal overflow`).toBeLessThanOrEqual(current.viewport);
           expect(current.bar).toBe(60);
@@ -110,32 +115,21 @@ for (const width of [1280, 390]) test(`translated initial views and card back la
   }
 });
 
-test('footer is the only language switch across widths', async ({ browser }) => {
-  const app = await openApp(browser, { code: 'ja' });
+test('D71: no language switch after reload or resize', async ({ browser }) => {
+  const app = await openApp(browser, { query: '?lang=en', locale: 'ko-KR' });
   try {
+    await app.page.reload();
+    await quiet(app.page);
     for (const width of [761, 760, 390, 1280]) {
       await app.page.setViewportSize({ width, height: 844 });
-      const control = '#lang-footer';
-      await expect(app.page.locator(control)).toBeVisible();
-      await expect(app.page.locator('header select')).toHaveCount(0);
-      await expect(app.page.locator('footer select')).toHaveCount(1);
-      expect(await app.page.locator('#lang-footer option').allTextContents()).toEqual(Object.values(catalogs).map(locale => locale['meta.native_name']));
-      for (const code of ['en', 'ko', 'ja']) {
-        await app.page.selectOption(control, code);
-        await assertLanguage(app.page, code);
-        await expect(app.page.locator(control)).toBeFocused();
-      }
+      await assertLanguage(app.page, 'ja');
     }
-    await app.page.setViewportSize({ width: 390, height: 844 });
-    await app.page.selectOption('#lang-footer', 'ko');
-    await app.page.reload(); await quiet(app.page); await assertLanguage(app.page, 'ko');
-    await app.page.locator('#lang-footer').focus();
-    for (const key of ['Space', 'Enter']) { await app.page.keyboard.press(key); await expect(app.page.locator('#flip')).toBeVisible(); }
   } finally { await app.close(); }
 });
 
 for (const width of [1280, 390]) for (const code of ['ja', 'en', 'ko']) {
   test(`Glyphs filter and reopen nav layout in ${code} at ${width}`, async ({ browser }, testInfo) => {
+    test.skip(code !== 'ja', 'D71: Japanese-only UI');
     const app = await openApp(browser, { code, viewport: { width, height: width === 390 ? 844 : 800 } });
     const { page } = app;
     const check = async state => assertNavLayout(page, await layout(page), width, code, `${code} Glyphs ${state}`, testInfo);
@@ -161,12 +155,11 @@ for (const width of [1280, 390]) for (const code of ['ja', 'en', 'ko']) {
   });
 }
 
-for (const width of [1280, 390]) for (const code of ['ja', 'en', 'ko']) test(`footer insertion preserves geometry in ${code} at ${width}`, async ({ browser }) => {
+for (const width of [1280, 390]) for (const code of ['ja', 'en', 'ko']) test(`footer geometry in ${code} at ${width}`, async ({ browser }) => {
+  test.skip(code !== 'ja', 'D71: Japanese-only UI');
   const app = await openApp(browser, { code, viewport: { width, height: width === 390 ? 844 : 800 } });
   try {
     const geometry = await app.page.evaluate(() => {
-      const control = document.querySelector('#lang-footer');
-      const originalStyle = control.getAttribute('style');
       const rect = selector => {
         const { x, y, width, height, right } = document.querySelector(selector).getBoundingClientRect();
         return { x, y, width, height, right };
@@ -177,27 +170,12 @@ for (const width of [1280, 390]) for (const code of ['ja', 'en', 'ko']) test(`fo
       });
       const visible = capture();
       const pageWidth = document.documentElement.scrollWidth;
-      const switchRect = rect('#lang-footer');
-      try {
-        control.style.display = 'none';
-        const style = getComputedStyle(document.querySelector('footer'));
-        return { visible, withoutSwitch: capture(), switchRect,
-          bottomPadding: parseFloat(style.paddingBottom), rowGap: parseFloat(style.rowGap), viewport: innerWidth,
-          pageWidth };
-      } finally {
-        if (originalStyle === null) control.removeAttribute('style');
-        else control.setAttribute('style', originalStyle);
-      }
+      const style = getComputedStyle(document.querySelector('footer'));
+      return { visible, bottomPadding: parseFloat(style.paddingBottom), rowGap: parseFloat(style.rowGap), viewport: innerWidth, pageWidth };
     });
-    for (const element of (code === 'ja' ? ['header', 'main', 'footer', 'storage', ...(width === 390 ? ['about'] : [])] : ['header', 'main'])) {
-      expect(geometry.visible[element], `${code}: ${element} unchanged by footer switch`).toEqual(geometry.withoutSwitch[element]);
-    }
-    for (const property of (code === 'ja' ? ['y', 'width', 'height'] : ['width', 'height'])) {
-      expect(geometry.visible.reset[property], `${code}: Reset ${property}`).toBe(geometry.withoutSwitch.reset[property]);
-    }
     expect(geometry.pageWidth, `${code}: no horizontal overflow`).toBeLessThanOrEqual(geometry.viewport);
     const { footer, storage, about, reset } = geometry.visible;
-    for (const rect of [storage, about, geometry.switchRect, reset]) {
+    for (const rect of [storage, about, reset]) {
       expect(rect.x).toBeGreaterThanOrEqual(footer.x);
       expect(rect.right).toBeLessThanOrEqual(footer.right);
     }
@@ -205,10 +183,6 @@ for (const width of [1280, 390]) for (const code of ['ja', 'en', 'ko']) test(`fo
     expect(reset.y, `${code}: Reset stays with About`).toBe(about.y);
     expect(about.y - storage.y, `${code}: at most two footer rows`).toBeLessThanOrEqual(storage.height + geometry.rowGap);
     expect(footer.height, `${code}: at most two rows of footer height`).toBeLessThanOrEqual(storage.height + geometry.rowGap + about.height + geometry.bottomPadding);
-    expect(geometry.switchRect.x - about.right, `${code}: gap after About`).toBeGreaterThanOrEqual(16);
-    expect(geometry.switchRect.y, `${code}: switch stays on footer link line`).toBe(geometry.visible.about.y);
-    expect(geometry.switchRect.height).toBeLessThanOrEqual(geometry.visible.about.height);
-    expect(geometry.visible.reset.x - geometry.switchRect.right, `${code}: safe gap before Reset`).toBeGreaterThanOrEqual(16);
-    console.log(`Notes 20–23 ${code} at ${width}: Reset displacement=${geometry.visible.reset.x - geometry.withoutSwitch.reset.x}px; footer height=${geometry.visible.footer.height}px; gap=${geometry.visible.reset.x - geometry.switchRect.right}px`);
+    expect(reset.x - about.right).toBeGreaterThanOrEqual(16);
   } finally { await app.close(); }
 });

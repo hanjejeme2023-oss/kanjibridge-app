@@ -36,6 +36,7 @@ const storages = {
 
 for (const code of Object.keys(LOCALES)) for (const width of [1280, 390]) {
   test(`stage 3 review screenshots for ${code} at ${width}`, async ({ reviewBrowser }, testInfo) => {
+    test.skip(code !== 'ja', 'D71: Japanese-only UI');
     const viewport = { width, height: width === 1280 ? 800 : 844 };
     mkdirSync(directory, { recursive: true });
     const run = async (storage, body) => {

@@ -17,6 +17,7 @@ const test = base.extend({
 
 for (const code of Object.keys(LOCALES)) for (const width of [1280, 390]) {
   test(`stage 3.1 review screenshots for ${code} at ${width}`, async ({ reviewBrowser }, testInfo) => {
+    test.skip(code !== 'ja', 'D71: Japanese-only UI');
     const viewport = { width, height: width === 1280 ? 800 : 844 };
     mkdirSync(directory, { recursive: true });
     const app = await openApp(reviewBrowser, { code, locale: LOCALES[code], viewport, network: true });

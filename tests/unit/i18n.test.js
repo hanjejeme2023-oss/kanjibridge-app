@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_LOCALE, PREFILL_LOCALE, LOCALES, getLocale, isLocale, localeMeta, resolveLocale, setLocale, t, tHtml } from '../../src/i18n/index.js';
+import { DEFAULT_LOCALE, PREFILL_LOCALE, LOCALES, getLocale, isLocale, localeMeta, setLocale, t, tHtml } from '../../src/i18n/index.js';
 import { jr, kr } from '../../src/app/lib/word.js';
 import { fillHtml, readLocales } from '../../vite/i18n-html.js';
 import { validateAppMarkers } from '../../vite/html-markers.js';
@@ -31,28 +31,26 @@ const sources = [...filesUnder('src', file => file.endsWith('.js') && !file.spli
 beforeEach(() => setLocale('en'));
 
 describe('locale catalogs', () => {
-  it('discovers locales and checks exact completeness, duplicate keys and metadata', () => {
+  it('discovers locales and checks Japanese coverage, duplicate keys and metadata', () => {
     expect(LOCALES).toEqual(Object.keys(catalogs).sort());
     expect(LOCALES).toEqual(expect.arrayContaining(['en', 'ja', 'ko']));
-    const keys = Object.keys(catalogs.en);
-    const pendingNew = PENDING_STAGE3_KEYS.filter(key => !Object.hasOwn(catalogs.en, key) && !['ff.mode_cards', 'ff.rate_miss', 'ff.rate_ok'].includes(key)).length;
+    const keys = Object.keys(catalogs.ja);
+    const pendingNew = PENDING_STAGE3_KEYS.filter(key => !Object.hasOwn(catalogs.ja, key) && !['ff.mode_cards', 'ff.rate_miss', 'ff.rate_ok'].includes(key)).length;
     const pendingRemoved = PENDING_STAGE3_KEYS.filter(key => ['ff.rate_miss', 'ff.rate_ok'].includes(key)).length;
     expect(Object.keys(stage31Rows())).toHaveLength(11);
-    expect(keys).toHaveLength(175 - pendingNew + pendingRemoved + Object.keys(stage31).length);
+    expect(Object.keys(catalogs.en)).toHaveLength(175 - pendingNew + pendingRemoved + Object.keys(stage31).length);
     for (const [code, values] of Object.entries(catalogs)) {
       const file = `src/i18n/${code}.json`;
       const rawKeys = [...readFileSync(file, 'utf8').matchAll(/^\s*"([a-z0-9_.]+)"\s*:/gm)].map(match => match[1]);
       expect(rawKeys.length, `${file}: duplicate keys`).toBe(new Set(rawKeys).size);
-      const missing = keys.filter(key => !Object.hasOwn(values, key));
-      const extra = Object.keys(values).filter(key => !Object.hasOwn(catalogs.en, key));
-      expect({ missing, extra }, `${file}: missing/extra keys`).toEqual({ missing: [], extra: [] });
+      expect(Object.keys(values).filter(key => !keys.includes(key)), file).toEqual([]);
       expect(values['meta.html_lang'], file).toBe(code);
       expect(() => new Intl.NumberFormat(values['meta.number_locale']), file).not.toThrow();
       expect(localeMeta(code)).toEqual({ nativeName: values['meta.native_name'], htmlLang: code, numberLocale: values['meta.number_locale'] });
-      for (const key of keys) {
+      for (const key of Object.keys(values)) {
         expect(typeof values[key], `${file}: ${key}`).toBe('string');
         expect(values[key], `${file}: ${key}`).not.toMatch(/[<>]/);
-        expect(placeholders(values[key]), `${file}: ${key} placeholders`).toEqual(placeholders(catalogs.en[key]));
+        expect(placeholders(values[key]), `${file}: ${key} placeholders`).toEqual(placeholders(catalogs.ja[key]));
       }
       expect(values['about.edrdg'], file).toBe(catalogs.en['about.edrdg']);
     }
@@ -91,10 +89,14 @@ describe('locale catalogs', () => {
     for (const [key, row] of Object.entries(stage31)) {
       for (const code of ['ja', 'en', 'ko']) expected[code][key] = row[code];
     }
-    for (const code of ['ja', 'en', 'ko']) expect(catalogs[code], code).toEqual(expected[code]);
+    expect(catalogs.ja).toMatchObject(expected.ja);
+    for (const code of ['en', 'ko']) expect(catalogs[code], code).toEqual(expected[code]);
   });
   it('references only existing keys and uses every non-meta key', () => {
+    // Cards renders the four ratings with t(key) in a loop.
     const used = new Set();
+    const cards = readFileSync('src/app/views/cards.js', 'utf8');
+    for (const match of cards.matchAll(/'(cards\.rate_\w+)'/g)) used.add(match[1]);
     for (const file of sources) {
       const source = readFileSync(file, 'utf8');
       for (const match of source.matchAll(/\b(?:t|tHtml)\('([a-z0-9_.]+)'/g)) used.add(match[1]);
@@ -105,12 +107,12 @@ describe('locale catalogs', () => {
         keys.forEach(key => used.add(key));
       }
       for (const match of source.matchAll(/data-i18n-text="([^"]+)"/g)) for (const key of match[1].split(' ')) {
-        for (const [code, values] of Object.entries(catalogs)) expect(values[key]?.trim(), `${code}: empty mixed-content key ${key}`).toBeTruthy();
+        expect(catalogs.ja[key]?.trim(), `ja: empty mixed-content key ${key}`).toBeTruthy();
       }
     }
-    expect([...used].filter(key => !Object.hasOwn(catalogs.en, key)), 'unknown referenced keys').toEqual([]);
-    const unused = Object.keys(catalogs.en).filter(key => !key.startsWith('meta.') && !used.has(key));
-    expect(unused.sort(), 'unused non-meta keys').toEqual([]);
+    expect([...used].filter(key => !Object.hasOwn(catalogs.ja, key)), 'unknown referenced keys').toEqual([]);
+    const unused = Object.keys(catalogs.ja).filter(key => !key.startsWith('meta.') && !used.has(key));
+    expect(unused.sort(), 'unused non-meta keys (D71)').toEqual(['header.lang_label', 'notice.content_ja']);
   });
   it('keeps hard-coded UI text out of source and HTML templates', () => {
     const failures = [];
@@ -130,9 +132,9 @@ describe('locale catalogs', () => {
 });
 
 describe('translation API', () => {
-  it('starts in English and validates locale selection', () => {
-    expect(startupLocale).toBe('en');
-    expect(DEFAULT_LOCALE).toBe('en'); expect(PREFILL_LOCALE).toBe('en');
+  it('starts in Japanese and validates locale selection', () => {
+    expect(startupLocale).toBe('ja');
+    expect(DEFAULT_LOCALE).toBe('ja'); expect(PREFILL_LOCALE).toBe('ja');
     expect(isLocale(123)).toBe(false); expect(isLocale('xx')).toBe(false);
     expect(() => setLocale('xx')).toThrow('Unknown locale');
     setLocale('ko'); expect(getLocale()).toBe('ko');
@@ -146,23 +148,15 @@ describe('translation API', () => {
     for (const code of ['ja', 'ko']) { setLocale(code); expect(t('missing.test')).toBe('missing.test'); t('missing.test'); }
     expect(error).toHaveBeenCalledTimes(2); error.mockRestore();
   });
-  it('falls back to English and logs once per missing key and locale', async () => {
+  it('falls back to Japanese and logs once per missing key and locale', async () => {
     vi.resetModules();
     const ko = { ...catalogs.ko }; delete ko['common.correct'];
     vi.doMock('../../src/i18n/ko.json', () => ({ default: ko }));
     const api = await import('../../src/i18n/index.js');
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try { api.setLocale('ko'); expect(api.t('common.correct')).toBe('Correct'); expect(api.tHtml('common.correct')).toBe('Correct'); expect(error).toHaveBeenCalledExactlyOnceWith('i18n: missing key', 'common.correct', 'ko'); }
+    try { api.setLocale('ko'); expect(api.t('common.correct')).toBe(catalogs.ja['common.correct']); expect(api.tHtml('common.correct')).toBe(catalogs.ja['common.correct']); expect(error).toHaveBeenCalledExactlyOnceWith('i18n: missing key', 'common.correct', 'ko'); }
     finally { error.mockRestore(); vi.doUnmock('../../src/i18n/ko.json'); vi.resetModules(); }
   });
-  it.each([
-    [{ query: 'ko', stored: 'ja', languages: ['en-US'] }, 'ko'],
-    [{ query: 'xx', stored: 'ko', languages: ['ja-JP'] }, 'ko'],
-    [{ stored: 123, languages: ['ja-JP'] }, 'ja'],
-    [{ stored: 'xx', languages: ['zh-TW', 'ko-KR'] }, 'ko'],
-    [{ languages: ['EN-gb'] }, 'en'], [{ languages: ['fr-FR'] }, 'en'],
-    [{ languages: [] }, 'en'], [{}, 'en'],
-  ])('resolves locale precedence: %j', (input, expected) => expect(resolveLocale(input)).toBe(expected));
   it('formats rare readings at call time in every locale', () => {
     const word = { ja: 'ja-reading', ko: 'ko-reading', jaRare: true, koRare: true };
     for (const code of LOCALES) {

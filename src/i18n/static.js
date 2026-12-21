@@ -1,4 +1,4 @@
-import prefill from './en.json';
+import prefill from './ja.json';
 import { t } from './index.js';
 
 const edges = new WeakMap();

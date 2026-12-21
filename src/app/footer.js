@@ -10,8 +10,6 @@ import { dropPairsRound } from './views/pairs.js';
 function setAbout(open){$('#aboutpanel').classList.toggle('hidden',!open);$('#about').setAttribute('aria-expanded',open);
   if(open)$('#aboutpanel').scrollIntoView({block:'nearest'})}
 
-function syncResetLabel(){$('#reset').textContent=state.armed?t('footer.reset_confirm'):t('footer.reset')}
-
 function initAbout(){
 $('#about').onclick=()=>setAbout($('#aboutpanel').classList.contains('hidden'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#aboutpanel').classList.contains('hidden')){setAbout(false);$('#about').focus()}});
@@ -28,4 +26,4 @@ $('#reset').onclick=()=>{
 };
 }
 
-export { setAbout, syncResetLabel, initAbout, initReset };
+export { setAbout, initAbout, initReset };

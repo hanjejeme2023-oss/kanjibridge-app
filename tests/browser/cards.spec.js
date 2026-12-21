@@ -450,6 +450,7 @@ test('listening cards do not appear for a language without a voice (setting kept
 // G3-F7: the key name stands 8 px after the label, as on the dark button, and has no extra space after it.
 for (const [code, locale] of [['en', 'en-US'], ['ja', 'ja-JP'], ['ko', 'ko-KR']]) for (const width of [390, 1280]) {
   test(`"Play again" has a gap before the key name (${code}, ${width} px)`, async ({ browser }) => {
+    test.skip(code !== 'ja', 'D71: Japanese-only UI');
     const app = await openApp(browser, { code, locale, viewport: { width, height: 844 }, storage: onlyListening() });
     try {
       await expect(app.page.locator('#lagain .key')).toBeVisible();
@@ -534,6 +535,7 @@ test('listening card: played again when the same card comes back directly after 
 });
 
 for (const code of ['en', 'ja', 'ko']) test(`settings line at 390 px in ${code}: no horizontal overflow, at most 2 rows (3 in Together), no item split`, async ({ browser }) => {
+  test.skip(code !== 'ja', 'D71: Japanese-only UI');
   const app = await openApp(browser, { code, locale: { en: 'en-US', ja: 'ja-JP', ko: 'ko-KR' }[code], viewport: { width: 390, height: 844 }, storage: listenStorage() });
   const { page } = app;
   try {

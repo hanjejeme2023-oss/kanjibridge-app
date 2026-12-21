@@ -83,9 +83,8 @@ async function selectorPath(page, normalise) {
       if (current.id) part += `#${current.id}`;
       if (current.classList.length) part += `.${[...current.classList].join('.')}`;
       if (current.parentElement) {
-        // N3 / Note 26: count siblings as if the new footer switch were removed.
         const siblings = [...current.parentElement.children]
-          .filter(sibling => !normalise || (sibling.id !== 'lang-footer' && sibling.id !== 'pairsmode' && sibling.id !== 'pairsbox')); // Stage 3.1 N13: also as if the Rules | Sound pairs elements were removed.
+          .filter(sibling => !normalise || (sibling.id !== 'pairsmode' && sibling.id !== 'pairsbox')); // Stage 3.1 N13: as if the Rules | Sound pairs elements were removed.
         part += `:nth-child(${siblings.indexOf(current) + 1})`;
       }
       parts.unshift(part);
@@ -95,8 +94,7 @@ async function selectorPath(page, normalise) {
   }, normalise);
 }
 
-// Note 17 remains necessary for P1-56: closing About can leave the pointer
-// over different false-friend tiles because the footer switch moves About.
+// Note 17: keep the pointer off false-friend tiles after closing About in P1-56.
 async function neutralPointer(pages) {
   for (const page of pages) await page.mouse.move(0, 0);
   const targets = await Promise.all(pages.map(page => page.evaluate(() => {
@@ -151,16 +149,9 @@ async function withCaptureSetup(pages, name, capture) {
     expect(current.scrollLeft, `${name}: desktop nav offset`).toBe(0);
     expect(current.scrollWidth, `${name}: desktop nav fits`).toBeLessThanOrEqual(current.clientWidth);
   }
-  // N3 now hides only the footer switch and preserves its inline style.
-  const prior = await pages[1].locator('#lang-footer').evaluate(select => {
-    if (document.activeElement === select) throw new Error('N3: app v2 has no focused footer switch');
-    const style = select.getAttribute('style');
-    select.style.display = 'none';
-    return style;
-  });
   // Stage 3.1 N13 (docs/STAGE3_1_SPEC.md §10, D63): the Rules | Sound pairs switch of the Sound rules view is set to display:none on the
   // new page before measuring, so that the view is compared as before. It and the Sound pairs box are left out of the markup
-  // and the style lists of the new page (rawSnapshot), like the footer switch of N3.
+  // and the style lists of the new page (rawSnapshot).
   const pairsPrior = await pages[1].evaluate(() => {
     const bar = document.querySelector('#pairsmode');
     if (!bar) return null;
@@ -178,10 +169,6 @@ async function withCaptureSetup(pages, name, capture) {
       if (prior.style === null) bar.removeAttribute('style');
       else bar.setAttribute('style', prior.style);
     }, pairsPrior);
-    await pages[1].locator('#lang-footer').evaluate((select, style) => {
-      if (style === null) select.removeAttribute('style');
-      else select.setAttribute('style', style);
-    }, prior);
     await pages[1].evaluate((left) => { document.querySelector('#nav').scrollLeft = left; }, savedScroll);
     await pages[0].evaluate(([stat, mode]) => { document.querySelector('#topstat').textContent = stat; document.querySelector('#ffmode button[data-m="cards"]').textContent = mode; }, [baselineTopstat, baselineMode]);
     if (together) await pages[0].evaluate((text) => { document.querySelector('#count-cards').textContent = text; }, baselineCount);
@@ -216,7 +203,6 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       // N2: only the header logo changes element type.
       const logo = clone.querySelector('.bar > a.logo');
       if (logo) { const div = document.createElement('div'); div.className = 'logo'; div.append(...logo.childNodes); logo.replaceWith(div); }
-      clone.querySelectorAll('#lang-footer').forEach(element => element.remove());
       // N13: the Rules | Sound pairs switch and the Sound pairs box (Stage 3.1) do not exist in app v2.
       clone.querySelectorAll('#pairsmode, #pairsbox').forEach(element => element.remove());
       // N4: Japanese has no content notice, including in the live page.
@@ -266,8 +252,7 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
         ...[...document.querySelectorAll('main *')].filter((element) => !element.closest('#v-cards') && !(normalise && element.closest('#pairsmode, #pairsbox'))).slice(0, 400),
         ...document.querySelectorAll('footer *'),
       ];
-      const compared = normalise ? elements.filter(element => !element.closest('#lang-footer')) : elements;
-      computed = compared.map((element, index) => {
+      computed = elements.map((element, index) => {
         if (normalise && element.closest('.logo')) logoStyleIndices.push(index);
         const style = getComputedStyle(element);
         return [normalise && element.matches('a.logo') ? 'DIV' : element.tagName, [...style].sort().map((property) => [property, style.getPropertyValue(property)])];

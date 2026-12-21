@@ -33,6 +33,7 @@ const scenes = { rules: 'rules-answered', ff: 'ff-open', read: 'read-selected' }
 
 for (const code of Object.keys(catalogs)) for (const view of views) {
   test('overview screenshot ' + code + '/' + view, async ({ browser }) => {
+    test.skip(code !== 'ja', 'D71: Japanese-only UI');
     const storage = jsonStorage(view === 'cards' ? { kb_lang: code, kb_target: 'both' } : { kb_lang: code });
     const app = await openApp(browser, { storage, network: true });
     const { page } = app;
