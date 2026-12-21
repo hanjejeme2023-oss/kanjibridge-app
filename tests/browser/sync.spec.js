@@ -149,3 +149,11 @@ test('screens: not-a-member notice and OAuth return view',async({browser},testIn
   await app.page.locator('#sync-notice-logout').click(); await app.page.locator('#sync-confirm-logout').click();
   await expect(app.page.locator('#sync-notice')).toBeHidden();await expect(app.page.locator('#sync-login')).toBeVisible();
 });
+
+test('signed-out study tolerates malformed sync metadata and dates',async({browser})=>{
+  const server=fakeServer(),app=await open(browser,server,{user:null,storage:{kb_sync_state:{
+    v:1,owner:null,previousOwner:null,initialized:false,cursors:{},items:{},logs:{},outbox:{},seq:0,lastSync:'not a date',
+  }}});
+  await expect(app.page.locator('#sync-login')).toBeVisible();await grade(app.page);
+  await app.page.locator('#undo-cards').click();expect(await reviewRows(app)).toHaveLength(0);
+});

@@ -210,3 +210,14 @@ it('explicit reset tombstones even historical reviews pruned only on this device
   await a.engine.syncNow();expect(s.rows().logs.every(r=>r.deleted)).toBe(true);
   const b=await make(s);expect(b.local.logs()).toHaveLength(0);expect(card(b)).toBeUndefined();
 });
+
+it('malformed device-only bookkeeping never stops signed-out study', async () => {
+  for (const bad of [null,1,'bad',[],{v:1,items:[],logs:{},outbox:{},cursors:{},seq:0}]) {
+    const s=fakeServer(),a=await make(s,{kb_sync_state:bad},null);
+    expect(a.engine.status().state).toBe('signed-out');review(a);expect(a.local.logs()).toHaveLength(1);
+  }
+  for (const lastSync of ['bad date',{toString:null},[],42]) {
+    const s=fakeServer(),a=await make(s,{kb_sync_state:{v:1,items:{},logs:{},outbox:{},cursors:{},seq:0,lastSync}},null);
+    expect(a.engine.status().lastSync).toBeNull();
+  }
+});

@@ -4,10 +4,11 @@ import { appendFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 
+const DEV_REF = 'arruozqwkrvjeenpympe'; // Public project ref from spec §2; URL is env-only.
 const url = process.env.VITE_SUPABASE_URL;
 const key = process.env.VITE_SUPABASE_ANON_KEY;
 // Ref allowlist prevents accidentally testing prod, even with a mistaken env file.
-if (!url || !key || new URL(url).hostname !== 'arruozqwkrvjeenpympe.supabase.co') {
+if (!url || !key || new URL(url).hostname !== `${DEV_REF}.supabase.co`) {
   console.error('STOP: set the dev URL and anon key in .env.local. See docs/STAGE4_OWNER_SETUP.md.');
   process.exit(2);
 }

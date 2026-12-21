@@ -26,7 +26,10 @@ export function createEngine({ backend, local, options = () => ({}), listening =
   onData = () => {}, timers = globalThis }) {
   const storage = local.storage;
   let state = storage.get(STATE_KEY, null);
-  if (!state || state.v !== 1 || !state.items || !state.logs || !state.outbox || !state.cursors) state = fresh();
+  const record = value => !!value && typeof value === 'object' && !Array.isArray(value);
+  if (!record(state) || state.v !== 1 || !['items','logs','outbox','cursors'].every(k => record(state[k])) ||
+    !Number.isSafeInteger(state.seq) || state.seq < 0) state = fresh();
+  if (typeof state.lastSync !== 'string' || !Number.isFinite(Date.parse(state.lastSync))) state.lastSync = null;
   let user = null, member = false, active = false, stopped = false, epoch = 0;
   let pruneOff = null;
   let running = null, connecting = null, retry = 0, timer = null, unsubscribe = null, authOff = null;

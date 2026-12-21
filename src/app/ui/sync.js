@@ -3,7 +3,8 @@ import { t } from '../../i18n/index.js';
 import { keepSelectedTabVisible } from '../nav.js';
 
 const panelStyle = 'border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);padding:20px;box-shadow:0 10px 35px #0002;';
-const time = value => value ? new Intl.DateTimeFormat('ja-JP',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : t('sync.never');
+const time = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
+  ? new Intl.DateTimeFormat('ja-JP',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : t('sync.never');
 function element(tag, { id, text, style, ...attrs } = {}) {
   const el = document.createElement(tag);
   if(id) el.id=id; if(text!==undefined) el.textContent=text; if(style) el.style.cssText=style;
