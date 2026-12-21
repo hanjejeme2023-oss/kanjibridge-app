@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { DEFAULT_LOCALE, readLocales } from '../../vite/i18n-html.js';
+import { readLocales } from '../../vite/i18n-html.js';
 import { describe, expect, it } from 'vitest';
 
 const hash = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
@@ -24,25 +24,29 @@ describe('production build', () => {
     }
   });
 
-  it('builds each locale overview with all five sized PNGs', () => {
-    for (const code of Object.keys(readLocales())) {
-      const page = code === DEFAULT_LOCALE ? 'dist/index.html' : 'dist/' + code + '/index.html';
-      expect(existsSync(page), page).toBe(true);
-      const directory = 'dist/overview/' + code + '/';
-      const names = ['cards.png', 'ff.png', 'glyph.png', 'read.png', 'rules.png'];
-      expect(readdirSync(directory).sort(), directory).toEqual(names);
-      for (const name of names) {
-        const png = readFileSync(directory + name);
-        expect(png.subarray(0, 8).toString('hex'), name).toBe('89504e470d0a1a0a');
-        expect([png.readUInt32BE(16), png.readUInt32BE(20)], name).toEqual([1280, 800]);
-        expect(png.length, directory + name).toBeLessThanOrEqual(400_000);
-      }
+  it('serves identical Japanese HTML at the root and both legacy overview paths', () => {
+    for (const code of ['', 'ja', 'ko']) {
+      const page = !code ? 'dist/index.html' : 'dist/' + code + '/index.html';
+      expect(readFileSync(page, 'utf8')).toContain('<html lang="ja">');
+      expect(readFileSync(page, 'utf8')).toEqual(readFileSync('dist/index.html', 'utf8'));
     }
   });
 
-  it('prefills the app in English and bundles all locales', () => {
+  it('ships all five Japanese overview images', () => {
+    const directory = 'dist/overview/ja/';
+    const names = ['cards.png', 'ff.png', 'glyph.png', 'read.png', 'rules.png'];
+    expect(readdirSync(directory).sort(), directory).toEqual(names);
+    for (const name of names) {
+      const png = readFileSync(directory + name);
+      expect(png.subarray(0, 8).toString('hex'), name).toBe('89504e470d0a1a0a');
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)], name).toEqual([1280, 800]);
+      expect(png.length, directory + name).toBeLessThanOrEqual(400_000);
+    }
+  });
+
+  it('prefills the app in Japanese and bundles all locales', () => {
     const html = readFileSync('dist/app/index.html', 'utf8');
-    expect(html).toMatch(/<html lang="en">/);
+    expect(html).toMatch(/<html lang="ja">/);
     expect(html).toContain('data-i18n');
     expect(html).toContain('<link rel="preload" href="/app/data.js" as="script">');
     expect(html).not.toMatch(/<script[^>]+src="(?:\/app\/)?data\.js"/);

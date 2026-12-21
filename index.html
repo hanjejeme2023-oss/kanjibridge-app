@@ -6,46 +6,43 @@
 <title>{{overview.page_title}}</title>
 <meta name="description" content="{{overview.meta_description}}">
 <link rel="canonical" href="{{@canonical}}">
-<!--@alternates-->
 <link rel="stylesheet" href="/src/overview/styles.css">
 </head>
 <body>
 <header class="o-bar">
-  <a class="logo" href="{{@home}}"><span class="han">{{header.logo_mark}}</span> {{header.logo_text}}</a>
-  <nav class="o-langs" aria-label="{{header.lang_label}}"><!--@langlinks--></nav>
+  <a class="logo" href="/"><span class="han">{{header.logo_mark}}</span> {{header.logo_text}}</a>
 </header>
 <main>
   <section class="o-hero">
     <h1>{{app.title}}</h1>
     <p class="o-lead">{{overview.lead}}</p>
     <p>{{overview.free}}</p>
-    <a class="o-start" href="{{@start}}">{{overview.start}}</a>
-    <!--@notice-->
+    <a class="o-start" href="/app/">{{overview.start}}</a>
   </section>
   <section class="o-views">
     <h2>{{overview.views_heading}}</h2>
     <figure>
-      <img vite-ignore src="/overview/{{@lang}}/cards.png" width="1280" height="800" loading="eager"
+      <img vite-ignore src="/overview/ja/cards.png" width="1280" height="800" loading="eager"
            alt="{{overview.shot_alt|view=@nav.cards}}">
       <figcaption><b>{{nav.cards}}</b> {{cards.explain}}</figcaption>
     </figure>
     <figure>
-      <img vite-ignore src="/overview/{{@lang}}/rules.png" width="1280" height="800" loading="lazy"
+      <img vite-ignore src="/overview/ja/rules.png" width="1280" height="800" loading="lazy"
            alt="{{overview.shot_alt|view=@nav.rules}}">
       <figcaption><b>{{nav.rules}}</b> {{rules.explain}}</figcaption>
     </figure>
     <figure>
-      <img vite-ignore src="/overview/{{@lang}}/ff.png" width="1280" height="800" loading="lazy"
+      <img vite-ignore src="/overview/ja/ff.png" width="1280" height="800" loading="lazy"
            alt="{{overview.shot_alt|view=@nav.ff}}">
       <figcaption><b>{{nav.ff}}</b> {{ff.explain}}</figcaption>
     </figure>
     <figure>
-      <img vite-ignore src="/overview/{{@lang}}/read.png" width="1280" height="800" loading="lazy"
+      <img vite-ignore src="/overview/ja/read.png" width="1280" height="800" loading="lazy"
            alt="{{overview.shot_alt|view=@nav.read}}">
       <figcaption><b>{{nav.read}}</b> {{read.explain}}</figcaption>
     </figure>
     <figure>
-      <img vite-ignore src="/overview/{{@lang}}/glyph.png" width="1280" height="800" loading="lazy"
+      <img vite-ignore src="/overview/ja/glyph.png" width="1280" height="800" loading="lazy"
            alt="{{overview.shot_alt|view=@nav.glyph}}">
       <figcaption><b>{{nav.glyph}}</b> {{glyph.explain}}</figcaption>
     </figure>

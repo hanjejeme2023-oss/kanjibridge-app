@@ -18,6 +18,7 @@ const clickTab = (page, view) => page.evaluate((view) => document.querySelector(
 
 for (const [code, locale] of Object.entries(LOCALES)) for (const width of [1280, 390]) {
   test(`Note 25 / D45: every tab stays visible at ${width} px in ${code} (worst-case header), on first load and after clicks`, async ({ browser }) => {
+    test.skip(code !== 'ja', 'D71: Japanese-only UI');
     const app = await openApp(browser, { code, locale, viewport: { width, height: 800 }, storage: worstCaseStorage() });
     const { page } = app;
     try {
@@ -45,6 +46,7 @@ test('Note 25 / D45: ja 1280 with Glyphs selected scrolls #nav only, not the win
 
 for (const [code, locale] of Object.entries(LOCALES)) {
   test(`Note 25: the Note 24 sequence at 390 px in ${code} keeps the selected tab visible after the count changes`, async ({ browser }) => {
+    test.skip(code !== 'ja', 'D71: Japanese-only UI');
     const app = await openApp(browser, { code, locale, viewport: { width: 390, height: 844 } });
     const { page } = app;
     try {

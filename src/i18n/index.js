@@ -1,7 +1,7 @@
 const files = import.meta.glob('./*.json', { eager: true, import: 'default' });
 const messages = Object.fromEntries(Object.entries(files).map(([name, values]) => [name.slice(2, -5), values]));
-export const DEFAULT_LOCALE = 'en';
-export const PREFILL_LOCALE = 'en';
+export const DEFAULT_LOCALE = 'ja';
+export const PREFILL_LOCALE = 'ja';
 export const LOCALES = Object.keys(messages).sort();
 export const isLocale = code => typeof code === 'string' && LOCALES.includes(code);
 let locale = DEFAULT_LOCALE;
@@ -33,14 +33,4 @@ export function t(key, params = {}) {
 }
 export function tHtml(key, slots = {}) {
   return esc(message(key)).replace(/\{([A-Za-z_]+)\}/g, (_, name) => slots[name] ?? '');
-}
-export function resolveLocale({ query, stored, languages = [] } = {}) {
-  if (isLocale(query)) return query;
-  if (isLocale(stored)) return stored;
-  for (const language of Array.isArray(languages) ? languages : []) {
-    if (typeof language !== 'string') continue;
-    const code = language.split('-')[0].toLowerCase();
-    if (isLocale(code)) return code;
-  }
-  return DEFAULT_LOCALE;
 }

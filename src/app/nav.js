@@ -3,13 +3,12 @@ import { $, $$ } from './dom.js';
 import { state } from './state.js';
 import { model } from './data/instance.js';
 import { stopSpeech } from './ui/speech.js';
-import { cancelChunks, flushChunks } from './ui/chunks.js';
+import { cancelChunks } from './ui/chunks.js';
 import { cardsCount, topStat, renderCards } from './views/cards.js';
 import { renderRules } from './views/rules.js';
-import { ffPool, syncFFControls, renderFF } from './views/ff.js';
+import { ffPool, renderFF } from './views/ff.js';
 import { markPassageRead, renderRead } from './views/read.js';
 import { filteredGlyphs, renderGlyph } from './views/glyph.js';
-import { syncResetLabel } from './footer.js';
 
 function updateCounts(){
   const counts={cards:cardsCount(),
@@ -29,8 +28,6 @@ function keepSelectedTabVisible(){const nav=$('#nav'),on=nav&&nav.querySelector(
 
 function render(preserve=false){cancelChunks();if(state.view!=='cards')state.undone=null;if(state.view!=='ff')state.ffUndone=null;({cards:renderCards,rules:renderRules,ff:renderFF,read:renderRead,glyph:renderGlyph})[state.view](preserve);topStat();updateCounts();keepSelectedTabVisible()}
 
-function rerenderAll(){const x=window.scrollX,y=window.scrollY;syncFFControls(true);syncResetLabel();render(true);flushChunks();window.scrollTo(x,y)}
-
 function switchView(view,preserve=false){if(state.view==='read'&&view!=='read')markPassageRead(state.pid);state.view=view;stopSpeech();$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));$$('main>section').forEach(s=>s.classList.toggle('hidden',s.id!=='v-'+view));render(preserve)}
 
 function initNav(){
@@ -45,4 +42,4 @@ $$('#nav button').forEach(b=>b.onclick=()=>{
 if(typeof ResizeObserver!=='undefined'){const nav=$('#nav'),ro=new ResizeObserver(keepSelectedTabVisible);ro.observe(nav);$$('#nav button').forEach(b=>ro.observe(b))}
 }
 
-export { keepSelectedTabVisible, updateCounts, render, rerenderAll, switchView, initNav };
+export { keepSelectedTabVisible, updateCounts, render, switchView, initNav };
