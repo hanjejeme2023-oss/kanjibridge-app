@@ -250,3 +250,128 @@ iPhone 上の preview でも試す場合は、iPhone Safari で preview を開�
 所要時間: 約22分。開始17:28 JST。計算・保存の独立確認と対象ブラウザ確認はローカルで完了しました。
 
 Next: Codex builder — B1 / B2 と S1 / S2 を修正し、再現入力を回帰テストに追加。その後、新規セッションでゲートを再実行し、オーナーがバックアップ・preview 確認をしてからマージする。
+
+## Re-gate — 2026-12-21
+
+判定: **FAIL — D87 のアーカイブ対象の判定に SHOULD-FIX 1件が残ります。BLOCKER 0件、NIT 0件。**
+
+独立した Codex gate セッションで `9998f7b` を確認しました。fetch / switch / pull 成功、ブランチは `stage3-3`、開始時の作業ツリーは空でした。比較元は初回ゲートの `a689074` です。D87 が D86 に優先します。アプリ・テスト・文字列・HANDOFF・CHANGELOG は変更せず、この節だけを追加しました。Stage 4 の別チェックアウト、参照リポジトリ、非公開フォルダー、本番には触れていません。
+
+### R1 — SHOULD-FIX: 部分的な旧ストアを未アーカイブのまま完了にする
+
+場所: `src/app/srs/upgrade.js:15` / `:16` / `:31` / `:36` / `:49`。完了後の早期 return は `:26`。元の値を次の回答で上書きする経路は `src/app/srs/store.js:103` / `:139` です。
+
+版がないとき、旧カード・履歴・日別情報などの一部に「JSON として読める、空でないオブジェクト」がある場合だけ FSRS と判定しています。壊れたカード JSON だけのストアや、カードが空で他の練習進捗だけ残るストアでは `fsrs = false` になります。他の練習キーはアーカイブ対象リストにはありますが、検出条件にはありません。
+
+次の生の保存値（SM-2 版・完了フラグなし）で、Node と実際の Chromium の両方から再現しました。
+
+```js
+{
+  kb_fsrs_vi: '{broken',
+  kb_ffcard: '{"old":{"ok":2}}',
+  kb_read: '["old"]'
+}
+```
+
+結果:
+
+1. 起動は成功扱い。`kb_archive_fsrs` は作られず、`kb_sm2_version` と `kb_fsrs_archive_version` は両方 `1` になる。
+2. 旧 `kb_ffcard` / `kb_read` は消えずにライブの進捗として残る。
+3. 「答えを見る」→「OK」で `kb_fsrs_vi` の元の生文字列が新しい SM-2 カードで上書きされる。元の控えはない。
+4. 再読み込みしても完了フラグで処理を飛ばし、アーカイブは作られない。
+
+別入力 `{ kb_fsrs_vi: '{}', kb_ffcard: '{"a":{"ok":2}}' }`、練習進捗のみの入力でも、未アーカイブ・未リセットのまま完了しました。通常の FSRS ストア全体のアーカイブは成功しており、この指摘は部分的なストアについてです。D87 の「旧学習値を正確な生の値で保管してから再開始」を満たしません。既存テスト `tests/unit/srs/upgrade.test.js:32` は正常な旧カード等と壊れた undo を一緒に入れるため、この検出漏れを捉えません。`tests/browser/cards.spec.js:375` の壊れた保存値テストも、元の生の値のアーカイブは検査しません。
+
+修正の方向: **JSON の読取り成功や一部の学習キーの中身だけで未移行を空ストアと判断しない。v2-only の扱いを保ちつつ、部分的・不正な旧ストアも生の値を保管してから完了し、上記入力を回帰テストにする。** このゲートではコードを変更していません。
+
+### 依頼項目の確認
+
+| 項目 | 結果・証拠 |
+|---|---|
+| D87: 形式・版による判定 | 通常ケース PASS。`src/app/srs/upgrade.js:27` は `kb_sm2_version = 1` で SM-2 と判定し、歴史的なカードキー名では消さない。ただし部分ストアの検出は R1。 |
+| 先に保管・時刻・検証 | 通常ケース PASS。`:43` で `{ format, version, createdAt, values }` を作り、`:47` より先に書く。`src/app/storage.js:16` / `:20` で書込み直後に生文字列の完全一致を検査。旧20キー（不正JSONも含む）の完全保存を独立確認。 |
+| 設定・キー名・再実行 | PASS。`upgrade.js:9` の削除対象に設定は含まれない。新規数・復習上限・listening・autoplay・mute・target・例文表示・pairs方向・言語設定・無関係キーの生文字列を保持。再実行で全保存値一致。SM-2版ありではカード・履歴・日別・undoを保持し、legacyだけがあればそれだけを保管（既存unitも実行）。ライブキー名の変更なし。 |
+| アーカイブの隔離 | PASS。`src/app/srs/store.js:295` の出力にarchive/legacyなし、`:318` で容量ガードから除外、`src/app/srs/reset.js:9` の削除対象外。独立確認で再起動・容量計算・ログ出力・replay・回答・Reset中のarchive読取りは0回、保存値不変。現ブランチに通信同期の実装はなく、archiveを送る経路もない。将来のStage 4の実装は今回の確認対象外。 |
+| 失敗時 | PASS。`src/app/main.js:23` は失敗時に初期化・イベント登録前に停止し、`:27` でD87の日本語文を表示。`src/app/srs/scheduler.js:13` / `:19`、`src/app/srs/undo.js:129` / `:137` / `:189` が操作を止める。`storage.js:26` で生の値を復元。独立49ケースで全保存値不変・回答/preview/undo拒否・失敗解除後の再試行成功。ブラウザでも保存失敗→Space/3で変更なし→再読み込み成功。 |
+| 旧B1・S1 | 解消。`upgrade.js` からFSRS状態変換、日付からの間隔推定、旧ログ変換が削除された。初回ゲートの100回答カード・due=0カードを含む旧値は生のまま保管し、ライブは空になる。SM-2として再計算しない。 |
+| 旧B2 | 解消。失敗時に起動と回答を止める上記経路を独立確認。R1は成功扱いの検出漏れであり、旧B2の継続ではない。 |
+| S2・公開パス | PASS。全trackedファイル（バイナリも含む）を生バイト検索し、Unixの個人ホーム接頭辞は0件。`tests/unit/public-repo.test.js:21` はpublic配下・自身を含む全trackedテキストを検査し、`:10` はMarkdown・引用・Windows形式の検出を確認。2件成功。 |
+| 設定・リーチ・undo・D83 | PASS。`sm2.spec.js` の375px設定編集/保存/再読込/初期化・リーチ表示、`cards.spec.js` の言語別上限/聴き取り/日付、`undo.spec.js` の共通履歴/再読込/誕生取り消し/04:00を再実行。unitでもリーチ8回・21日習得・7日誕生1回・期限順/安定した同期限順・日別上限を確認。 |
+
+### `a689074` からの差分（計算・ゆらぎ・revlog・再生）
+
+次のコマンドは差分0、終了コード0でした。
+
+```sh
+git diff --exit-code a689074 9998f7b -- \
+  src/srs/sm2.js src/app/srs/queue.js src/app/srs/day.js \
+  src/app/srs/config.js src/app/views/deck-options.js src/app/keyboard.js
+```
+
+純粋なSM-2スケジューラーとD84のseed/fuzzは同一blob `2f40a3964243afaa47b42eb00853809f21449331` です。D83のqueue/日付、設定UIのコードも同一です。スケジューラー接続部の差分はD87の停止確認3行だけです。
+
+```diff
+--- a689074:src/app/srs/scheduler.js
++++ 9998f7b:src/app/srs/scheduler.js
+@@
++import { assertStudyReady } from './upgrade.js';
+@@ export function loadCard(key, now) {
++  assertStudyReady();
+@@ export function grade(key, rating, { now, duration = 0 } = {}) {
++  assertStudyReady();
+```
+
+`src/app/srs/store.js` の差分は、`KEYS.legacyFsrs` と旧4要素行の `convertRow()` の削除、`readLog()` のlegacy出力削除、`kbSize()` のarchive除外だけです。D85の `revRow()` / `appendLogEntry()` / `appendLogBatch()` は比較元とバイト一致。行は引き続き `[id(ms), key index, rating, duration(ms), ivl, lastIvl, ease, type]` です。undoの差分はimportと3つの操作入口の停止確認だけです。
+
+独立したSM-2 replayファイルは比較元にはなく、旧 `upgrade.js` 内の再生からFSRS変換を切り離した新規追加です。「ファイルが無変更」とは扱っていません。新ファイルの全文差分は次のとおりです。
+
+```diff
+--- /dev/null
++++ 9998f7b:src/srs/replay.js
+@@ -0,0 +1,13 @@
++// D77/D84/D85: pure SM-2 replay for sync. Rows belong to one resolved card key;
++// callers resolve kb_revkeys indices and remove tombstones before calling.
++import { createScheduler, newCard } from './sm2.js';
++
++export function replaySm2(key, rows, options = {}) {
++  const { answerCard } = createScheduler(options);
++  let card = newCard(0);
++  for (const row of [...rows].sort((a, b) => a[0] - b[0])) {
++    if (row.length !== 8 || row[2] < 1 || row[2] > 4) throw new Error('invalid SM-2 revlog row');
++    card = answerCard(card, key, row[2], row[0]).card;
++  }
++  return card;
++}
+```
+
+同じSM-2の `answerCard` を同じキー・評価・ms時刻順で呼びます。独立120系列（4設定×30キー、計3,600回答）で、直接回答した最終状態と逆順入力のreplayの全状態が一致。FSRS状態・archiveの参照なし。既存unitでは入力配列を変えないことも成功しています。
+
+### 実行結果
+
+| 実行 | 結果 |
+|---|---|
+| `npm run test:unit` | 28ファイル、348件成功、失敗0 |
+| `npm run build` | 成功 |
+| `npm run test:build` | 5件成功、失敗0 |
+| Stage 3.3 関連ブラウザ6spec（下記） | 68件成功、16件D71スキップ、失敗0、2.4分、1 worker |
+| 独立した失敗注入 | 49ケース成功。archive/版/完了の書込み例外・無反映、旧20キーの削除例外・無反映、3書込みの検証読取り例外。各ケースで全生値復元、操作拒否、再試行と冪等性まで確認 |
+| 独立したSM-2 replay | 120系列一致、3,600回答 |
+| 独立したD87境界入力 | 3入力でR1を再現。うち1入力はChromiumでも回答・再読み込みまで再現 |
+| `gh pr checks 6` | `9998f7ba3193ed758a12d41af22c83bf519a59d2` の `build-and-test` 成功（16分25秒）、Cloudflare Pages成功。PRのheadとrunのheadShaの一致も確認 |
+
+CIの証拠: [対象コミットの成功run](https://github.com/hanjejeme2023-oss/kanjibridge-app/actions/runs/50780028111)。CI成功だけではR1を否定できません。
+
+```sh
+KB_PREVIEW_PORT=4450 KB_BASELINE_PORT=4451 npx playwright test \
+  tests/browser/sm2.spec.js tests/browser/cards.spec.js \
+  tests/browser/undo.spec.js tests/browser/nav-owner.spec.js \
+  tests/browser/odd-storage.spec.js tests/browser/gate.spec.js --workers=1
+```
+
+フル `npm test` は実行していません。独立確認は追跡ファイルを追加しないNodeスクリプトで行いました。Chromium確認は同じローカル4450を使用しました。開始したサーバー・ブラウザーは終了済みです。
+
+判断: 製品仕様は変更なし。通常ストアの成功と部分ストアの検出漏れを別に記録し、D87の完了条件が未達のためFAILとしました。オーナーへの仕様上の質問: なし。
+
+時間: 実作業は約10分（途中の中断時間を除く）。確認開始21:11 JST、再開後の最終確認23:31 JST。文書追加後の公開パス検査2件も成功しました（上記348件のうち2件の再実行）。
+
+Next: Codex builder — R1の検出漏れと回帰テストを修正し、新しい独立セッションで再ゲート。その後、オーナーがpreviewを確認する。
