@@ -157,3 +157,19 @@ test('signed-out study tolerates malformed sync metadata and dates',async({brows
   await expect(app.page.locator('#sync-login')).toBeVisible();await grade(app.page);
   await app.page.locator('#undo-cards').click();expect(await reviewRows(app)).toHaveLength(0);
 });
+
+test('account buttons and modal dialogs keep native keyboard actions without grading behind them',async({browser})=>{
+  const server=fakeServer(),app=await open(browser,server,{user:null});
+  await app.page.locator('#sync-login').focus();await app.page.keyboard.press('Enter');
+  await expect.poll(async()=>(await app.status()).user?.id).toBe('a');await app.sync();
+  await app.page.locator('#flip').click();
+  await app.page.locator('#sync-account').focus();await app.page.keyboard.press('Enter');
+  await expect(app.page.locator('#sync-menu')).toBeVisible();
+  await app.page.keyboard.press('3');expect(await reviewRows(app)).toHaveLength(0);
+  await app.page.keyboard.press('Escape');
+  await app.page.locator('#sync-account').click();await app.page.locator('#sync-logout').click();
+  await app.page.keyboard.press('3');await app.page.keyboard.press('Control+z');await app.page.keyboard.press('Meta+z');
+  expect(await reviewRows(app)).toHaveLength(0);
+  await app.page.locator('#sync-confirm-logout').focus();await app.page.keyboard.press('Enter');
+  await expect(app.page.locator('#sync-login')).toBeVisible();expect(await reviewRows(app)).toHaveLength(0);
+});

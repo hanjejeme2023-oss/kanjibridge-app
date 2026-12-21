@@ -156,3 +156,4 @@ Also for the owner (wording, not proposals): the rows marked ★ in `docs/STAGE2
 - The build secret scan excludes only the SDK's exact `startsWith` comparison against a bare key prefix; a nonempty credential still fails the original scan.
 - Explicit Reset signals the sync engine to tombstone retained historical reviews too, including months pruned for device capacity; ordinary capacity pruning still never deletes server history.
 - Malformed device-only sync metadata and dates fall back safely so signed-out study keeps working; the RLS runner stores only the public dev project ref as its guard and reads the URL from `.env.local`.
+- Study keyboard shortcuts ignore active modal dialogs and account controls; Enter activates the focused account/dialog button and cannot grade a card behind it.
