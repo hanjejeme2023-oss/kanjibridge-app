@@ -50,3 +50,12 @@ it('backend errors reject without exposing their details', async () => {
   const {client}=stub(()=>({error:{message:'sensitive network detail'}}));
   await expect(createSupabaseBackend(client).pullLogs('a',null)).rejects.toThrow('backend request failed');
 });
+
+it('500-row review batches acknowledge UUIDs in URL-safe groups', async () => {
+  const {client,calls}=stub(()=>({data:[]}));
+  await createSupabaseBackend(client).pushLogs('a',Array.from({length:500},(_,i)=>({
+    log_id:String(i),card_key:'w1:zh:r',reviewed_at:'2026-12-21',payload:[1],deleted:true,
+  })));
+  const filters=calls.flatMap(c=>c.methods.filter(m=>m[0]==='in'));
+  expect(filters).toHaveLength(10);expect(filters.every(m=>m[2].length<=100)).toBe(true);
+});

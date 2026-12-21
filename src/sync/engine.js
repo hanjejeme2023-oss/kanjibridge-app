@@ -50,7 +50,14 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     if (active && !stopped) timer = timers.setTimeout(() => { timer = null; void syncNow(); }, ms);
   }
   function capture(key, flags = {}) {
-    if (!active || stopped || typeof key !== 'string') return;
+    if (!active || stopped) return;
+    if (flags.reset) {
+      // Reset also invalidates retained server history that the local capacity guard had pruned.
+      for (const row of Object.values(state.logs)) if (!row.deleted) queueLog({ ...row, deleted:true });
+      for (const row of Object.values(state.items)) if (row.kind === 'card') queueItem({ ...row, heads:[] });
+      save();emit({state:online()?'pending':'offline'});schedule();return;
+    }
+    if (typeof key !== 'string') return;
     if (syncedKey(key)) {
       const current = local.readItems(key), seen = new Set(current.map(itemKey));
       for (const row of current) {
@@ -161,9 +168,12 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     state.cursors.logs = cursorAfter(state.cursors.logs, remote.logs);
     save();
   }
-  async function push(type) {
+  async function push(type, urgent = false) {
     const version = epoch, prefix = type === 'logs' ? 'l:' : 'i:';
-    const batch = Object.entries(state.outbox).filter(([key]) => key.startsWith(prefix)).slice(0, 500);
+    let batch = Object.entries(state.outbox).filter(([key]) => key.startsWith(prefix)).slice(0, 500);
+    if (urgent) {
+      let bytes = 0; batch = batch.filter(([,entry],index) => { bytes += new TextEncoder().encode(JSON.stringify(entry.row)).length; return index === 0 || bytes < 32000; });
+    }
     if (!batch.length) return false;
     const sent = batch.map(([, entry]) => clone(entry.row));
     const accepted = type === 'logs' ? await backend.pushLogs(user.id, sent) : await backend.pushItems(user.id, sent);
@@ -180,22 +190,22 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     }
     save(); return true;
   }
-  async function run() {
+  async function run(urgent = false) {
     const version = epoch;
     if (!online()) { emit({ state: Object.keys(state.outbox).length ? 'offline' : 'synced' }); schedule(5000); return; }
     emit({ state: 'syncing' });
     try {
-      const allowed = await backend.member(user.id); guard(version);
+      const allowed = urgent ? member : await backend.member(user.id); guard(version);
       if (!allowed) { active = false; member = false; emit({ state: 'not-member' }); return; }
       if (state.replacement?.direction === 'server') {
         local.replace(Object.values(state.items), state.logs);
         state.replacement = null; state.initialized = true; save(); onData();
       }
       // Pull before pushing; then logs before cards; pull again to detect concurrent/offline histories.
-      if (!state.replacement) ingest(await fetchRows());
-      while (await push('logs')) { /* <=500 rows per request */ }
-      if (!state.replacement) ingest(await fetchRows());
-      while (await push('items')) { /* <=500 rows per request */ }
+      if (!urgent && !state.replacement) ingest(await fetchRows());
+      while (await push('logs', urgent)) { /* <=500 rows per request */ }
+      if (!urgent && !state.replacement) ingest(await fetchRows());
+      while (await push('items', urgent)) { /* <=500 rows per request */ }
       if (state.replacement) { state.replacement = null; state.initialized = true; save(); }
       ingest(await fetchRows());
       state.lastSync = new Date(now()).toISOString(); save(); retry = 0;
@@ -207,11 +217,11 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       schedule(Math.min(300000, 2000 * 2 ** Math.min(retry++, 8)));
     }
   }
-  function syncNow() {
+  function syncNow(urgent = false) {
     cancelTimer();
     if (!active || !user || !member || stopped) return Promise.resolve(status);
     if (running) return running;
-    running = run().finally(() => { running = null; });
+    running = run(urgent).finally(() => { running = null; });
     return running;
   }
   async function prepareChoice() {
@@ -313,10 +323,10 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       save(); user = null; emit({ state: 'signed-out', choice: null });
       try { await backend?.signOut(); } catch { emit({ state: 'error' }); }
     },
-    syncNow: async () => {
+    syncNow: async ({ urgent = false } = {}) => {
       if (connecting) await connecting;
       if (user && !active && !status.choice && status.state !== 'not-member') await connect(user);
-      return syncNow();
+      return syncNow(urgent);
     },
     choose,
     cancelChoice() { emit({ state: 'choice' }); },

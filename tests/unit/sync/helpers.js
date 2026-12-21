@@ -9,6 +9,7 @@ export function memory(initial = {}) {
   let silent = false;
   return {
     fail: false, values,
+    signal(flags) { for (const fn of listeners) fn(null, flags); },
     get: (k, d) => values.has(k) ? JSON.parse(values.get(k)) : d,
     set(k, v, flags = {}) { if (this.fail) return false; values.set(k, JSON.stringify(v));
       if (!silent) for (const fn of listeners) fn(k, flags); return true; },

@@ -31,7 +31,11 @@ try {
     appendFileSync('.env.local', '\n' + settings.join('\n') + '\n', { mode: 0o600 });
     console.log('Test credentials saved only in ignored .env.local. Run this SQL on DEV only:');
     console.log(`insert into public.members(user_id) values ('${ids[0]}') on conflict do nothing;`);
-    console.log('Keep test B outside members. Then run npm run test:rls.');
+    console.log('Keep test B outside members. Seed its rows so cross-user reads test existing data:');
+    console.log(`insert into public.profiles(user_id) values ('${ids[1]}') on conflict do nothing;`);
+    console.log(`insert into public.items(user_id,kind,item_id,value) values ('${ids[1]}','rls_fixture','b','true'::jsonb) on conflict do nothing;`);
+    console.log(`insert into public.review_logs(user_id,log_id,card_key,reviewed_at,payload) values ('${ids[1]}','${randomUUID()}','rls:zh:r',now(),'[0,0,3,0,-600,0,0,0]'::jsonb);`);
+    console.log('Then run npm run test:rls.');
     console.log(`Cleanup after evidence is saved: delete these two test users in dev Auth: ${ids.join(', ')}`);
   } else {
     const ids = [];
@@ -62,6 +66,8 @@ try {
       const mutation = table === 'profiles' ? { known_langs: ['ko'] } : table === 'items' ? { value: null } : { deleted: true };
       const blocked = await b.from(table).update(mutation).eq('user_id', aid).select();
       check(!blocked.data?.length, `${table}: B cannot update A`);
+      const ownBlocked = await b.from(table).update(mutation).eq('user_id', bid).select();
+      check(!ownBlocked.data?.length, `${table}: non-member cannot update own fixture`);
       if (table !== 'profiles') check(Date.parse(own.data[0].updated_at) > Date.now() - 60_000, `${table}: server timestamp`);
       const removed = await a.from(table).delete().eq('user_id', aid).select();
       check(removed.error || !removed.data?.length, `${table}: no client delete`);
@@ -71,6 +77,13 @@ try {
     check((await a.from('members').delete().eq('user_id', aid)).error, 'cannot delete membership');
     for (const mutation of [{ payload: [] }, { card_key: 'changed:vi:r' }, { reviewed_at: '2000-01-01' }, { user_id: bid }, { log_id: randomUUID() }])
       check((await a.from('review_logs').update(mutation).eq('log_id', token)).error, 'immutable review field');
+    const updatedItem = await a.from('items').update({ updated_at: '2000-01-01', value: { updated: true } }).eq('item_id', token).select();
+    check(!updatedItem.error && Date.parse(updatedItem.data[0].updated_at) > Date.now() - 60_000, 'item update stamped by server');
+    const anonymous = client();
+    for (const table of ['members','profiles','items','review_logs']) {
+      const result = await anonymous.from(table).select('*');
+      check(result.error || result.data?.length === 0, `${table}: anonymous cannot read`);
+    }
     const tomb = await a.from('review_logs').update({ deleted: true, updated_at: '2000-01-01' }).eq('log_id', token).select();
     check(!tomb.error && tomb.data[0].deleted, 'tombstone allowed');
     check(Date.parse(tomb.data[0].updated_at) > Date.now() - 60_000, 'update stamped by server');

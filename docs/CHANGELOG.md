@@ -2,6 +2,13 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-21 — Codex — Stage 4
+
+- Added optional Google sign-in, invite-only sync, account status/menu and first-use record selection in Japanese (D72–D78). Signed-out study stays local.
+- Added the storage inventory, migration/RLS files and an owner-run dev RLS test. No database or service settings were changed.
+- Added a durable outbox, offline retries, undo tombstones, inclusive cursors, daily counter merging and shared deterministic SM-2 replay (D77, D79–D86).
+- Verified the fake backend in two browser contexts and the responsive screens. Added the remaining owner setup steps. Real dev RLS, OAuth and owner production acceptance remain pending.
+
 ## 2026-12-21 — Codex — Stage 3.3
 
 - Replaced FSRS with Anki v3 SM-2. The learner still picks one of four buttons. Added Japanese deck options, reset and a tag-only leech badge and count (D79–D82).

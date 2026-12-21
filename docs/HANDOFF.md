@@ -2,6 +2,25 @@
 
 ## Where we are (2026-12-21)
 
+### Stage 4：実装済み、gate 待ち（Codex、stacked assignment）
+
+オーナーの今回の指示で、`origin/stage3-3` の `a689074` から `stage4` を作りました。
+Stage 3.3 の gate と並行するため、専用 worktree だけで作業しました。自分では rebase していません。
+PR は draft、base は `stage3-3` です。#6 が終わるまでマージしません。
+
+- Appendix A：全保存キー、SM-2、月ごとのログ、D80 設定、旧 FSRS の控え、戻す履歴を分類しました。
+- SQL：`supabase/migrations/202612210001_stage4_sync.sql`。4 テーブル、RLS、サーバー時刻、ログの変更制限です。まだ DB に適用していません。
+- 同期：端末へ先に保存し、確認が来るまで送信待ちを残します。競合は共通 SM-2 再生で作り直します。取り消しは tombstone です。ログの番号は端末ごとに変換します。
+- 初回選択・別利用者・招待外・ログアウト、Google redirect と元のタブへの復帰を追加しました。日本語だけです。CSS ファイルは追加していません。
+- `src/srs/replay.js` は Stage 3.3 移行と同期で共通です。カードの wire value は `{ state, logs }`（SM-2 配列と元ログ UUID）。同時送信の古いスナップショットを検出します。
+- 端末専用 `kb_sync_state` は outbox、カーソル、所有者、ログ対応表、置きかえ途中の記録を持ちます。容量不足ではエラーにし、ローカルの記録を残します。容量整理は「戻す」と区別します。
+- fake backend は `--mode sync-test` の別ビルドだけです。本番ビルドにはテスト用の入口がありません。`KB_SYNC_TEST_PORT` で専用テストサーバーのポートを変えられます。
+- ローカル：対象の単体・build テスト 334 件を実施。既存 browser は 59 成功 / D71 の 16 スキップ、parity は 23 成功、新しい同期・画面は 11 成功。全 `npm test` は実行していません。ポートは 4410/4411/4412。起動したサーバーとブラウザーはテスト終了時に停止しました。
+- CI は PR で確認します。dev の接続情報がないため、実 RLS は未実行です。本物の Google ログインと Mac/iPhone の本番確認もオーナーの作業です。手順と正確な SQL：`docs/STAGE4_OWNER_SETUP.md`。
+- gate の重点：同じカードのオフライン競合、同期済み復習の戻す操作、日ごとの上限、再読み込み後の再送、他の利用者への切り替え、初回の置きかえ、RLS の実出力。画面の文言はオーナーが Preview で確認します。
+
+### Stage 3.3 status before the stacked assignment
+
 Stage 3.2 merged in PR #5 (`f1a1304`). Stage 3.3 is on `stage3-3` in [PR #6](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/6). Read D79–D86 and `STAGE3_3_SPEC.md` before the gate. D71 still freezes English and Korean. Stage 4 waits for the owner merge.
 
 ### Stage 3.3 build notes
@@ -517,4 +536,4 @@ Still open from Stage 3 (no record here that they are done):
 5. **Claude:** Stage 3 §14 item 13 (production equals a local build of the merge commit `95c640f`; CI and "Cloudflare Pages" green).
 6. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
-Next: Claude Code runs the Stage 3.3 gate; then owner checks the preview and merges; then Codex starts Stage 4 per docs/STAGE4_SPEC.md v2
+Next: Claude Code — Stage 4 gate on stage4; owner prepares dev migration and RLS evidence; keep the PR draft and stacked on stage3-3 until #6 merges.

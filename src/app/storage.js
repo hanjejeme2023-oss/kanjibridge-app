@@ -5,6 +5,7 @@ const notify = (key, options) => { if (!silent) for (const fn of listeners) {
   try { fn(key, options); } catch { /* The local write must remain usable. */ }
 } };
 export const S = {
+  signal(options) { notify(null, options); },
   protectPruning(fn) { pruneGuards.add(fn); return () => pruneGuards.delete(fn); },
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   silence(fn) { silent++; try { return fn(); } finally { silent--; } },

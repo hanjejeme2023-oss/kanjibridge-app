@@ -50,9 +50,14 @@ export function createSupabaseBackend(client, redirect = () => location.href) {
       // Do not upsert immutable live logs. Ignore duplicates, then apply monotonic tombstones.
       const data = rows.map(r => ({ ...wireLog(r), user_id: userId }));
       await checked(client.from('review_logs').upsert(data, { onConflict: 'user_id,log_id', ignoreDuplicates: true }));
-      const deleted = rows.filter(r => r.deleted).map(r => r.log_id);
-      if (deleted.length) await checked(client.from('review_logs').update({ deleted: true }).eq('user_id', userId).in('log_id', deleted));
-      return checked(client.from('review_logs').select('*').eq('user_id', userId).in('log_id', rows.map(r => r.log_id)));
+      const accepted = [];
+      // Keep UUID filters well below URL limits even when the body batch contains 500 rows.
+      for (let i = 0; i < rows.length; i += 100) {
+        const part = rows.slice(i,i+100), deleted = part.filter(r => r.deleted).map(r => r.log_id);
+        if (deleted.length) await checked(client.from('review_logs').update({ deleted: true }).eq('user_id', userId).in('log_id', deleted));
+        accepted.push(...await checked(client.from('review_logs').select('*').eq('user_id', userId).in('log_id', part.map(r => r.log_id))));
+      }
+      return accepted;
     },
   };
 }

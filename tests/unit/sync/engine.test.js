@@ -193,3 +193,20 @@ it('a conflict that first reaches seven days creates its listening card once', a
   expect(a.storage.get('kb_fsrs_vi')['w0001:l']).toEqual(b.storage.get('kb_fsrs_vi')['w0001:l']);
   await a.engine.syncNow(); expect(a.storage.get('kb_fsrs_vi')['w0001:l'][4]).toBe(0);
 });
+
+it('page-hide urgency starts a bounded push before network reads', async () => {
+  const s=fakeServer(), a=await make(s);const order=[];
+  const push=a.backend.pushItems.bind(a.backend),pull=a.backend.pullItems.bind(a.backend);
+  a.backend.pushItems=async(...args)=>{order.push('push');return push(...args);};
+  a.backend.pullItems=async(...args)=>{order.push('pull');return pull(...args);};
+  a.storage.set('kb_custom',Array.from({length:800},(_,i)=>`w${i}`));
+  await a.engine.syncNow({urgent:true});expect(order[0]).toBe('push');
+  expect(s.rows().items.filter(r=>!r.deleted)).toHaveLength(800);expect(s.batches.every(([,n])=>n<=500)).toBe(true);
+});
+
+it('explicit reset tombstones even historical reviews pruned only on this device', async () => {
+  const s=fakeServer(), a=await make(s);review(a,undefined,3,Date.UTC(2026,8,1));await a.engine.syncNow();
+  a.storage.remove('kb_revlog_2026-09',{prune:true});a.storage.remove('kb_fsrs_vi');a.storage.signal({reset:true});
+  await a.engine.syncNow();expect(s.rows().logs.every(r=>r.deleted)).toBe(true);
+  const b=await make(s);expect(b.local.logs()).toHaveLength(0);expect(card(b)).toBeUndefined();
+});

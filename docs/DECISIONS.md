@@ -151,3 +151,7 @@ Also for the owner (wording, not proposals): the rows marked ★ in `docs/STAGE2
 - Storage-guard pruning is distinguished from learner undo; pruning never emits a server tombstone.
 - D75 parity test method: hide only the Stage 4 account controls and dialogs, restore the pre-Stage-4 header inline layout, and exclude those new subtrees from v2 markup/style comparisons; dedicated tests check the live header at phone width.
 - The automatic introduction of the first ungraded card alone does not trigger D76; explicit settings and all learner progress still do.
+- Visibility/page-hide flushing begins with bounded pushes (before reads) and uses fetch keepalive for small hidden-page requests; unacknowledged revisions remain durable for the next load.
+- Server timestamps use `clock_timestamp()` so each write is stamped at execution; cursor boundaries remain inclusive for timestamp ties.
+- The build secret scan excludes only the SDK's exact `startsWith` comparison against a bare key prefix; a nonempty credential still fails the original scan.
+- Explicit Reset signals the sync engine to tombstone retained historical reviews too, including months pruned for device capacity; ordinary capacity pruning still never deletes server history.
