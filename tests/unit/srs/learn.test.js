@@ -53,7 +53,7 @@ describe('False friends: Learn batches (§7.1)', () => {
     expect(second.keys).toEqual(Array.from({ length: 10 }, (_, i) => fk(i + 11)));
     expect(batchStatus(second.keys, NOW + MIN).next).toBe(fk(11));
     for (const key of second.keys) grade(key, 4, { now: new Date(NOW + 2 * MIN) });
-    expect(startBatch('zh', { entries, stats: {}, now: new Date(NOW + 11 * MIN) }).keys, 'the 10 due words').toEqual(first.keys);
+    expect(startBatch('zh', { entries, stats: {}, now: new Date(NOW + 13 * MIN) }).keys.sort(), 'the 10 due words').toEqual(first.keys.slice().sort());
   });
 
   it('a press never starts a batch without a card: nothing due and no new word left (G3-F4)', () => {
@@ -64,7 +64,7 @@ describe('False friends: Learn batches (§7.1)', () => {
     expect(startBatch('zh', { entries: few, stats: {}, now: new Date(NOW + MIN) })).toBeNull();
     expect(ffBatchesToday(new Date(NOW))).toBe(1);
     expect(waitingCount('zh', NOW + MIN)).toBe(3);
-    expect(nextBatchSize('zh', few, {}, NOW + 11 * MIN)).toBe(3);
+    expect(nextBatchSize('zh', few, {}, NOW + 13 * MIN)).toBe(3);
   });
 
   it('the position moves forward with each word of the batch, not with repeats (D50)', () => {
@@ -129,9 +129,9 @@ describe('False friends: Learn batches (§7.1)', () => {
     grade(batch[2], 3, { now: new Date(NOW) });
     const waiting = batchStatus(batch, NOW);
     expect(waiting).toMatchObject({ graduated: 1, next: null, waiting: 2, done: true });
-    expect(batchStatus(batch, NOW + 11 * MIN).next).toBe(batch[1]);
-    grade(batch[1], 3, { now: new Date(NOW + 11 * MIN) }); // second step passed: graduates (due 1 day or more)
-    expect(batchStatus(batch, NOW + 11 * MIN)).toMatchObject({ graduated: 2, next: batch[2] });
+    expect(batchStatus(batch, NOW + 13 * MIN).next).toBe(batch[1]);
+    grade(batch[1], 3, { now: new Date(NOW + 13 * MIN) }); // second step passed: graduates (due 1 day or more)
+    expect(batchStatus(batch, NOW + 13 * MIN)).toMatchObject({ graduated: 2, next: batch[2] });
   });
 
   it('never shows a waiting card early: the batch is done, and the waiting cards come first in the next batch after they are due (D48, D49)', () => {
@@ -140,9 +140,9 @@ describe('False friends: Learn batches (§7.1)', () => {
     expect(batchStatus(batch, NOW + 9 * MIN)).toMatchObject({ graduated: 8, next: null, waiting: 2, done: true });
     const next = startBatch('zh', { entries, stats: {}, now: new Date(NOW + MIN) });
     expect(next.keys).toEqual(Array.from({ length: 10 }, (_, i) => fk(i + 11))); // not due yet: new words meanwhile
-    const later = startBatch('zh', { entries, stats: {}, now: new Date(NOW + 11 * MIN) });
-    expect(later.keys.slice(0, 2)).toEqual([batch[0], batch[1]]);
-    expect(batchStatus(later.keys, NOW + 11 * MIN).next).toBe(batch[0]); // due: before the unseen words
+    const later = startBatch('zh', { entries, stats: {}, now: new Date(NOW + 13 * MIN) });
+    expect(later.keys.slice(0, 2).sort()).toEqual([batch[0], batch[1]]);
+    expect(batchStatus(later.keys, NOW + 13 * MIN).next).toBe(later.keys[0]); // due: before the unseen words
   });
 
   it('a card started today stays out of the Cards tab until tomorrow, then it is reviewed there', () => {

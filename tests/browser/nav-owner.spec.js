@@ -77,7 +77,7 @@ test('Note 25 / D45: Glyphs selected at 1280, resized to 390 and back: the tab s
   } finally { await app.close(); }
 });
 
-test('owner panel: only at #owner, English, retention saved, lookup and export', async ({ browser }) => {
+test('owner panel: only at #owner, English, SM-2, lookup and export', async ({ browser }) => {
   const plain = await openApp(browser);
   try {
     await expect(plain.page.locator('#owner-panel'), 'no panel without #owner').toHaveCount(0);
@@ -88,15 +88,10 @@ test('owner panel: only at #owner, English, retention saved, lookup and export',
   try {
     const panel = page.locator('#owner-panel');
     await expect(panel).toBeVisible();
-    await expect(panel).toContainText('ts-fsrs');
+    await expect(panel).toContainText('Anki v3 / SM-2');
     await expect(panel).toContainText('Listening setting (read-only');
     await expect(panel).toContainText('Last studied');
-    await page.locator('#owner-retention').fill('0.85');
-    await page.locator('#owner-retention').dispatchEvent('change');
-    expect((await page.evaluate(() => JSON.parse(localStorage.getItem('kb_srs_cfg')))).retention).toBe(0.85);
-    await page.locator('#owner-retention').fill('1.5');
-    await page.locator('#owner-retention').dispatchEvent('change');
-    expect((await page.evaluate(() => JSON.parse(localStorage.getItem('kb_srs_cfg')))).retention, 'out of range is refused').toBe(0.85);
+    await expect(panel.locator('#owner-retention')).toHaveCount(0);
     const word = model.WORDS.find((w) => w.v).j;
     await page.locator('#owner-word').fill(word);
     await page.locator('#owner-lang').selectOption('vi');

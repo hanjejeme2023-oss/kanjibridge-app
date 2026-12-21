@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Rating } from 'ts-fsrs';
+import { Rating } from '../../../src/srs/sm2.js';
 import { at, DAY, MIN, seed, setup, wid } from './fixture.js';
 import { buildQueue, todayQueue, togetherQueue } from '../../../src/app/srs/queue.js';
 import { grade } from '../../../src/app/srs/scheduler.js';
@@ -52,7 +52,7 @@ describe('listening setting (D43)', () => {
     setListening('vi', false);
     seed(`${wid(1)}:vi:r`, { due: NOW, last: NOW - 3 * DAY, S: 3 });
     const { card, born } = grade(`${wid(1)}:vi:r`, Rating.Good, { now: new Date(NOW) });
-    expect(card.stability).toBeGreaterThanOrEqual(7);
+    expect(card.ivl).toBeGreaterThanOrEqual(7);
     expect(born).toBe(false);
     expect(getCard(`${wid(1)}:vi:l`)).toBeNull();
     expect(getCard(`${wid(1)}:vi:r`)).toHaveLength(8);

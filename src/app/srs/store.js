@@ -42,68 +42,47 @@ export function parseKey(key) {
 
 // ---------- CardArray (§3.3) ----------
 
-const round4 = (value) => Math.round(value * 10000) / 10000;
 export const toMin = (ms) => Math.round(ms / MINUTE);
-// The last review is rounded down: a time in the future would give ts-fsrs a negative elapsed time at 00:00 UTC (G3-F5).
 export const lastToMin = (ms) => Math.floor(ms / MINUTE);
 
 export function isCardArray(value) {
-  if (!Array.isArray(value) || (value.length !== 8 && value.length !== 9)) return false;
+  if (!Array.isArray(value) || (value.length !== 8 && value.length !== 9 && value.length !== 10)) return false;
   const [dueMin, s, d, st, reps, lapses, step, lastMin, born] = value;
-  return isInt(dueMin) && isNum(s) && s >= 0 && isNum(d) && d >= 0
+  return isNum(dueMin) && dueMin >= 0 && isNum(s) && s >= 0 && isNum(d) && d >= 0
     && Number.isInteger(st) && st >= 0 && st <= 3
-    && isInt(reps) && isInt(lapses) && isInt(step) && isInt(lastMin)
-    && (value.length === 8 || born === 1);
+    && isInt(reps) && isInt(lapses) && isInt(step) && isNum(lastMin) && lastMin >= 0
+    && (value.length === 8 || (value.length === 9 ? born === 1 : [0,1].includes(born) && value[9] === 1));
 }
 
-// Limits of the numbers a real record can hold (ts-fsrs: S 0.001–36,500 days, D 1–10, at most 36,500 days ahead).
 const MAX_MIN = Date.UTC(2200, 0, 1) / MINUTE;
 const clampTo = (value, min, max) => Math.min(max, Math.max(min, value));
 const whole = (value, max) => clampTo(Math.floor(value), 0, max);
 
-// §3.8: a stored value -> a CardArray ts-fsrs can always work with, or null when the record is skipped.
-// A wrong type, length or state is skipped; an impossible number is repaired (an impossible date means due now).
 export function readCardArray(value) {
-  if (!Array.isArray(value) || (value.length !== 8 && value.length !== 9)) return null;
+  if (!Array.isArray(value) || (value.length !== 8 && value.length !== 9 && value.length !== 10)) return null;
   if (!value.slice(0, 8).every(isNum) || !Number.isInteger(value[3]) || value[3] < 0 || value[3] > 3) return null;
   const [dueMin, s, d, state, reps, lapses, step, lastMin, born] = value;
-  const minute = (v) => (v > MAX_MIN ? 0 : whole(v, MAX_MIN));
+  const minute = (v) => (v > MAX_MIN ? 0 : Math.max(0,v));
   const arr = [
-    minute(dueMin), state === 0 ? 0 : clampTo(s, 0.001, 36500), state === 0 ? 0 : clampTo(d, 1, 10), state, // a New card has no S and D yet
-    whole(reps, 1e6), whole(lapses, 1e6), whole(step, 9), minute(lastMin),
+    minute(dueMin), clampTo(s, state >= 2 ? 1 : 0, 36500), state >= 2 && d <= 0 ? 2500 : clampTo(d, 0, 1e9), state,
+    whole(reps, 1e6), whole(lapses, 1e6), whole(step, 999), minute(lastMin),
   ];
-  if (born === 1) arr.push(1);
+  if (born === 1 || value[9] === 1) arr.push(Number(born === 1));
+  if (value[9] === 1) arr.push(1);
   return arr.length === value.length && arr.every((v, i) => v === value[i]) ? value : arr;
 }
 
-// CardArray -> ts-fsrs Card. elapsed_days (deprecated in ts-fsrs) and scheduled_days are recomputed.
-export function fromArray(arr) {
-  const [dueMin, stability, difficulty, state, reps, lapses, step, lastMin] = arr;
-  const card = {
-    due: new Date(dueMin * MINUTE),
-    stability,
-    difficulty,
-    elapsed_days: 0,
-    scheduled_days: lastMin ? Math.max(0, Math.floor((dueMin - lastMin) / 1440)) : 0,
-    learning_steps: step,
-    reps,
-    lapses,
-    state,
-  };
-  if (lastMin) card.last_review = new Date(lastMin * MINUTE);
-  return card;
+// Fractional minutes preserve ms. Interval in days, ease in permille.
+export function fromArray([due,ivl,ease,state,reps,lapses,left,last,born,leech]) {
+  return { due: Math.round(due*MINUTE), ivl, ease, state, reps, lapses, left, last: Math.round(last*MINUTE),
+    ...(born ? {born} : {}), ...(leech ? {leech} : {}) };
 }
 
-// ts-fsrs Card -> CardArray. `born` = 1 adds the optional 9th element (§3.3).
-export function toArray(card, born = false) {
-  const due = card.due instanceof Date ? card.due.getTime() : new Date(card.due).getTime();
-  const last = card.last_review ? new Date(card.last_review).getTime() : 0;
-  const arr = [
-    toMin(due), round4(card.stability), round4(card.difficulty), card.state,
-    card.reps, card.lapses, card.learning_steps || 0, last ? lastToMin(last) : 0,
-  ];
-  if (born) arr.push(1);
-  return arr;
+export function toArray(c, born = c.born) {
+  const a = [c.due/MINUTE,c.ivl,c.ease,c.state,c.reps,c.lapses,c.left,c.last/MINUTE];
+  if (born || c.leech) a.push(Number(!!born));
+  if (c.leech) a.push(1);
+  return a;
 }
 
 // ---------- in-memory cache of the stored records ----------

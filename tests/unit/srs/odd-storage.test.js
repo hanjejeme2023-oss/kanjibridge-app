@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { at, DAY, MIN, setup, wid } from './fixture.js';
 import { boxToCard, inspectV2, migrateV2, runMigration } from '../../../src/app/srs/migrate.js';
 import { cardsOf, getCard, isCardArray, lastStudied, readCardArray, readLog, resetStoreCache, skippedRecords } from '../../../src/app/srs/store.js';
-import { grade, memory, preview, retrievability } from '../../../src/app/srs/scheduler.js';
+import { grade, memory, preview } from '../../../src/app/srs/scheduler.js';
 import { todayQueue, togetherQueue } from '../../../src/app/srs/queue.js';
 import { addExtraNew, getDay, introduce, knownList, skippedList } from '../../../src/app/srs/today.js';
 import { estimate, listeningOn, newPerDay } from '../../../src/app/srs/index.js';
@@ -26,7 +26,7 @@ function useEverything(now = NOW) {
       const [wordId, type] = id.split(':'), key = `${wordId}:${lang}:${type}`;
       expect(preview(key, new Date(now)), key).toHaveLength(4);
       memory(key, now);
-      retrievability(key, now);
+      memory(key);
     }
     estimate(lang, { now, items: queue });
     knownList(lang); skippedList(lang, now); listeningOn(lang); newPerDay('main', lang);
@@ -152,7 +152,7 @@ describe('odd Stage 3 records and keys', () => {
       }
       for (const value of [null, '5', true, {}, []]) expect(readCardArray(withField(i, value)), `field ${i} = ${JSON.stringify(value)}`).toBeNull();
     }
-    for (const value of [null, 5, 'x', {}, [], good.slice(1), [...good, 1, 1]]) expect(readCardArray(value)).toBeNull();
+    for (const value of [null, 5, 'x', {}, [], good.slice(1), [...good, 1, 1, 1]]) expect(readCardArray(value)).toBeNull();
   });
 
   it('never throws for any number in any field, keeps the other records and counts the skipped ones', () => {

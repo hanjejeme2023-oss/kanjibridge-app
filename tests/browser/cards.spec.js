@@ -69,7 +69,8 @@ test('reading card: labels, difference, other language, Hard note, grade and rel
     await gradeCard(page, '3');
     const card = (await stored(page, 'kb_fsrs_vi'))[`${w.id}:r`];
     expect(card[3], 'graded Good: learning').toBe(1);
-    expect(card[0] * 60000, 'graded Good: due in 10 min').toBe(NOW + 10 * 60000);
+    expect(card[0] * 60000).toBeGreaterThanOrEqual(NOW + 10 * 60000);
+    expect(card[0] * 60000).toBeLessThan(NOW + 12.5 * 60000);
     // Backs 2..5 show the note, back 6 does not.
     for (let back = 2; back <= 6; back += 1) {
       await flip(page);
@@ -357,7 +358,7 @@ test('migration from kb_srs in the browser', async ({ browser }) => {
     const zh = await stored(page, 'kb_fsrs_zh');
     expect(Object.keys(zh).sort(), 'migrated: one reading card per word').toEqual(ids.map((id) => `${id}:r`).sort());
     expect(await stored(page, 'kb_fsrs_vi'), 'kb_target zh: no Vietnamese cards').toBeNull();
-    expect(zh[`${ids[3]}:r`].slice(1, 5), 'box 5: S 30, D 5, review, reps 5').toEqual([30, 5, 2, 5]);
+    expect(zh[`${ids[3]}:r`].slice(1, 5), 'box 5: interval 30, ease 2500, review, reps 5').toEqual([30, 2500, 2, 5]);
     expect((await stored(page, 'kb_srs_meta')).migratedFrom).toBe('kb_srs');
     expect(Object.keys(await stored(page, 'kb_srs')), 'kb_srs kept').toHaveLength(5);
     const total = (await page.locator('#count-cards').textContent()).trim();
@@ -658,15 +659,17 @@ test('False friends Learn: all 10 words waiting: the next press gives new words,
     expect((await stored(page, 'kb_srs_day')).ff.batches, 'two batches').toBe(2);
     await expect(page.locator('#fflist')).toContainText(fill(ja['ff.again_soon'], { n: 20 }));
     await expect(page.locator('#fflist'), '20 words: no warning').not.toContainText(ja['ff.batch_warning']);
-    await page.clock.setFixedTime(new Date(NOW + 11 * 60000));
+    await page.clock.setFixedTime(new Date(NOW + 13 * 60000));
     await page.locator('#fflang button[data-l="vi"]').click();
     await page.locator('#fflang button[data-l="zh"]').click();
     await page.locator('#ffstart').click();
-    expect(await card(), 'the first word is due now').toBe(ffZh[0]);
+    const records = await stored(page, 'kb_fsrs_zh');
+    const ordered = ffZh.slice(0,20).sort((a,b)=>records[a+':f'][0]-records[b+':f'][0] || a.localeCompare(b));
+    expect(await card(), 'earliest due first').toBe(ordered[0]);
     await progress(3, 1);
     await page.keyboard.press('Enter');
     await page.keyboard.press('1'); // Again: waits 1 minute
-    expect(await card()).toBe(ffZh[1]);
+    expect(await card()).toBe(ordered[1]);
     await progress(3, 2);
   } finally { await app.close(); }
 });

@@ -105,7 +105,7 @@ function failed(step, why) {
 // ---------- the three steps ----------
 
 // §4.2: grade() with its history step. `clickedAt` is the real time of the click (the study day of the step); `now` is the
-// time the answer was revealed (the time FSRS and the log use). `ff: { batch }` marks a False friends Learn grade: the miss /
+// time the answer was revealed (the time SM-2 and the log use). `ff: { batch }` marks a False friends Learn grade: the miss /
 // ok counts are written here and the batch as it was before the grade is kept in the step.
 // Order of writes: card, log, kb_ffcard, then the history.
 export function gradeWithHistory(key, rating, { now, duration = 0, clickedAt = now, ff = null } = {}) {

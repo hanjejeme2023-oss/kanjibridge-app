@@ -6,8 +6,8 @@ import { model } from '../data/instance.js';
 import { pickVoice } from '../ui/speech.js';
 import { buildQueue } from '../srs/queue.js';
 import { ESTIMATE } from '../srs/estimate.js';
-import { listeningOn, retention, setRetention, RETENTION_DEFAULT, RETENTION_MAX, RETENTION_MIN } from '../srs/config.js';
-import { ENABLE_FUZZ, FSRSVersion, LEARNING_STEPS, MAXIMUM_INTERVAL, MASTERED_STABILITY, memory, parameters, RELEARNING_STEPS, isMastered } from '../srs/scheduler.js';
+import { listeningOn, deck } from '../srs/config.js';
+import { memory, isMastered } from '../srs/scheduler.js';
 import { inspectV2, migrationError } from '../srs/migrate.js';
 import { cardsOf, GUARD_LIMIT, getUi, KEYS, kbSize, lastStudied, logMonths, readChunk, readLog, revkeyList, skippedRecords } from '../srs/store.js';
 import { getDay, knownList } from '../srs/today.js';
@@ -21,18 +21,7 @@ const table = (rows) => `<table style="border-collapse:collapse;font-size:13px">
 const box = (title, body) => `<section style="margin:0 0 18px"><h3 style="font-size:14px;margin:0 0 6px">${esc(title)}</h3>${body}</section>`;
 
 function modelSection() {
-  const p = parameters();
-  return box('Model', table([
-    row('ts-fsrs', esc(String(FSRSVersion))),
-    row('Learning / relearning steps', `${esc(LEARNING_STEPS.join(', '))} / ${esc(RELEARNING_STEPS.join(', '))}`),
-    row('Fuzz', ENABLE_FUZZ ? 'on' : 'off'),
-    row('Maximum interval', `${MAXIMUM_INTERVAL} days`),
-    row('Parameters w (read-only)', `<code style="font-size:12px;word-break:break-all">${esc(JSON.stringify(Array.from(p.w)))}</code>`),
-  ]));
-}
-
-function retentionSection() {
-  return box('Desired retention', `<label style="font-size:13px">Retention (${RETENTION_MIN}–${RETENTION_MAX}, default ${RETENTION_DEFAULT}) <input id="owner-retention" type="number" min="${RETENTION_MIN}" max="${RETENTION_MAX}" step="0.01" value="${retention()}" style="width:80px"></label> <span id="owner-retention-msg" style="font-size:12px"></span>`);
+  return box('Anki v3 / SM-2', '<code style="overflow-wrap:anywhere">'+esc(JSON.stringify(deck()))+'</code>');
 }
 
 function languageSection(lang) {
@@ -49,9 +38,9 @@ function languageSection(lang) {
   const voice = !!pickVoice(lang);
   return box(`${lang === 'zh' ? 'Chinese' : 'Vietnamese'}`, table([
     row('Cards by state', STATES.map((name, i) => `${name} ${counts[i]}`).join(' · ')),
-    row(`Mastered (reading, S ≥ ${MASTERED_STABILITY} d)`, String(mastered)),
+    row(`Mastered (reading, interval ≥ 21 d)`, String(mastered)),
     row('Due today (queue)', String(q.items.length)),
-    row('Held by the cap of 200 / by a sibling', `${q.overCap} / ${q.heldBySibling}`),
+    row('Held by the review cap / by a sibling', `${q.overCap} / ${q.heldBySibling}`),
     row('Known / skipped today', `${knownList(lang).length} / ${day.skipped.length}`),
     row('Listening setting (read-only; change it in the Cards toolbar)', listeningOn(lang) ? 'On' : 'Off'),
     row('Listening cards: born / hidden (setting Off) / hidden (no voice)', `${born} / ${q.hidden.listeningOff} / ${q.hidden.noVoice}${voice ? '' : ' (no voice in this browser)'}`),
@@ -94,7 +83,7 @@ function lookupCard(word, lang) {
     if (!cardsOf(lang)[`${w.id}:${type}`]) continue;
     const m = memory(key, now());
     out.push(`<div style="margin:6px 0"><b>${esc(key)}</b> ${table([
-      row('R / S / D', `${m.R == null ? '—' : m.R.toFixed(3)} / ${m.S == null ? '—' : m.S.toFixed(2)} d / ${m.D == null ? '—' : m.D.toFixed(2)}`),
+      row('Interval / ease', `${m.ivl} d / ${m.ease/10}%`),
       row('State', esc(STATES[m.state] ?? String(m.state))),
       row('Due / last review', `${esc(iso(m.due))} / ${esc(iso(m.lastReview))}`),
       row('Reps / lapses', `${m.reps} / ${m.lapses}`),
@@ -110,7 +99,7 @@ function logOf(key) {
   for (const month of logMonths()) {
     const base = Date.parse(`${month}-01T00:00:00Z`);
     for (const [offset, i, grade, duration] of readChunk(month)) {
-      if (i === index) lines.push(`${iso(base + offset * 1000)} grade ${grade}${duration ? `, ${duration}s` : ''}`);
+      if (i === index) lines.push(`${iso(offset)} grade ${grade}${duration ? `, ${duration}ms` : ''}`);
     }
   }
   return lines.length ? `<div style="font-size:12px;color:#666">${lines.map(esc).join('<br>')}</div>` : '';
@@ -129,11 +118,7 @@ function build() {
   const el = document.createElement('section');
   el.id = 'owner-panel';
   el.setAttribute('style', 'border:1px dashed #999;border-radius:12px;padding:14px 16px;margin:0 0 20px;background:#fafafa');
-  el.innerHTML = `<h2 style="font-size:16px;margin:0 0 10px">Owner panel (this browser only)</h2>${modelSection()}${retentionSection()}${LANGS.map(languageSection).join('')}${lookupSection()}${estimateSection()}${storageSection()}`;
-  el.querySelector('#owner-retention').onchange = (e) => {
-    const msg = el.querySelector('#owner-retention-msg'), value = Number(e.target.value);
-    try { setRetention(value); msg.textContent = 'Saved.'; } catch { msg.textContent = `Use a number from ${RETENTION_MIN} to ${RETENTION_MAX}.`; e.target.value = retention(); }
-  };
+  el.innerHTML = `<h2 style="font-size:16px;margin:0 0 10px">Owner panel (this browser only)</h2>${modelSection()}${LANGS.map(languageSection).join('')}${lookupSection()}${estimateSection()}${storageSection()}`;
   el.querySelector('#owner-find').onclick = () => { el.querySelector('#owner-card').innerHTML = lookupCard(el.querySelector('#owner-word').value.trim(), el.querySelector('#owner-lang').value); };
   el.querySelector('#owner-export').onclick = exportLog;
   return el;

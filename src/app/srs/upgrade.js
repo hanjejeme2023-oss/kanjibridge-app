@@ -2,7 +2,7 @@
 // committed last so an interrupted conversion can replay from the same copy.
 import { S } from '../storage.js';
 import { createScheduler, BIRTH_INTERVAL, newCard } from '../../srs/sm2.js';
-import { KEYS, LANGS, chunkKey, convertRow, logMonths, parseKey, readCardArray, resetStoreCache, MINUTE } from './store.js';
+import { KEYS, LANGS, chunkKey, convertRow, logMonths, parseKey, readCardArray, toArray, resetStoreCache, MINUTE } from './store.js';
 import { listeningOn } from './config.js';
 import { nextDayStart } from './day.js';
 
@@ -61,18 +61,11 @@ export function upgrade(options = {}) {
   }
   for (const [key,card] of cards) {
     const {lang,wordId,type} = parseKey(key);
-    out[lang][wordId+':'+type] = pack(card);
+    out[lang][wordId+':'+type] = toArray(card);
   }
   for (const [month,rows] of chunks) if (!S.set(chunkKey(month),rows)) return false;
   for (const lang of LANGS) if (Object.keys(out[lang]).length && !S.set(KEYS.cards(lang),out[lang])) return false;
   resetStoreCache();
   S.remove(KEYS.undo);
   return S.set(KEYS.version,1);
-}
-
-export function pack(c) {
-  const a = [c.due/MINUTE,c.ivl,c.ease,c.state,c.reps,c.lapses,c.left,c.last/MINUTE];
-  if (c.born || c.leech) a.push(c.born || 0);
-  if (c.leech) a.push(1);
-  return a;
 }

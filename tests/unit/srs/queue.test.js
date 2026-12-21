@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Rating, State } from 'ts-fsrs';
+import { Rating, State } from '../../../src/srs/sm2.js';
 import { at, DAY, MIN, seed, setup, wid } from './fixture.js';
 import { buildQueue, REVIEW_CAP, todayQueue, togetherQueue } from '../../../src/app/srs/queue.js';
 import { grade } from '../../../src/app/srs/scheduler.js';
@@ -18,12 +18,12 @@ let env;
 beforeEach(() => { env = setup(); });
 
 describe('review cap (§5.1 item 2)', () => {
-  // 250 reviews due today; S grows with i, so R is lowest for the smallest i.
+  // 250 reviews due today; timestamps grow with i.
   const seed250 = () => {
-    for (let i = 1; i <= 250; i++) seed(`${wid(i)}:vi:r`, { due: NOW - DAY, last: NOW - 30 * DAY, S: i / 10 });
+    for (let i = 1; i <= 250; i++) seed(`${wid(i)}:vi:r`, { due: NOW - DAY + i*MIN, last: NOW - 30 * DAY, S: i / 10 });
   };
 
-  it('takes 200 of 250 due reviews, lowest R first', () => {
+  it('takes 200 of 250 due reviews, earliest due first', () => {
     seed250();
     setNewPerDay('main', 'vi', 0);
     const q = buildQueue('vi', { now: NOW });
@@ -31,16 +31,16 @@ describe('review cap (§5.1 item 2)', () => {
     expect(reviews).toHaveLength(REVIEW_CAP);
     expect(q.overCap).toBe(50);
     expect(reviews.map((i) => i.wordId)).toEqual(Array.from({ length: 200 }, (_, i) => wid(i + 1)));
-    for (let i = 1; i < reviews.length; i++) expect(reviews[i].R).toBeGreaterThanOrEqual(reviews[i - 1].R);
+    for (let i = 1; i < reviews.length; i++) expect(reviews[i].due).toBeGreaterThanOrEqual(reviews[i - 1].due);
   });
 
-  it('counts reviews done today, and the rest compete again the next day, lowest R first', () => {
+  it('counts reviews done today, and the rest compete again the next day, earliest due first', () => {
     seed250();
     setNewPerDay('main', 'vi', 0);
     // The learner reviews the 200 shown cards today (due again in 30 days).
     for (let i = 1; i <= 200; i++) seed(`${wid(i)}:vi:r`, { due: NOW + 30 * DAY, last: NOW, S: 30 });
     expect(todayQueue('vi', { now: NOW + MIN })).toHaveLength(0);
-    // Next day: the 50 left are due, lowest R first.
+    // Next day: the 50 left are due, earliest due first.
     const next = todayQueue('vi', { now: NOW + DAY });
     expect(next.map((i) => i.wordId)).toEqual(Array.from({ length: 50 }, (_, i) => wid(i + 201)));
   });
@@ -72,11 +72,11 @@ describe('siblings (§5.5)', () => {
     seed(`${wid(1)}:vi:r`, { due: NOW - DAY, last: NOW - 20 * DAY, S: 5, born: true });
     seed(`${wid(1)}:vi:l`, { due: NOW - 2 * DAY, last: NOW - 10 * DAY, S: 8 });
     const q = buildQueue('vi', { now: NOW });
-    expect(keys(q.items)).toEqual([`${wid(1)}:vi:r`]); // the lower R comes first in the queue
+    expect(keys(q.items)).toEqual([`${wid(1)}:vi:l`]);
     expect(q.heldBySibling).toBe(1);
-    grade(`${wid(1)}:vi:r`, Rating.Good, { now: new Date(NOW) });
+    grade(q.items[0].key, Rating.Good, { now: new Date(NOW) });
     expect(keys(todayQueue('vi', { now: NOW + MIN }))).toEqual([]);
-    expect(keys(todayQueue('vi', { now: NOW + DAY }))).toEqual([`${wid(1)}:vi:l`]);
+    expect(keys(todayQueue('vi', { now: NOW + DAY }))).toEqual([`${wid(1)}:vi:r`]);
   });
 
   it('holds a card whose sibling was graded today', () => {
@@ -114,7 +114,7 @@ describe('listening card birth (§5.6)', () => {
   it('creates one listening card due the next study day when S crosses 7 days', () => {
     seed(`${wid(1)}:vi:r`, { due: NOW, last: NOW - 3 * DAY, S: 3 });
     const { card, born } = grade(`${wid(1)}:vi:r`, Rating.Good, { now: new Date(NOW) });
-    expect(card.stability).toBeGreaterThanOrEqual(7);
+    expect(card.ivl).toBeGreaterThanOrEqual(7);
     expect(born).toBe(true);
     const l = getCard(`${wid(1)}:vi:l`);
     expect(l[3]).toBe(State.New);

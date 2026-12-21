@@ -21,11 +21,13 @@ import {
 } from '../srs/index.js';
 import { bumpUi, cardsOf, getUi, MINUTE, parseKey, setWordFilter } from '../srs/store.js';
 import { configure, fullOrder } from '../srs/context.js';
-import { isMastered, retrievabilityOf } from '../srs/scheduler.js';
+import { isMastered } from '../srs/scheduler.js';
 import { runMigration } from '../srs/migrate.js';
 import { introduce, moreReviewsNote } from '../srs/today.js';
 import { dayKey, dayStart, nextDayStart } from '../srs/day.js';
-import { NEW_PER_DAY_CHOICES } from '../srs/config.js';
+import { upgrade } from '../srs/upgrade.js';
+import { setDayStart } from '../srs/day.js';
+import { deck as deckOptions, NEW_PER_DAY_CHOICES } from '../srs/config.js';
 import { estimateDay, estimateToday } from '../srs/estimate.js';
 import { showLearnUndone } from './ff.js';
 
@@ -279,9 +281,9 @@ function renderLists(){const langs=langsOf(state.target),known=langs.flatMap(lan
 function practiceKeys(lang){const start=dayStart(now()),known=new Set(knownList(lang)),types=listeningOn(lang)&&pickVoice(lang)?['r','l']:['r'],rows=Object.entries(cardsOf(lang))
     .map(([id,arr])=>({wordId:id.slice(0,-2),type:id.slice(-1),arr}))
     .filter(({wordId,type,arr})=>types.includes(type)&&arr[7]>0&&hasReading(wordId,lang)&&!known.has(`${wordId}:${lang}:${type}`))
-    .map(({wordId,type,arr})=>({key:`${wordId}:${lang}:${type}`,last:arr[7]*MINUTE,R:retrievabilityOf(arr,now())}));
+    .map(({wordId,type,arr})=>({key:`${wordId}:${lang}:${type}`,last:arr[7]*MINUTE,due:arr[0]}));
   const today=rows.filter(r=>r.last>=start).sort((a,b)=>a.last-b.last||a.key.localeCompare(b.key));
-  const rest=rows.filter(r=>r.last<start).sort((a,b)=>a.R-b.R||a.key.localeCompare(b.key));
+  const rest=rows.filter(r=>r.last<start).sort((a,b)=>a.due-b.due||a.key.localeCompare(b.key));
   return today.concat(rest).slice(0,PRACTICE_SIZE).map(r=>r.key)}
 
 function startPractice(lang){const keys=practiceKeys(lang);if(!keys.length)return;state.practice={lang,keys};state.screen='practice';showItem(practiceItem())}
@@ -380,7 +382,8 @@ state.targetRaw=S.get('kb_target','vi');
 state.target=TARGETS.includes(state.targetRaw)?state.targetRaw:'vi';
 setWordFilter(id=>model.ALL_WORD_IDS.has(id));
 configure({order:model.SRS_ORDER,has:hasReading,custom:()=>state.custom,hasVoice:lang=>!!pickVoice(lang)});
-runMigration(new Date());
+setDayStart(deckOptions().dayStart);
+if (upgrade(deckOptions())) runMigration(new Date());
 onVoicesChange(voicesChanged);
 state.cur=null;
 state.flipped=false;

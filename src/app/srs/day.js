@@ -1,5 +1,6 @@
 // The study day (docs/STAGE3_SPEC.md §4.3): 04:00 to 04:00 local time. No DOM access.
-export const DAY_START_HOUR = 4;
+export let DAY_START_HOUR = 4;
+export function setDayStart(hour) { DAY_START_HOUR = hour; }
 
 const pad = (n) => String(n).padStart(2, '0');
 

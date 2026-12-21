@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Rating } from 'ts-fsrs';
+import { Rating } from '../../../src/srs/sm2.js';
 import { at, DAY, seed, setup, wid } from './fixture.js';
 import { charLevels, knownKanjiScore, maxCharLevel, viOrder, zhOrder } from '../../../src/app/srs/order.js';
 import { configure, fullOrder } from '../../../src/app/srs/context.js';

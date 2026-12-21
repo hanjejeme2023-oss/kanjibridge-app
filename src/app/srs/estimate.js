@@ -43,7 +43,7 @@ export function ffFirstGraded(lang, now) {
     }
   }
   let value = 0;
-  for (const at of first.values()) if (at > t - 7 * DAY && at <= t) value++;
+  for (const at of first.values()) if (at > t - 7 * DAY && at < t + 1000) value++;
   ffCache.set(lang, { key: cacheKey, value });
   return value;
 }
