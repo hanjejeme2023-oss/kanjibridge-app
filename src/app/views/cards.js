@@ -104,7 +104,7 @@ function settingsHtml(){const langs=state.target==='both'?['zh','vi']:langsOf(st
   const perDay=langs.map(lang=>`${short(lang)}${selectHtml('new',lang,newPerDay('main',lang),[...new Set([...NEW_PER_DAY_CHOICES,newPerDay('main',lang)])].sort((a,b)=>a-b).map(n=>[n,num(n)]),t('cards.new_per_day_label'))}`).join(' ');
   const minutes=langs.reduce((sum,lang)=>sum+estimateDay(lang,newPerDay('main',lang),{now:now()}),0);
   const listen=langs.map(lang=>`${short(lang)}${selectHtml('listen',lang,listeningOn(lang)?'on':'off',[['on',t('cards.listen_on')],['off',t('cards.listen_off')]],t('cards.listen_setting_label',{lang:langName(lang)}))}`).join(' ');
-  return `<span style="${ST.ctl}">${esc(t('cards.new_per_day'))} ${perDay}</span><span style="${ST.ctl}">· ${esc(t('cards.estimate_day',{m:num(minutes)}))}</span><span style="${ST.ctl}">${esc(t('cards.listen_setting'))} ${listen}</span><button class="pill" type="button" id="open-deck" style="font-size:13px;padding:3px 10px">${esc(t('deck.title'))}</button>`}
+  return `<span style="${ST.ctl}">${esc(t('cards.new_per_day'))} ${perDay}</span><span style="${ST.ctl}">· ${esc(t('cards.estimate_day',{m:num(minutes)}))}</span><span style="${ST.ctl}">${esc(t('cards.listen_setting'))} ${listen}</span><button class="pill" type="button" id="open-deck" aria-label="${esc(t('deck.title'))}" style="font-size:13px;padding:3px 10px">${esc(t('deck.open'))}</button>`}
 
 function renderSettings(){const box=$('#srssettings');if(!box)return;
   const focused=document.activeElement&&box.contains(document.activeElement)?[document.activeElement.dataset.srsSet,document.activeElement.dataset.lang]:null;

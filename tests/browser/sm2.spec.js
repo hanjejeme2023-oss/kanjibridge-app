@@ -9,6 +9,7 @@ test('SM-2 buttons, undo, custom steps, validation, persistence and reset on mob
   const save = () => page.locator('#deck-options [type=submit]').click();
   const labels = page.locator('#cardbox .rate small');
   try {
+    await expect(page.locator('#open-deck')).toHaveAccessibleName('復習の設定（Anki と同じ）');
     await page.locator('#flip').click();
     await expect(labels).toHaveText(['1分後','6分後','10分後',/^[345]日後$/]);
     const before = await labels.allTextContents();
