@@ -174,3 +174,53 @@ Style: existing header style, inline styles or existing classes, no new CSS file
 4. Fake backend + browser tests.
 5. Screens.
 6. `docs/STAGE4_OWNER_SETUP.md`, HANDOFF, CHANGELOG, PR from `stage4`.
+
+
+## Appendix A — localStorage inventory (Stage 4, 2026-12-21)
+
+Source audit: all reads/writes in `src/app/`, including dynamic keys in
+`srs/store.js`, reset-only legacy writes in `footer.js`, and the frozen language
+preference. Sizes below describe JSON text (UTF-16 characters), not measurements
+of anyone's browser. `n` = entries, `r` = reviews, `k` = interned card keys.
+The existing storage guard starts at 4,000,000 characters and prunes old logs
+back toward 3,500,000. Sync metadata needs separate quota/error handling.
+
+| Key | Contents / approximate size | Sync | kind | item_id rule |
+|---|---|---|---|---|
+| `kb_fsrs_zh`, `kb_fsrs_vi` | SM-2 arrays, 8–10 numbers; O(n), roughly 80–160 chars/card | yes | `card` | `<wordId>:<lang>:<r/l/f>` (local map key is `<wordId>:<type>`) |
+| `kb_revlog_YYYY-MM` | D85 eight-number rows; O(r), roughly 60–120 chars/review | yes, separate table | `review_logs` | device-generated UUID; resolve row[1] through `kb_revkeys`; reviewed_at = row[0] |
+| `kb_revkeys` | Interned card-key list, O(k), roughly 20 chars/key | derived locally | — | rebuild indices on pull; never copy another device's index |
+| `kb_srs_known` | Already-known card keys, O(n) | yes | `known` | card key, boolean membership |
+| `kb_srs_day` | Study-day key, per-language introduced IDs / extra / base / skipped; ff batches/items/new, O(n/day) | yes | `daily` | study-day string; union new IDs and max counters on same day |
+| `kb_srs_cfg` | Version, per-language limits/listening and D80 deck options, roughly 1–3 KB | yes | `setting` | `srs_cfg` (includes deck options) |
+| `kb_srs_ui` | Device notices: dropped logs / storage guard, small object | device-only | — | — |
+| `kb_srs_meta` | V2 migration marker, small object | device-only | — | — |
+| `kb_sm2_version` | SM-2 migration flag, one number | device-only | — | — |
+| `kb_legacyFsrs` | D86 original language maps, O(n), retained in export/backup | device-only | — | — |
+| `kb_srs_undo` | D78 device snapshots, O(today's actions) | device-only | — | — |
+| `kb_custom` | Reading-added word IDs, O(n) | yes | `custom` | word ID, boolean membership |
+| `kb_unknown` | Unknown word IDs, O(n) | yes | `unknown` | word ID, boolean membership |
+| `kb_read` | Read passage IDs, O(n) | yes | `read` | passage ID, boolean membership |
+| `kb_rules` | Rule → learned characters, O(n) | yes | `rule` | rule ID |
+| `kb_ruletest` | Rule → per-language test result, O(n) | yes | `rule_test` | rule ID |
+| `kb_glyphquiz` | Glyph → per-language test result, O(n) | yes | `glyph_quiz` | glyph ID |
+| `kb_ffcard` | False-friend Learn miss / ok counts, O(n) | yes | `ff` | false-friend ID |
+| `kb_glyph` | Legacy glyph progress; now reset-only, O(n) | yes (preserve old progress) | `glyph_legacy` | glyph ID |
+| `kb_srs` | Legacy v2 cards; migration input / reset-only, O(n) | device-only | — | current migrated SM-2 cards sync instead |
+| `kb_newtoday` | Legacy v2 calendar date / introduced IDs; migration input / reset-only, O(n/day) | device-only | — | current `kb_srs_day` syncs instead |
+| `kb_target` | Target language (`zh` / `vi` / `both`), under 10 chars | yes | `setting` | `target` |
+| `kb_mute` | Audio muted, boolean | yes | `setting` | `mute` |
+| `kb_auto` | Auto-play answer, boolean | yes | `setting` | `auto` |
+| `kb_ex_open` | Rule examples expanded, boolean | yes | `setting` | `ex_open` |
+| `kb_pairs_dir` | Sound pairs direction, short string | yes | `setting` | `pairs_dir` |
+| `kb_lang` | Frozen legacy UI preference; ignored under D71, no current writer | device-only | — | — |
+| Sound pairs round | Memory only, never localStorage | no | — | — |
+
+Stage 4 adds device-only `kb_sync_state` (owner / previous owner, per-table
+cursors, baseline, durable outbox, UUID-to-local-log mapping, last sync and
+replacement journal). Supabase persists its session under its library-managed
+`sb-*-auth-token` key (device-only). Neither enters the sync inventory.
+
+Implementation choice (invisible): normalized membership rows avoid replacing
+unrelated word/passages when only one item changes. The daily record is one row
+per study day; only the current day is materialized back into `kb_srs_day`.
