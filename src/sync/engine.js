@@ -234,15 +234,25 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       switched: !!(state.owner || state.previousOwner) && (state.owner || state.previousOwner) !== user.id });
     if (action === 'choose') emit({ state: 'choice', choice: {
       local: summary(items, logs), server: summary(remote.items, remote.logs) } });
-    else await choose(action === 'empty' ? 'local' : action);
+    else await choose(action === 'empty' ? 'local' : action, { automatic: true });
   }
-  async function choose(direction) {
+  async function choose(direction, { automatic = false } = {}) {
     if (!user || !member || stopped || !['local', 'server'].includes(direction)) return;
     if (running) await running;
     active = false; const version = epoch;
     try {
       // Refresh both sides at the moment of the explicit choice; cancellation never writes remotely.
       const remote = await fetchRows(true); guard(version);
+      if (automatic) {
+        const items = local.items(), logs = local.logs();
+        const action = firstAction({ local:hasData(items,logs), remote:hasData(remote.items,remote.logs),
+          switched:!!(state.owner || state.previousOwner) && (state.owner || state.previousOwner) !== user.id });
+        if (action === 'choose') {
+          emit({ state:'choice', choice:{ local:summary(items,logs), server:summary(remote.items,remote.logs) } });
+          return;
+        }
+        direction = action === 'empty' ? 'local' : action;
+      }
       const uid = user.id, previousOwner = state.owner || state.previousOwner;
       const items = direction === 'local' ? local.items() : remote.items;
       const logs = direction === 'local' ? local.logs() : remote.logs;

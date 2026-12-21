@@ -221,3 +221,15 @@ it('malformed device-only bookkeeping never stops signed-out study', async () =>
     expect(a.engine.status().lastSync).toBeNull();
   }
 });
+
+it('a first-sign-in race asks instead of replacing data that arrived after the empty-server check', async () => {
+  const s=fakeServer();await make(s,{kb_read:['arrived-from-another-device']});
+  const storage=memory({kb_custom:['local']}),local=createLocal(storage),backend=s.client('a');
+  const original=backend.pullItems.bind(backend);let first=true;
+  backend.pullItems=async(...args)=>{if(first){first=false;return [];}return original(...args);};
+  const engine=createEngine({backend,local});devices.push({engine});await engine.start();
+  expect(engine.status().state).toBe('choice');
+  expect(s.rows().items.some(r=>r.kind==='read'&&!r.deleted)).toBe(true);
+  expect(s.rows().items.some(r=>r.kind==='custom'&&!r.deleted)).toBe(false);
+  expect(storage.get('kb_custom')).toEqual(['local']);
+});
