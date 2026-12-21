@@ -9,6 +9,8 @@ One entry per session, newest first. Each entry gives the date, the author and w
 - Remove absolute home paths from the reference spec and extend the public-repository guard to every tracked text file, including Markdown and the guard itself. The reference is the gift-edition repository (sibling folder ../kanjibridge-vi-prep).
 - Add archive, format, settings, rollback, retry and replay unit coverage and browser fixtures. Refresh old scheduler fixtures to explicit SM-2 format. Validation results are recorded in HANDOFF and PR #6.
 
+- CI follow-up: narrow the Reset test to the live language card keys and explicitly keep both format/completion flags. The initial CI caught the older broad prefix assertion; all other 131 browser cases passed. The 7-case gate browser spec passes locally after the assertion update.
+
 ## 2026-12-21 — Codex — Stage 3.3
 
 - Replaced FSRS with Anki v3 SM-2. The learner still picks one of four buttons. Added Japanese deck options, reset and a tag-only leech badge and count (D79–D82).

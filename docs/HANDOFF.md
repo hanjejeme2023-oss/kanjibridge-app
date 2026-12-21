@@ -14,6 +14,8 @@ Stage 3.2 merged in PR #5 (`f1a1304`). Stage 3.3 is on `stage3-3` in [PR #6](htt
 - Invisible builder choices: raw verified storage transaction with rollback; a separate D87 completion flag keeps the existing SM-2 version compatible; browser scheduler fixtures declare the SM-2 version explicitly; live-log guard excludes the archive. No new dependency or CI job.
 - Local validation: 348 unit checks passed (28 files); build and 5 build checks passed. Six related browser specs: 74 passed, 16 D71 skips; final focused rerun (SM-2, language resolution and parity): 17 passed, including 4 already counted SM-2 cases (87 unique passed browser cases in total). Ports 4401/4402, one worker. No full local `npm test`. CI for the pushed fix must be checked with `gh pr checks 6`; the next gate verifies the final commit.
 
+- First CI for `e1b517a`: unit/build passed; browser 131 passed, 67 skipped, 1 failure. The old Reset assertion matched every `kb_fsrs_` prefix and misclassified `kb_fsrs_archive_version` as card data. The follow-up test names the two live language keys precisely and asserts both version/completion flags survive Reset. No application code changed in this follow-up. Local `gate.spec.js`: 7 passed; 348 unit and 5 build checks passed again (94 unique local browser cases passed across this assignment, plus 16 D71 skips). The next CI run must pass before the fresh independent gate.
+
 ### Stage 3.3 build notes
 
 - `src/srs/sm2.js` ports the X7 scheduler and deterministic seed. Grading is manual. D85 counts early reviews as type 1. Japanese buttons round 330 seconds to six minutes. Learning delays include fuzz, so the actual due time may be later.
