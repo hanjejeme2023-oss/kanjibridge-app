@@ -55,6 +55,8 @@ describe('production build', () => {
     const buffers = files.map(file => readFileSync(file));
     const script = Buffer.concat(buffers);
     const source = script.toString('utf8');
+    expect(source).not.toContain('__KB_SYNC_TEST__');
+    expect(source).not.toContain('__KB_BACKEND_CALL__');
     for (const messages of Object.values(readLocales())) {
       expect(source).toContain(messages['meta.native_name']);
     }

@@ -20,6 +20,12 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
+      command: `npm run build:sync-test && npx vite preview --outDir test-results/sync-dist --host 127.0.0.1 --port ${Number(process.env.KB_SYNC_TEST_PORT || 4412)} --strictPort`,
+      url: `http://127.0.0.1:${Number(process.env.KB_SYNC_TEST_PORT || 4412)}/app/`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
       command: previewCommand,
       url: `http://127.0.0.1:${PREVIEW_PORT}/`,
       reuseExistingServer: !process.env.CI,

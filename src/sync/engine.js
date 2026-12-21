@@ -11,9 +11,9 @@ const itemSlot = row => `i:${itemKey(row)}`;
 const summary = (items, logs) => ({ cards: items.filter(r => r.kind === 'card' && !r.deleted).length,
   lastReview: logs.filter(r => !r.deleted && r.payload[2] > 0).map(r => r.reviewed_at).sort().at(-1) ?? null });
 export function hasData(items, logs) {
-  // An auto-created empty daily record is not learner data. Explicit preferences are data.
+  // Showing the initial card automatically introduces its ID. That alone is not a first-sign-in conflict.
   return logs.some(r => !r.deleted) || items.some(r => !r.deleted && (r.kind === 'daily'
-    ? ['zh','vi'].some(l => r.value?.[l]?.new?.length || r.value?.[l]?.skipped?.length || r.value?.[l]?.extra) ||
+    ? ['zh','vi'].some(l => r.value?.[l]?.skipped?.length || r.value?.[l]?.extra) ||
       r.value?.ff?.batches || r.value?.ff?.items?.length || r.value?.ff?.new?.length
     : true));
 }

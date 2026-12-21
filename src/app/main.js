@@ -11,6 +11,8 @@ import { initRead } from './views/read.js';
 import { initGlyph } from './views/glyph.js';
 import { initKeyboard } from './keyboard.js';
 import { initAbout, initReset } from './footer.js';
+import { initSync } from '../sync/index.js';
+import { refreshSyncedState } from './sync-state.js';
 import { initOwner } from './owner/panel.js';
 
 import { applyStatic } from '../i18n/static.js';
@@ -33,6 +35,7 @@ async function start() {
   initReset();
   render();
   initOwner();
+  await initSync({ onData: refreshSyncedState });
 }
 
 start();
