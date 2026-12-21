@@ -2,6 +2,11 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-21 — Codex — Stage 3.3 re-gate R1
+
+- Detect unversioned FSRS-era study values by key existence, including corrupt JSON, empty cards and practice-only progress. Archive exact raw strings and verify before resetting or setting completion flags (D87).
+- Preserve fresh-store, v2-only migration, versioned SM-2, settings and failure/retry behavior. Add unit regressions for gate inputs A/B/C, fresh stores and each study key, plus a browser regression covering raw archive preservation through grading and reload without duplicate reviews. The requested regressions failed on the old code; validation results are in HANDOFF.
+
 ## 2026-12-21 — Codex — Stage 3.3 post-gate fixes
 
 - D87 replaces FSRS conversion with verified device-only archive and empty SM-2 restart. Preserve all settings, existing SM-2 progress and live storage key names. Roll back failed updates and block grading/undo until reload succeeds, with the approved Japanese message.

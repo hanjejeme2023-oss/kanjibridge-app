@@ -67,12 +67,73 @@ it('archives only the legacy copy in an already converted SM-2 store', () => {
   for (const key of Object.keys(old).filter(k=>k!=='kb_legacyFsrs')) expect(s.getItem(key)).toBe(before[key]);
 });
 
-it('initializes empty storage without an archive and retains the v2-only migration input', () => {
-  seed({kb_srs:{a:{box:3,due:1}},...settings});
+it('initializes a truly fresh store without an archive and preserves settings', () => {
+  seed(settings);
+  const before = snapshot();
   expect(upgrade()).toBe(true);
+  expect(snapshot()).toEqual({...before,kb_sm2_version:'1',[ARCHIVE_VERSION_KEY]:'1'});
+  expect(s.getItem(ARCHIVE_KEY)).toBeNull();
+});
+
+it('retains the v2-only migration input and its practice progress', () => {
+  seed({kb_srs:{a:{box:3,due:1}},kb_newtoday:{ids:['a']},kb_rules:{k:['国']},...settings});
+  const before = snapshot();
+  expect(upgrade()).toBe(true);
+  expect(snapshot()).toEqual({...before,kb_sm2_version:'1',[ARCHIVE_VERSION_KEY]:'1'});
   expect(s.getItem(ARCHIVE_KEY)).toBeNull();
   expect(s.json('kb_srs')).toEqual({a:{box:3,due:1}});
 });
+
+const partialStores = {
+  'A: corrupt card JSON': {kb_fsrs_vi:'{broken',kb_ffcard:'{"old":{"ok":2}}',kb_read:'["old"]'},
+  'B: empty cards with practice progress': {kb_fsrs_vi:'{}',kb_ffcard:'{"a":{"ok":2}}'},
+  'C: practice progress only': {kb_ffcard:'{"old":{"ok":2}}',kb_read:'["old"]'},
+  'v2 source with corrupt later cards': {kb_srs:'{"a":{"box":3,"due":1}}',kb_fsrs_vi:'{broken'},
+};
+for (const [name, values] of Object.entries(partialStores)) {
+  it(`archives partial FSRS store ${name} raw before reset and completion`, () => {
+    seed(settings);
+    for (const [key, value] of Object.entries(values)) s.setItem(key,value);
+    const before = snapshot(), get = s.getItem.bind(s), set = s.setItem.bind(s), remove = s.removeItem.bind(s);
+    let verified = false;
+    s.getItem = key => {
+      const raw = get(key);
+      if (key === ARCHIVE_KEY && raw !== null) {
+        expect(JSON.parse(raw).values).toEqual(values);
+        verified = true;
+      }
+      return raw;
+    };
+    s.removeItem = key => { expect(verified).toBe(true); remove(key); };
+    s.setItem = (key,value) => {
+      if ([ARCHIVE_VERSION_KEY,'kb_sm2_version'].includes(key)) expect(verified).toBe(true);
+      set(key,value);
+    };
+    expect(upgrade()).toBe(true);
+    expect(s.json(ARCHIVE_KEY).values).toEqual(values);
+    for (const key of Object.keys(values)) expect(get(key),key).toBeNull();
+    for (const key of Object.keys(settings)) expect(get(key),key).toBe(before[key]);
+    expect(s.json('kb_sm2_version')).toBe(1);
+    expect(s.json(ARCHIVE_VERSION_KEY)).toBe(1);
+    grade('a:vi:r',3,{now:Date.UTC(2026,11,21)});
+    const after = snapshot();
+    expect(upgrade()).toBe(true);
+    expect(snapshot()).toEqual(after);
+    expect(s.json(ARCHIVE_KEY).values).toEqual(values);
+  });
+}
+
+for (const key of Object.keys(old).filter(key => key !== 'kb_srs')) {
+  it(`detects ${key} by existence alone, regardless of its raw content`, () => {
+    for (const raw of ['', '{}', '[]', 'null', '0', '{broken']) {
+      s.clear();
+      s.setItem(key,raw);
+      expect(upgrade()).toBe(true);
+      expect(s.json(ARCHIVE_KEY).values).toEqual({[key]:raw});
+      expect(s.getItem(key)).toBeNull();
+    }
+  });
+}
 
 for (const key of [ARCHIVE_KEY,'kb_sm2_version',ARCHIVE_VERSION_KEY]) {
   it(`rolls back failed write ${key}, blocks grading/undo, and retries next load`, () => {

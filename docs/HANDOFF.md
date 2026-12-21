@@ -4,6 +4,13 @@
 
 Stage 3.2 merged in PR #5 (`f1a1304`). Stage 3.3 is on `stage3-3` in [PR #6](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/6). Read D79–D87 and `STAGE3_3_SPEC.md` before the gate. D71 still freezes English and Korean. Stage 4 is being built in a separate checkout stacked on stage3-3; it must be rebased on the fixed branch after the fresh gate.
 
+### Stage 3.3 re-gate R1 fix (Codex, 2026-12-21)
+
+- Unversioned partial stores are detected by the presence of any archive-list key, independent of JSON parsing or content. Corrupt cards, empty cards and practice-only stores are archived as exact raw strings before reset. The existing verified transaction still reads back the archive before deleting live values or setting either completion flag. Fresh stores create no archive; versioned SM-2, settings, the D87 failure message and stop/retry path remain unchanged. No migration for preview stores already marked complete.
+- Invisible builder choice: keep the v2-only exception when `kb_srs` exists and every study key belongs to the v2 key set; any later SRS key, even corrupt or empty, requires archiving the whole old study store. Key existence is the only evidence used for this distinction.
+- Regression evidence on the old application code: A/B/C unit cases failed (3 failed, 32 passed), and the new A browser case failed because `kb_archive_fsrs` was absent. The fresh/settings-only and v2-only unit cases passed. Added per-key checks for empty string, empty object/list, JSON null/number and malformed JSON; also a mixed v2/corrupt-card case. The A browser case checks raw archive text after grading and reload and exactly one saved review.
+- Local validation: 372 unit checks passed (28 files); build and 5 build checks passed. `upgrade`, `cards`, `sm2`, `undo` and the additional `odd-storage` browser specs: 56 passed, 10 existing D71 skips, no failures (1.7 minutes). No full local `npm test`; ports 4401/4402, one worker; Playwright closed its servers and browsers. PR #6 runs the full CI suite; verify the final commit with `gh pr checks 6` before re-gate #2. Gate report and Stage 4 checkout were not edited.
+
 ### Stage 3.3 post-gate fixes (Codex, 2026-12-21; D87)
 
 - D87 supersedes D86 and the conversion notes below: FSRS-era values are archived and reset, with no FSRS-to-SM-2 conversion. The previous gate report remains historical FAIL until a fresh independent gate.
@@ -529,4 +536,4 @@ Still open from Stage 3 (no record here that they are done):
 5. **Claude:** Stage 3 §14 item 13 (production equals a local build of the merge commit `95c640f`; CI and "Cloudflare Pages" green).
 6. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
-Next: a fresh session re-runs the Stage 3.3 gate; then Stage 4 is rebased on the fixed stage3-3
+Next: fresh-session re-gate #2 — independently verify Stage 3.3 R1; then rebase Stage 4 on the fixed stage3-3
