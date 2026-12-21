@@ -2,6 +2,12 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-21 — Codex — Stage 3.3
+
+- Replaced FSRS with Anki v3 SM-2. The learner still picks one of four buttons. Added Japanese deck options, reset and a tag-only leech badge and count (D79–D82).
+- Ordered reviews by due date with shuffled ties. Listening starts at a seven-day interval and mastery at 21 days. Fuzz repeats for the same card and review count (D83–D84).
+- Backed up old cards, converted the log, replayed grades and cleared incompatible undo history once (D85–D86). Updated the owner export, tests and Stage 4 spec v2.
+
 ## 2026-12-21 — Codex — Stage 3.2
 
 - Added agent instructions and the Claude Code import, brief v2, the Stage 4 spec and D70–D78.

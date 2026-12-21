@@ -2,12 +2,19 @@
 
 ## Where we are (2026-12-21)
 
-Stage 3.1 merged in PR #4 (`84ac685`). Stage 3.2 on `stage3-2` is ready for owner preview. Read `AGENTS.md`, brief v2 and D70–D78 first. Earlier stage instructions below are historical. Stage 4 is specified only.
+Stage 3.2 merged in PR #5 (`f1a1304`). Stage 3.3 is on `stage3-3` in [PR #6](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/6). Read D79–D86 and `STAGE3_3_SPEC.md` before the gate. D71 still freezes English and Korean. Stage 4 waits for the owner merge.
 
-- D71 applies to the overview and learner UI. The developer panel and attribution text are unchanged.
-- Existing overview bookmarks at `/ja/` and `/ko/` serve the same Japanese HTML as `/`. The app leaves stored preferences and query strings untouched.
-- Japanese keys may grow. English and Korean still match the approved tables exactly. Language-switch and non-Japanese browser cases remain skipped with D71 reasons.
-- Local checks use one Playwright worker on 4401/4402. CI runs the full suite.
+### Stage 3.3 build notes
+
+- `src/srs/sm2.js` ports the X7 scheduler and deterministic seed. Grading is manual. D85 counts early reviews as type 1. Japanese buttons round 330 seconds to six minutes. Learning delays include fuzz, so the actual due time may be later.
+- `grade`, `preview` and `memory` remain in `src/app/srs/index.js`. Removed `retrievability`, `stability`, `parameters` and retention helpers. Use `memory(key).ivl` (days), `.ease` (permille) and `deck()` in config.js.
+- Kept the language keys `kb_fsrs_zh` and `kb_fsrs_vi` for compatibility. With `kb_sm2_version = 1`, values are [due minutes, interval days, ease permille, state, reps, lapses, remaining steps, last minutes, born?, leech?]. Minutes can be fractional.
+- `kb_legacyFsrs` preserves old language objects and is in the JSON log export. Replay orders grades by time. Cards without retained grades keep dates and counts, with interval estimated from dates and initial ease from the deck. Grade 0 denotes a v2 import.
+- UTC monthly logs store [id in ms, kb_revkeys index, rating, duration in ms, interval, last interval, ease, type]. Negative intervals are seconds. Stage 4 must resolve the local key index for card_key and supply its own UUID log_id.
+- Same-date ties use the card key and study day for a stable shuffle. The deck lives in `kb_srs_cfg.deck`. The existing language limits stay in `newPerDay.main`. D81 fixes the action to tagging only. The lists have no filters, so Settings shows the count.
+- Local checks through 6446ada: 319 unit checks, build and 5 build checks passed. Playwright on 4401/4402, one worker, cards, undo, nav-owner, odd-storage and sm2: 59 passed, 16 skipped under D71. Five focused cases passed again after the boundary changes. Full suite on GitHub only.
+- First CI on 6446ada: one Linux-only layout failure (three settings rows at 390 px). ce0b454 shortens the toolbar button while retaining the full dialog heading and accessible name. Same layout assertions, 6 local browser checks passed, 2 skipped under D71. All 319 unit and 5 build checks passed again. Check PR #6 for the current CI result.
+- Gate focus: replay and backup, undo across day changes, Japanese labels at phone width, tag-only leeches, and preview intervals. The owner checks the preview and merges.
 
 Read `PROMPT.md` first, then this file. Do **one** assignment for your role. Then:
 
@@ -510,4 +517,4 @@ Still open from Stage 3 (no record here that they are done):
 5. **Claude:** Stage 3 §14 item 13 (production equals a local build of the merge commit `95c640f`; CI and "Cloudflare Pages" green).
 6. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
-Next: owner checks the stage3-2 preview and merges; then Codex starts Stage 4 per docs/STAGE4_SPEC.md (branch stage4 from main).
+Next: Claude Code runs the Stage 3.3 gate; then owner checks the preview and merges; then Codex starts Stage 4 per docs/STAGE4_SPEC.md v2
