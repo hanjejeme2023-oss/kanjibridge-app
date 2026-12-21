@@ -84,7 +84,7 @@ async function selectorPath(page, normalise) {
       if (current.classList.length) part += `.${[...current.classList].join('.')}`;
       if (current.parentElement) {
         const siblings = [...current.parentElement.children]
-          .filter(sibling => !normalise || (sibling.id !== 'pairsmode' && sibling.id !== 'pairsbox')); // Stage 3.1 N13: as if the Rules | Sound pairs elements were removed.
+          .filter(sibling => !normalise || !['pairsmode','pairsbox','sync-controls','sync-choice','sync-signout','sync-notice'].includes(sibling.id)); // Stage 3.1 N13: as if the Rules | Sound pairs elements were removed.
         part += `:nth-child(${siblings.indexOf(current) + 1})`;
       }
       parts.unshift(part);
@@ -133,7 +133,7 @@ async function withCaptureSetup(pages, name, capture) {
     const nav = document.querySelector('#nav');
     const rect = element => element?.getBoundingClientRect().toJSON() ?? null;
     return {
-      header: [...document.querySelector('header').querySelectorAll('*')].map(rect),
+      header: [...document.querySelector('header').querySelectorAll('*')].filter(el=>!el.closest('#sync-controls')).map(rect),
       nav: rect(nav), selected: rect(nav.querySelector('button.on')),
       scrollLeft: nav.scrollLeft, scrollWidth: nav.scrollWidth, clientWidth: nav.clientWidth,
       viewport: innerWidth,
@@ -204,7 +204,7 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       const logo = clone.querySelector('.bar > a.logo');
       if (logo) { const div = document.createElement('div'); div.className = 'logo'; div.append(...logo.childNodes); logo.replaceWith(div); }
       // N13: the Rules | Sound pairs switch and the Sound pairs box (Stage 3.1) do not exist in app v2.
-      clone.querySelectorAll('#pairsmode, #pairsbox').forEach(element => element.remove());
+      clone.querySelectorAll('#pairsmode, #pairsbox, #sync-controls, #sync-choice, #sync-signout, #sync-notice').forEach(element => element.remove());
       // N4: Japanese has no content notice, including in the live page.
       if (document.querySelector('.content-note')) throw new Error('N4: Japanese content notice must not exist');
     }
@@ -248,7 +248,7 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
     const logoStyleIndices = [];
     if (styles) {
       const elements = [
-        ...document.querySelectorAll('header *'),
+        ...[...document.querySelectorAll('header *')].filter(el=>!normalise||!el.closest('#sync-controls')),
         ...[...document.querySelectorAll('main *')].filter((element) => !element.closest('#v-cards') && !(normalise && element.closest('#pairsmode, #pairsbox'))).slice(0, 400),
         ...document.querySelectorAll('footer *'),
       ];
@@ -374,7 +374,15 @@ export async function createParity(browser, options = {}) {
     // steps click and hover), so that its 62px never moves the clicked controls away from the pointer. Same effect as app v2.
     if (index === 1) {
       await context.addInitScript(() => {
-        const hide = () => { const bar = document.querySelector('#pairsmode'); if (bar && bar.style.display !== 'none') bar.style.display = 'none'; };
+        const hide = () => {
+          const bar = document.querySelector('#pairsmode'); if (bar && bar.style.display !== 'none') bar.style.display = 'none';
+          // D75: remove only Stage 4 controls and their two-row mobile header layout from v2 comparison.
+          const sync=document.querySelector('#sync-controls');
+          if(sync){
+            if(sync.style.display!=='none')sync.style.display='none';
+            for(const el of document.querySelectorAll('header .bar, #nav, header .logo'))if(el.hasAttribute('style'))el.removeAttribute('style');
+          }
+        };
         new MutationObserver(hide).observe(document, { childList: true, subtree: true });
         document.addEventListener('DOMContentLoaded', hide);
       });

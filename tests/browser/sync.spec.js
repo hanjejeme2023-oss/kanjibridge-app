@@ -79,3 +79,73 @@ test('case 7: signed-out reviews and undo work without sync bookkeeping',async({
   await a.page.locator('#undo-cards').click(); expect(await reviewRows(a)).toHaveLength(0);
   expect(await a.value('kb_sync_state')).toBeNull(); expect(server.rows().logs).toHaveLength(0);
 });
+
+
+test('screens: Google entry, account menu, retry, sign-out confirmation and data preservation',async({browser},testInfo)=>{
+  const server=fakeServer(), a=await open(browser,server,{user:null,width:375});
+  await expect(a.page.getByRole('button',{name:'ログイン',exact:true})).toBeVisible();
+  await a.page.locator('#nav [data-v="read"]').click();
+  await a.page.locator('#sync-login').click();
+  await expect.poll(async()=>(await a.status()).state).not.toBe('signed-out'); await a.sync();
+  await expect(a.page.locator('#sync-status')).toHaveText('同期済み');
+  await a.page.locator('#sync-account').click();
+  await expect(a.page.locator('#sync-menu')).toContainText('a@example.test');
+  await expect(a.page.locator('#sync-menu')).toContainText('最後の同期：');
+  await a.page.locator('#sync-now').click(); await a.sync();
+  await expect(a.page.locator('#sync-menu')).toBeHidden();
+  a.backend.fail=true; await a.page.locator('#sync-status').click();
+  await expect(a.page.locator('#sync-status')).toHaveText('同期できませんでした');
+  a.backend.fail=false; await a.page.locator('#sync-status').click();
+  await expect(a.page.locator('#sync-status')).toHaveText('同期済み');
+  await a.page.locator('#sync-account').click(); await a.page.locator('#sync-logout').click();
+  await expect(a.page.locator('#sync-signout')).toHaveText(/ログアウトしますか？この端末の記録はそのまま残ります。/);
+  await a.page.locator('#sync-cancel-logout').click(); await expect(a.page.locator('#sync-account')).toBeVisible();
+  const before=await a.value('kb_read');
+  await a.page.locator('#sync-account').click(); await a.page.locator('#sync-logout').click(); await a.page.locator('#sync-confirm-logout').click();
+  await expect(a.page.locator('#sync-login')).toBeVisible(); expect(await a.value('kb_read')).toEqual(before);
+  await a.page.screenshot({path:testInfo.outputPath('signed-out-375.png')});
+});
+test('screens: first-sign-in summaries, cancel and reopening, then server choice',async({browser},testInfo)=>{
+  const server=fakeServer(), a=await open(browser,server); await grade(a.page); await a.sync();
+  const b=await open(browser,server,{storage:{kb_custom:[model.SRS_ORDER.vi[3]]},width:375});
+  const choice=b.page.locator('#sync-choice'); await expect(choice).toBeVisible();
+  await expect(choice).toContainText('どちらの記録を使いますか？');
+  await expect(choice).toContainText('サーバー：カード 1 枚'); await expect(choice).toContainText('この端末：カード 0 枚');
+  expect(await choice.evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true);
+  await b.page.screenshot({path:testInfo.outputPath('choice-375.png')});
+  await b.page.locator('#sync-cancel-choice').click(); await expect(choice).toBeHidden();
+  await expect(b.page.locator('#sync-status')).toHaveText('同期する記録を選ぶ');
+  await b.page.locator('#sync-status').click(); await expect(choice).toBeVisible();
+  await b.page.keyboard.press('Escape'); await expect(choice).toBeHidden();
+  await b.page.locator('#sync-account').click(); await b.page.locator('#sync-now').click();
+  await expect(choice).toBeVisible(); await b.page.locator('#sync-use-server').click(); await expect(choice).toBeHidden();
+  expect(await reviewRows(b)).toHaveLength(1);
+});
+test('screens: mobile and desktop header, offline pending notice, menu and every selected tab fit',async({browser},testInfo)=>{
+  const server=fakeServer(), a=await open(browser,server,{width:375});
+  await a.context.setOffline(true); await grade(a.page);
+  await expect(a.page.locator('#sync-status')).toHaveText('オフライン（あとで同期します）');
+  for(const width of [375,390,768,1280]){
+    await a.page.setViewportSize({width,height:800});
+    for(const view of ['cards','rules','ff','read','glyph']){
+      await a.page.locator(`#nav [data-v="${view}"]`).click();
+      const layout=await a.page.evaluate(()=>{
+        const nav=document.querySelector('#nav').getBoundingClientRect(),button=document.querySelector('#nav .on').getBoundingClientRect();
+        return {overflow:document.documentElement.scrollWidth-innerWidth,left:button.left-nav.left,right:nav.right-button.right};
+      });
+      expect(layout.overflow).toBeLessThanOrEqual(0); expect(layout.left).toBeGreaterThanOrEqual(-1);expect(layout.right).toBeGreaterThanOrEqual(-1);
+    }
+    await a.page.locator('#sync-account').click(); const menu=await a.page.locator('#sync-menu').boundingBox();
+    expect(menu.x).toBeGreaterThanOrEqual(0); expect(menu.x+menu.width).toBeLessThanOrEqual(width);
+    await a.page.screenshot({path:testInfo.outputPath(`offline-menu-${width}.png`)}); await a.page.keyboard.press('Escape');
+  }
+});
+test('screens: not-a-member notice and OAuth return view',async({browser},testInfo)=>{
+  const server=fakeServer();server.members.delete('b');
+  const app=await open(browser,server,{user:'b',query:'?sync_view=glyph'});
+  await expect(app.page.locator('#v-glyph')).toBeVisible(); expect(app.page.url()).not.toContain('sync_view');
+  await expect(app.page.locator('#sync-notice')).toContainText('今は、招待した人だけが同期を使えます。このまま、この端末で勉強できます。');
+  await app.page.screenshot({path:testInfo.outputPath('not-member-390.png')});
+  await app.page.locator('#sync-notice-logout').click(); await app.page.locator('#sync-confirm-logout').click();
+  await expect(app.page.locator('#sync-notice')).toBeHidden();await expect(app.page.locator('#sync-login')).toBeVisible();
+});

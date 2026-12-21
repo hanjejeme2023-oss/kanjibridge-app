@@ -149,3 +149,5 @@ Also for the owner (wording, not proposals): the rows marked ★ in `docs/STAGE2
 - Migration and sync share `src/srs/replay.js`; server pulls use inclusive timestamp cursors and keyset pagination in pages of 500.
 - The durable local replacement journal and outbox are acknowledged by revision, so a newer local edit cannot be removed by an older network response.
 - Storage-guard pruning is distinguished from learner undo; pruning never emits a server tombstone.
+- D75 parity test method: hide only the Stage 4 account controls and dialogs, restore the pre-Stage-4 header inline layout, and exclude those new subtrees from v2 markup/style comparisons; dedicated tests check the live header at phone width.
+- The automatic introduction of the first ungraded card alone does not trigger D76; explicit settings and all learner progress still do.

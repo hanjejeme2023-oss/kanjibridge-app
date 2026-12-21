@@ -67,7 +67,7 @@ export function createLocal(storage = S, now = Date.now) {
     const indices = storage.get('kb_revkeys', []), rows = storage.get(key, []);
     return (Array.isArray(rows) ? rows : []).flatMap(row => {
       const card_key = indices?.[row?.[1]];
-      return Array.isArray(row) && row.length === 8 && row.every(Number.isInteger) && parseKey(card_key)
+      return Array.isArray(row) && row.length === 8 && row.every(Number.isInteger) && Number.isFinite(new Date(row[0]).getTime()) && parseKey(card_key)
         ? [{ card_key, payload: row, reviewed_at: new Date(row[0]).toISOString(),
           local: { key, row }, deleted: false }] : [];
     });

@@ -1,5 +1,8 @@
 // Local-first state machine. All network I/O goes through the injected backend.
-import { equal, itemKey, firstAction, mergeLog, mergeDaily, logHeads, rebuildCard, cursorAfter } from './merge.js';
+import { equal, itemKey, firstAction, mergeLog, mergeDaily, logHeads, rebuildCardResult, cursorAfter } from './merge.js';
+import { newCard } from '../srs/sm2.js';
+import { toArray } from '../app/srs/store.js';
+import { nextDayStart } from '../app/srs/day.js';
 import { syncedKey, logKey, fingerprint } from './local.js';
 
 export const STATE_KEY = 'kb_sync_state';
@@ -129,9 +132,17 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     if (settings.length) local.apply(settings, null);
     if (!replace) for (const row of Object.values(state.items)) if (row.kind === 'card' &&
       (conflicted.has(row.item_id) || !equal(row.heads ?? [], logHeads(state.logs, row.item_id)))) {
-      const value = rebuildCard(row.item_id, state.logs, options(), !!row.value?.[8], listening(row.item_id.split(':')[1]));
+      const { value, birthAt } = rebuildCardResult(row.item_id, state.logs, options(), !!row.value?.[8], listening(row.item_id.split(':')[1]));
       const next = { ...row, value: value ?? row.value, deleted: value === null, heads: logHeads(state.logs, row.item_id) };
       queueItem(next); apply.set(itemKey(next), next);
+      // A merged history can cross D83's birth threshold even if neither offline branch did.
+      const listenKey = row.item_id.slice(0,-1)+'l';
+      if (row.item_id.endsWith(':r') && !row.value?.[8] && value?.[8] && birthAt !== null &&
+        (!state.items[itemKey({kind:'card',item_id:listenKey})] || state.items[itemKey({kind:'card',item_id:listenKey})].deleted)) {
+        const born = { kind:'card', item_id:listenKey, value:toArray(newCard(nextDayStart(birthAt,options().dayStart))),
+          heads:logHeads(state.logs,listenKey), deleted:false, updated_at:null };
+        queueItem(born); apply.set(itemKey(born),born);
+      }
     }
     // Daily maxima also apply when a remote-only row replaces a previously synced daily snapshot.
     for (const incoming of remote.items.filter(r => r.kind === 'daily' && !r.deleted)) {

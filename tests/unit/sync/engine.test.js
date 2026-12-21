@@ -174,3 +174,22 @@ it('pruning is refused if its durable mapping cannot be stored', async () => {
   expect(a.storage.remove('kb_revlog_2026-09',{prune:true})).toBe(false);
   expect(a.local.logs()).toHaveLength(1);
 });
+
+it('simultaneous pushes converge even when a stale card response arrives last', async () => {
+  const s=fakeServer(), a=await make(s), b=await make(s); review(a);review(b,undefined,4);
+  let entered,release,first=true;const ready=new Promise(r=>entered=r),blocked=new Promise(r=>release=r);
+  s.beforePushItems=async()=>{if(first){first=false;entered();await blocked;}};
+  const pending=a.engine.syncNow();await ready;await b.engine.syncNow();release();await pending;
+  await a.engine.syncNow();await b.engine.syncNow();
+  expect(logs(a)).toHaveLength(2);expect(card(a)).toEqual(card(b));expect(card(a)[4]).toBe(2);
+});
+it('a conflict that first reaches seven days creates its listening card once', async () => {
+  const s=fakeServer(), a=await make(s), b=await make(s); const start=Date.UTC(2026,11,21,3);
+  // Both branches graduate at 4 days individually; together the second Easy exceeds 7 days.
+  review(a,undefined,4,start);review(b,undefined,4,start+4*86400000);
+  await a.engine.syncNow();await b.engine.syncNow();await a.engine.syncNow();
+  expect(card(a)[1]).toBeGreaterThanOrEqual(7);expect(card(a)[8]).toBe(1);
+  expect(a.storage.get('kb_fsrs_vi')['w0001:l']).toBeDefined();
+  expect(a.storage.get('kb_fsrs_vi')['w0001:l']).toEqual(b.storage.get('kb_fsrs_vi')['w0001:l']);
+  await a.engine.syncNow(); expect(a.storage.get('kb_fsrs_vi')['w0001:l'][4]).toBe(0);
+});

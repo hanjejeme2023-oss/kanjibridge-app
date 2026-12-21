@@ -20,7 +20,7 @@ export async function openSyncApp(browser, server, { user = 'a', storage = {}, w
     page.on('console',message=>{if(message.type()==='error'&&!isAbortedFontError(message,aborted))errors.push(message.text());});
     await page.clock.setFixedTime(new Date('2026-11-24T10:00:00+09:00'));
     await page.goto(`http://127.0.0.1:${Number(process.env.KB_SYNC_TEST_PORT||4412)}/app/${query}`);
-    await page.locator('#cardbox .stage, #cardbox .done').waitFor();
+    await page.locator('#cardbox .stage, #cardbox .done').waitFor({state:'attached'});
     await expect.poll(()=>page.evaluate(()=>window.__KB_SYNC_TEST__?.status().state)).not.toBeUndefined();
     await expect.poll(()=>page.evaluate(()=>window.__KB_SYNC_TEST__.status().state)).not.toBe('syncing');
     return {page,context,backend,

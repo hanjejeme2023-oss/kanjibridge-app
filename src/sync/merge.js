@@ -28,11 +28,13 @@ export function mergeDaily(a, b) {
 }
 export const logHeads = (logs, key) => Object.values(logs).filter(r => r.card_key === key && !r.deleted)
   .map(r => r.log_id).sort();
-export function rebuildCard(key, logs, options, born = false, listening = true) {
+export function rebuildCardResult(key, logs, options, born = false, listening = true) {
   const reviews = Object.values(logs).filter(r => r.card_key === key).map(r => ({
     id: r.log_id, at: Date.parse(r.reviewed_at), rating: r.payload[2], deleted: r.deleted,
   }));
   const { card, birthAt } = replayCard(key, reviews, options);
-  return card ? toArray(card, born || (birthAt !== null && listening)) : null;
+  return { value: card ? toArray(card, born || (birthAt !== null && listening)) : null, birthAt };
 }
 export const cursorAfter = (cursor, rows) => rows.reduce((last, r) => !last || r.updated_at > last ? r.updated_at : last, cursor);
+
+export const rebuildCard = (...args) => rebuildCardResult(...args).value;
