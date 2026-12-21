@@ -4,6 +4,12 @@
 
 ### Stage 4：実装済み、gate 待ち（Codex、stacked assignment）
 
+**終了時の確認：** PR #7 は draft、base `stage3-3`。実装コミット `e8612e6` の CI は成功（16分17秒）：単体 375、build 6、browser 143 成功 / D71 の 67 スキップ。Cloudflare Pages も成功しました。
+並行中の Stage 3.3 gate の追加更新により、PR は `CONFLICTING` / `DIRTY` です。最終確認時の GitHub base は `00b9d83`、共有ローカルの追跡 ref には `e1b517a` も見えています。
+オーナーの指示どおり、今回は rebase していません。次の rebase 指示を待ちます。CI の成功は更新前の base に対する実装の結果であり、更新後の base に取り込めた証拠ではありません。
+CI: https://github.com/hanjejeme2023-oss/kanjibridge-app/actions/runs/50773991906
+PR: https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/7
+
 オーナーの今回の指示で、`origin/stage3-3` の `a689074` から `stage4` を作りました。
 Stage 3.3 の gate と並行するため、専用 worktree だけで作業しました。自分では rebase していません。
 PR は draft、base は `stage3-3` です。#6 が終わるまでマージしません。
@@ -536,4 +542,4 @@ Still open from Stage 3 (no record here that they are done):
 5. **Claude:** Stage 3 §14 item 13 (production equals a local build of the merge commit `95c640f`; CI and "Cloudflare Pages" green).
 6. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
-Next: Claude Code — Stage 4 gate on stage4; owner prepares dev migration and RLS evidence; keep the PR draft and stacked on stage3-3 until #6 merges.
+Next: Owner — request Stage 4 rebase when the Stage 3.3 gate fixes are ready; Codex rebases only after that instruction, then Claude Code runs the Stage 4 gate with the owner's dev RLS evidence.

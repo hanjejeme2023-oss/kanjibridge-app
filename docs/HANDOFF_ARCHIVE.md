@@ -743,3 +743,8 @@ Next: owner checks the stage3-2 preview and merges; then Codex starts Stage 4 pe
 ## 2026-12-21 — Codex — taken from a689074 (Stage 4 stacked assignment)
 
 Next: Claude Code runs the Stage 3.3 gate; then owner checks the preview and merges; then Codex starts Stage 4 per docs/STAGE4_SPEC.md v2
+
+
+## 2026-12-21 — Codex — taken from e8612e6 (upstream gate updates)
+
+Next: Claude Code — Stage 4 gate on stage4; owner prepares dev migration and RLS evidence; keep the PR draft and stacked on stage3-3 until #6 merges.
