@@ -1,7 +1,9 @@
-# Stage 4 — Sign-in and sync for the owner (spec v1, 2026-12-18)
+# Stage 4 — Sign-in and sync for the owner (spec v2, 2026-12-21)
 
-Decisions: D3, D4, D70–D78. Rules: `AGENTS.md`. Builder: Codex. Gate: Claude Code.
-Branch: `stage4` from `main` **after Stage 3.2 is merged**.
+v2: the learning engine is now Anki's v3 scheduler (SM-2, D79–D86, Stage 3.3). Card replay (§4.2) uses SM-2 with deterministic fuzz (D84). Owner setup (§2) is mostly done.
+
+Decisions: D3, D4, D70–D86. Rules: `AGENTS.md`. Builder: Codex. Gate: Claude Code.
+Branch: `stage4` from `main` **after Stage 3.3 (SM-2) is merged**.
 
 ## 1. Goal
 
@@ -23,6 +25,13 @@ Done by the owner with the architect's help, outside the repository:
 7. After his first successful sign-in on prod: add himself to `members` (one SQL line from §3.4), then turn off "Allow new users to sign up".
 
 The builder writes `docs/STAGE4_OWNER_SETUP.md` with these steps in simple Japanese, including the exact SQL lines.
+
+**Status 2026-12-21 (done by the owner with the architect):**
+- Supabase org "Hanje Unesaki" (Free). Dev `kanjibridge-dev` restored (ref `arruozqwkrvjeenpympe`, us-east-1). Prod `kanjibridge-prod` created (ref `lwzrqfnnppsglvbjvwzg`, Americas, RLS on new tables automatically).
+- Google Cloud project `kanjibridge-auth` on the owner's personal account: consent screen External, Testing, test user = owner. Web OAuth client `kanjibridge-supabase` with both Supabase callbacks. Client ID and secret pasted by the owner into both projects; Google provider enabled in both.
+- Prod: Email provider **off**; Site URL `https://kanjibridge.app`; redirect allow list `https://kanjibridge.app/**` only (previews and localhost use dev).
+- Dev: Email provider on, "Confirm email" off; Site URL `http://localhost:4401`; redirect allow list `https://*.kanjibridge-app.pages.dev/**`, `http://localhost:*/**`.
+- Still to do by the owner: `.env.local` (after Stage 3.2 merges), Cloudflare Pages env vars, applying migrations, `members` row, turning off sign-ups after first prod sign-in.
 
 ## 3. Database (migration `supabase/migrations/<timestamp>_stage4_sync.sql`)
 
@@ -51,7 +60,7 @@ review_logs(user_id uuid not null references auth.users on delete cascade,
             log_id uuid not null,            -- generated on the device
             card_key text not null,          -- <wordId>:<lang>:<type>
             reviewed_at timestamptz not null,-- device time of the review
-            payload jsonb not null,          -- the local log row as is
+            payload jsonb not null,          -- the local revlog row as is (D85)
             deleted boolean not null default false,   -- undo tombstone (D77)
             updated_at timestamptz not null default now(),
             primary key (user_id, log_id))
@@ -73,14 +82,15 @@ A trigger sets `updated_at = now()` on every insert and update of `items` and `r
 ## 4. What is synced
 
 ### 4.1 Inventory first
-Before writing sync code, list **every** `localStorage` key the app writes today (search the source for all keys, including FSRS cards, review logs, daily counters, settings, Stage 3.1 data). Put the table in this spec as **Appendix A** (key, what it holds, size, synced or device-only, `kind` name, `item_id` rule) and commit it before the sync code. Rules:
+Before writing sync code, list **every** `localStorage` key the app writes today (search the source for all keys, including SM-2 cards, review logs, deck options, daily counters, settings, Stage 3.1 data). Put the table in this spec as **Appendix A** (key, what it holds, size, synced or device-only, `kind` name, `item_id` rule) and commit it before the sync code. Rules:
 
 | Kind of data | Sync? | How |
 |---|---|---|
-| FSRS cards (r/l/f) | yes | `items`, kind `card`, `item_id` = card key; merge per D77 |
+| Cards (r/l/f, SM-2 state) | yes | `items`, kind `card`, `item_id` = card key; merge per D77 |
 | Review logs | yes | `review_logs`, union; undo = tombstone |
 | Other study progress (glyph quiz, rule tests, false-friend learning, "already know", read passages, daily new-card counters) | yes | `items`, one kind each; newer server write wins |
-| User settings (new cards per day, auto-play, mute, …) | yes | `items`, kind `setting`, `item_id` = setting name |
+| User settings (deck options of D80, auto-play, mute, …) | yes | `items`, kind `setting`, `item_id` = setting name |
+| Legacy FSRS copy (D86) | no | device-only (kept in export/backup) |
 | Undo history (↶) | **no** | device-only (D78) |
 | Sound pairs round state | no | memory only (Stage 3.1) |
 | UI language | no | Japanese only (D71) |
@@ -88,7 +98,7 @@ Before writing sync code, list **every** `localStorage` key the app writes today
 
 ### 4.2 Merge rules (D77)
 - **Review logs**: union by `log_id`. A tombstone (`deleted = true`) wins over a live row and is never revived.
-- **Cards**: if only one side changed since the last sync, take that side. If **both** changed, rebuild the card: take all non-deleted logs for that `card_key` from both sides, sort by `reviewed_at`, replay them from a new card with ts-fsrs and the current parameters. The result is written locally and pushed. Put the replay in one pure function with unit tests (include a case where it must equal the stored state when nothing conflicts).
+- **Cards**: if only one side changed since the last sync, take that side. If **both** changed, rebuild the card: take all non-deleted logs for that `card_key` from both sides, sort by `reviewed_at` (then log id), replay them from a new card with the app's SM-2 scheduler, the current deck options and deterministic fuzz (D84). The result is written locally and pushed. Use the same replay function as the Stage 3.3 migration, with unit tests (include a case where it must equal the stored state when nothing conflicts). Note: replay uses the current deck options, like Anki; this is accepted.
 - **Everything else**: the newer `updated_at` (server time) wins.
 - Same-day counters (new cards today) are merged so that the higher count wins for the same study day; never let a merge allow more new cards than the limit.
 
