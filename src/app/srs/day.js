@@ -31,3 +31,12 @@ export function nextDayStart(now) {
 
 // A card is due today if its due time is before the next 04:00 boundary.
 export function isDueToday(dueMs, now) { return dueMs < nextDayStart(now); }
+
+export function dayNumber(now) {
+  return Date.UTC(...studyDate(now)) / 86400000;
+}
+
+export function dayStartOfNumber(n) {
+  const d = new Date(n * 86400000);
+  return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), DAY_START_HOUR).getTime();
+}
