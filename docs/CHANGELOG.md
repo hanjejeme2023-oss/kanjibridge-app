@@ -2,6 +2,12 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-21 — Codex — Stage 3.2
+
+- Added agent instructions and the Claude Code import, brief v2, the Stage 4 spec and D70–D78.
+- D71 makes the overview and learner UI Japanese only, including first paint. Removed language controls and kept the English and Korean catalogs frozen.
+- Updated translation, layout, screenshot and parity tests. Kept English and Korean browser cases for later.
+
 ## 2026-12-18 — Claude Code (builder) — Stage 3.1 built: undo ↶ and Sound pairs
 
 - Built on branch `stage3-1` from the final spec (D59–D67): undo engine (`src/app/srs/undo.js`, history `kb_srs_undo`) and the ↶ button with ⌘Z / Ctrl+Z in Cards and False friends Learn; Reset clears the history; typed-answer fix D67 (`syllables()` in `diff.js`); Sound pairs as a mode of the Sound rules tab (`src/app/views/pairs.js`, `src/app/lib/pairs.js`, `kb_pairs_dir`); 10 + 8 new strings in en/ja/ko.

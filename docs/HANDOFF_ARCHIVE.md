@@ -715,3 +715,15 @@ Next: Owner tests the preview with the checklist, merges PR #3, then opens produ
 From "Stage 3.1 build log", "Step 5 and D67" (resolved by D69; the same text is kept in Open note 36):
 
 - **Open question (for the end):** typed **without spaces and without tone marks** (`beiou` for `běiōu`, `xian` for `xī'ān`): the verdict says Correct (the judge compares whole strings) but the "You: …" difference marks the word as different, because one typed chunk is compared with two answer syllables. This was already so for words with an apostrophe and is not changed by D67. A possible fix: when the typed text and the answer are equal as whole strings, mark every syllable correct. It would change the Cards display for those inputs, so it needs the owner's yes.
+
+## 2026-12-21 — Codex — from 84ac685
+
+STAGE3-BUILD-COMPLETE
+
+## NEXT ASSIGNMENT
+
+1. **Owner:** answer `docs/STAGE3_1_SPEC.md` §15 (8 questions, screenshots in `<home>\kb-stage3-1-shots\`) and approve or change the ★ strings of `docs/STAGE3_1_STRINGS.md`.
+2. **Claude (architect):** record the answers, mark the spec FINAL.
+3. **Builder:** `docs/STAGE3_1_SPEC.md` §12 on `stage3-1`.
+
+Next: a fresh Claude Code session runs the Stage 3.1 gate; owner opens a PR from stage3-1 so CI runs
