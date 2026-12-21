@@ -79,8 +79,9 @@ NIT: なし。
 | 独立した設定ブラウザ確認 | 20入力の保存・再読取り、14種類の不正入力拒否、初期値復帰が成功 |
 | 独立した queue / 日付 / 習得 / 誕生確認 | 12確認成功 |
 | 手動の全キー保存 / 復元 | 合成13キーが完全一致。無関係キー保持、余分な preview キー・版フラグ除去も成功 |
+| 掲載した書き出し・読み込みコード2本 | ローカルの模擬 origin で、リンクからのJSON保存・ファイル選択・復元後検証が成功。実機 Safari は未確認 |
 | 報告書追加後の公開リポジトリ検査 | 既存の2件を再実行して成功（319件に含まれるテスト） |
-| PR #6 `gh pr checks 6` | `build-and-test` 成功（15分27秒）、Cloudflare Pages 成功 |
+| PR #6 `gh pr checks 6` | アプリ対象 `a689074` は `build-and-test` 成功（15分27秒）、Cloudflare Pages 成功。報告書だけの初回push後は新しいCIの実行中も確認 |
 
 ブラウザ実行:
 
@@ -138,14 +139,23 @@ Anki の式・範囲は公式の [review.rs](https://github.com/ankitects/anki/b
 
 これは履歴の控えです。**全進捗のバックアップではなく、アプリ内にこの JSON の読み込みボタンもありません。** 本番 main の実装も同じ制限です。Stage 3.3 の出力には legacy が増えましたが、現在の全状態を復元できる形式にはなっていません。
 
-### 全進捗の控えを作る手動手順（Mac Chrome）
+### 全進捗の控えを作る手動手順（本番の記録がある iPhone Safari）
 
 必ず本物の記録がある同じ端末・同じブラウザーで行います。別ブラウザーの本番サイトには、その記録はありません。下の書き出しは本番の保存値を変更しません。今回、レビュー担当は本番で実行していません。
 
-1. 勉強で使っている Chrome で `https://kanjibridge.app/app/` を開く。
-2. `⌘⌥J` を押し、開発者ツールの「Console」を開く。
-3. 下の書き出しコードを貼り、Enter を押す。
-4. ダウンロードされた `kanjibridge-progress.json` を保存する。ファイルをテキストで開くと `format`、`storage`、`kb_fsrs_vi` / `kb_fsrs_zh` などが見える。JSON の中身を公開の PR やチャットへ貼らない。
+オーナーの回答で、本番の記録は iPhone Safari と確認しました。Mac 上の本番ページを開くだけでは、その記録を取得できません。
+
+1. iPhone の、いつも勉強している Safari で `https://kanjibridge.app/app/` を開いたままにする。
+2. iPhone の「設定」で「Safari」を検索して開き、「詳細」→「Webインスペクタ」をオンにする。
+3. Mac の Safari で「Safari」→「設定」→「詳細」→「ウェブデベロッパ用の機能を表示」をオンにする。
+4. iPhone を Mac にケーブルでつなぐ。自分の Mac を信頼する確認が出たら、オーナーが確認する。
+5. Mac Safari の「開発」→接続した iPhone →`kanjibridge.app` の学習ページを選ぶ。開いた Web インスペクタの「コンソール」を選ぶ。ホーム画面のアプリを使っている場合は、その実際に勉強するページを選ぶ。
+6. この iPhone ページのコンソールに下の書き出しコードを貼り、Enter を押す。
+7. iPhone のページ上部に出る「学習記録をJSONで保存」をタップする。確認が出たら「ダウンロード」を押す。
+8. iPhone の「ファイル」→「ブラウズ」→「iCloud Drive」または「このiPhone内」→「ダウンロード」で `kanjibridge-progress.json` を確認する。保存先を変更している場合はそのフォルダーを見る。Safari のダウンロードボタンからも開ける。
+9. JSON を長押し→「共有」→「AirDrop」で自分の Mac に渡す。すでに自分の iCloud Drive で Mac と共有している場合は、Mac の Finder から同じファイルを開いてもよい。公開の PR やチャットへ中身を貼らない。
+
+接続・検査は [WebKit の説明](https://webkit.org/web-inspector/enabling-web-inspector/)、Mac の項目名は [Apple の説明](https://support.apple.com/ja-jp/guide/safari/sfri20948/mac)、ファイルの場所は [Apple のダウンロード説明](https://support.apple.com/ja-jp/102440) に基づきます。実機 Safari のファイル保存・受渡しは未確認です。
 
 ```js
 (() => {
@@ -163,8 +173,12 @@ Anki の式・範囲は公式の [review.rs](https://github.com/ankitects/anki/b
     { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url; a.download = 'kanjibridge-progress.json';
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  a.textContent = '学習記録をJSONで保存';
+  a.style.cssText = 'position:fixed;top:10px;left:10px;z-index:99999;background:white;color:black;padding:16px';
+  a.onclick = () => setTimeout(() => {
+    a.remove(); URL.revokeObjectURL(url);
+  }, 10000);
+  document.body.append(a);
 })();
 ```
 
@@ -172,7 +186,7 @@ Anki の式・範囲は公式の [review.rs](https://github.com/ankitects/anki/b
 
 **B1 / B2 を直してから、本物の記録で移行を試してください。** 以下は preview の練習記録を置き換えます。本番には書きません。手動復元のデータ部分はローカルの合成データで検証しましたが、実機のファイル選択・保存先はオーナーの確認が必要です。
 
-1. 同じ Chrome で `https://stage3-3.kanjibridge-app.pages.dev/app/` を開く（レビュー時に HTTP 200 を確認）。
+1. Mac の Chrome で `https://stage3-3.kanjibridge-app.pages.dev/app/` を開く（レビュー時に HTTP 200 を確認）。本番の記録は前の手順で iPhone から取り出した JSON を使う。
 2. `⌘⌥J` →「Console」を開く。
 3. 下の読み込みコードを貼り、Enter を押す。
 4. ページ上部に出るファイル選択で、先ほどの `kanjibridge-progress.json` を選ぶ。
@@ -223,14 +237,14 @@ Anki の式・範囲は公式の [review.rs](https://github.com/ankitects/anki/b
 
 preview を先に開くと空の `kb_sm2_version` が作られます。復元前に preview の `kb_` キーを除去するのは、その版フラグが本番データの移行を飛ばすのを防ぐためです。削除は上の完全一致した preview origin だけに限定しています。保存容量が足りない場合の復元は自動ロールバックしません。元の JSON を残して、preview への復元を再試行します。
 
-iPhone Safari に本物の進捗がある場合、Mac Chrome の本番ページでは控えを作れません。Safari のリモート検査でその iPhone のページを選ぶ必要があります。Mac Safari は「設定」→「詳細」→開発者向け機能を表示し、iPhone は Safari 設定の「詳細」→「Webインスペクタ」を有効にして、ケーブルで接続します。Mac Safari の「開発」→接続した iPhone →本番の学習ページを選び、その Console が対象です。ホーム画面に追加したアプリなら、その実際に使うページを選びます。設定名・接続手順は [Apple の説明](https://support.apple.com/en-euro/guide/safari/sfri20948/mac) と [WebKit の説明](https://webkit.org/web-inspector/enabling-web-inspector/) に基づきます。実機 Safari の書き出し・ファイル受渡し・読み込みまでは、このゲートで検証していません。
+iPhone 上の preview でも試す場合は、iPhone Safari で preview を開き、Mac Safari の「開発」でその preview ページを選び直して、同じ読み込みコードを実行します。ファイル選択は iPhone 側で行います。この実機操作は未確認です。
 
 ## 引き継ぎ
 
 判断: 製品仕様は変更していません。参照の TypeScript はリポジトリ外で型を除去して比較し、本物の学習記録の代わりに合成データを使いました。
 
-オーナーへの仕様上の質問: なし。バックアップ手順は Mac Chrome を具体例にし、iPhone Safari の場合の違いも記載しました。
+オーナーへの仕様上の質問: なし。本番記録は iPhone Safari という回答を受け、iPhone からの書き出し → Mac の preview での確認を具体的な手順にしました。
 
-所要時間: 約20分。開始17:28 JST。計算・保存の独立確認と対象ブラウザ確認はローカルで完了しました。
+所要時間: 約22分。開始17:28 JST。計算・保存の独立確認と対象ブラウザ確認はローカルで完了しました。
 
 Next: Codex builder — B1 / B2 と S1 / S2 を修正し、再現入力を回帰テストに追加。その後、新規セッションでゲートを再実行し、オーナーがバックアップ・preview 確認をしてからマージする。
