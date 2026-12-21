@@ -375,3 +375,112 @@ KB_PREVIEW_PORT=4450 KB_BASELINE_PORT=4451 npx playwright test \
 時間: 実作業は約10分（途中の中断時間を除く）。確認開始21:11 JST、再開後の最終確認23:31 JST。文書追加後の公開パス検査2件も成功しました（上記348件のうち2件の再実行）。
 
 Next: Codex builder — R1の検出漏れと回帰テストを修正し、新しい独立セッションで再ゲート。その後、オーナーがpreviewを確認する。
+
+## Re-gate 2 — 2026-12-22 JST（2026-12-21 UTC）
+
+判定: **PASS — R1 は解消。BLOCKER 0件、SHOULD-FIX 0件、NIT 0件。**
+
+独立した新規 Codex gate セッションで、`stage3-3` の `29b7aaa101dc8edc1a1c2cefc2d02479534ec2af`（PR #6）を確認しました。指定フォルダーとブランチを確認し、fetch / switch / pull 成功、開始時の作業ツリーは空でした。AGENTS / PROMPT / HANDOFF、Stage 3.3 spec、当ゲートの全節、D79–D87を確認しました。D87が旧D86に優先します。この節だけを追記し、アプリ・テスト・HANDOFF・CHANGELOGは変更していません。Stage 4の別チェックアウト、参照側の非公開フォルダー、本番には触れていません。
+
+### R1 の独立した再現確認
+
+次の入力を既存テストから実行するだけでなく、独自のNodeスクリプトと実際のChromium 159.0.8154.6でも確認しました。スクリプトはリポジトリ外の一時ファイルです。
+
+```js
+A = {
+  kb_fsrs_vi: '{broken',
+  kb_ffcard: '{"old":{"ok":2}}',
+  kb_read: '["old"]'
+};
+B = {
+  kb_fsrs_vi: '{}',
+  kb_ffcard: '{"a":{"ok":2}}'
+};
+C = {
+  kb_ffcard: '{"old":{"ok":2}}',
+  kb_read: '["old"]'
+};
+```
+
+3入力すべてで以下が成功しました。
+
+1. `kb_archive_fsrs.values` は入力の全キー・生文字列と完全一致し、時刻も有効。JSONを補修・再構成せず、`'{broken'` もそのまま残る。
+2. Storageの操作を記録し、archiveの書込みと読戻し検証が、旧学習値の削除および両フラグの保存より先であることを確認。未検証の削除・フラグ保存は0件。
+3. 起動後の旧値はライブから除去され、両フラグは `1`。Nodeでは日別新規数・復習上限・listening・autoplay・mute・target・例文表示・pairs方向・言語設定と無関係キーの生文字列も一致。
+4. カードを1回回答してもarchiveの生文字列は不変。SM-2カードの回答数は1、保存されたrevlogも1件。
+5. キャッシュ再初期化／ページ再読込み後も、新しいカードとarchiveは不変。Chromiumの再読込みではarchiveへの書込み0回、履歴の重複0件。
+
+根拠: `src/app/srs/upgrade.js:9`–`:17` の旧学習キー集合、`:34`–`:38` の存在判定、`:44`–`:51` のarchive→削除→フラグの順序。`src/app/storage.js:16`–`:20` は各操作を生文字列で読戻し検証します。`b05bd96` は中身のJSON解析・空判定に依存した検出を除去しており、前回のR1を再現したA/B/Cを保管できています。
+
+### 境界・失敗・回帰の確認
+
+| 項目 | 独立確認・結果 |
+|---|---|
+| 新規／設定のみ | Node・Chromiumの両方でarchiveなし。設定を保持し、Chromiumの再読込みでもarchiveなし。 |
+| v2-only | `kb_srs` と旧練習進捗だけの入力はarchiveせず、従来のv2移行が動く。Node・Chromiumともbox 3のカードは間隔7日・ease 2500、元のv2値と練習進捗は生のまま保持。再読込みでカードを再作成しない。 |
+| 版付きSM-2 | unitと `sm2.spec.js` でカード・revlog・日別値・undoを保持。歴史的な `kb_fsrs_*` 名だけで旧形式扱いしない。legacyだけの保管もunit成功。 |
+| D87の失敗 | 独自Nodeで49ケース成功。archive／版／完了の書込み例外・無反映、旧20キーそれぞれの削除例外・無反映、3書込みの検証読取り例外。すべてで元の全生値へ復元し、grade・preview・gradeWithHistory・known・skip・undoを拒否。失敗解除後は保管／再実行成功。 |
+| Chromiumの失敗 | A/B/Cそれぞれでarchive書込み例外と無言の破損の計6ケース成功。承認済み日本語エラーを表示し、回答・undo要素なし。Space／3でも保存値不変、再読込みで正常に保管・開始。既存の失敗specも成功。 |
+| 設定・undo・D83・リーチ | 対象specで375px設定編集・検証・保存・再読込み・初期値、日別上限、04:00、聴き取り誕生／取消し、共通undo／再読込み、リーチ表示を確認。unitでは間隔・並び・8回リーチ・21日習得・7日誕生の確認も成功。 |
+| revlog・replay | D85の8要素行は保持。独自120系列・3,600回答（4設定×30キー×30回答）で、直接SM-2回答した全状態と逆順ログからの `replaySm2()` が一致。入力ログも不変。 |
+| 公開パス | 全tracked 189ファイルをバイナリも含め生バイト検索し、個人ホーム接頭辞0件。追記後に公開リポジトリ検査2件も再実行。 |
+
+### テスト差分の監査
+
+`git diff a689074..HEAD -- tests/` の全14ファイルを比較しました。**仕様と関係のないassertionの削除・緩和、skip追加、比較許容値の拡大はありません。** 旧仕様のassertionがすべて残っている、という意味ではありません。変更理由は次のとおりです。
+
+- `29b7aaa` はparityのP2の2入力とP4-nullの1入力にSM-2版を付けただけです。旧練習進捗をライブとして比較する目的が戻り、操作・checkpoint・比較・許容値は一切変更なし。変更された2テストを独立再実行して成功しました。
+- 他のライブカード用fixtureはSM-2版とease 2500等を明示。設定・上限・誕生・undo・owner・pairsの既存assertionは維持されています。
+- D86の変換・legacy出力・日別保持のassertionは、D87で廃止された動作なので置換されています。代わりに全生値保管、リセット、SM-2保持、失敗時停止、再試行、純粋replayのassertionを追加。旧変換テストの削除を、未変更とは扱っていません。
+- 保存不可時のCards／P5／言語検査は、従来の続行・baseline比較からD87の起動停止と日本語エラーの検査へ変更。P5も再実行して成功しました。
+- Resetの正規表現はライブ言語キーを正確に指定し、完了フラグをカードと誤認しないように修正。両フラグ保持のassertionも追加。public-repo検査はMarkdown・自身・public配下も含める方向に強化されています。
+- parityのN10除外にはアプリ専用のarchive／完了キーを反映。archive自体の正確性はupgradeのunit・browserと上記独立確認で検査しています。
+
+### スケジューラー・ゆらぎが不変である証拠
+
+`9998f7b..HEAD` のアプリ差分は `src/app/srs/upgrade.js` だけです。次は差分0、終了コード0でした。
+
+```sh
+git diff --exit-code 9998f7b..HEAD -- \
+  src/srs/sm2.js src/srs/replay.js \
+  src/app/srs/scheduler.js src/app/srs/store.js src/app/srs/undo.js \
+  src/app/srs/config.js src/app/srs/queue.js src/app/srs/day.js \
+  src/app/views/deck-options.js src/app/keyboard.js src/app/storage.js
+```
+
+SM-2本体とD84のseed／fuzzは、両コミットともblob `2f40a3964243afaa47b42eb00853809f21449331` です。初回ゲートの `a689074` からも本体・設定・queue・day・設定UI・keyboardの差分はありません。今回は参照側との数万入力比較をやり直したという意味ではなく、同じコードである証拠とunit・browserの再実行で回帰を確認しました。
+
+### 実行結果
+
+| 実行 | 結果 |
+|---|---|
+| `npm run test:unit` | 28ファイル、372件成功、失敗0 |
+| `npm run build` | 成功 |
+| `npm run test:build` | 5件成功、失敗0 |
+| Stage 3.3関連7 browser spec | 69件成功、16件D71スキップ、失敗0、2.4分、1 worker |
+| parityのP2 seeded／P4-null／P5 | 3件成功、失敗0、21.1秒 |
+| 独自Chromium確認 | 12シナリオ成功（A/B/C、新規、設定のみ、v2、失敗6ケース） |
+| 独自Node確認 | A/B/C・新規／設定のみ・v2成功、失敗注入49ケース成功、replay 120系列／3,600回答一致 |
+| `gh pr checks 6` | 対象 `29b7aaa` の `build-and-test` 成功（16分56秒）、Cloudflare Pages成功 |
+
+CIはPRのheadとrunの `headSha` がともに `29b7aaa101dc8edc1a1c2cefc2d02479534ec2af` であることも確認しました。[対象コードの成功run](https://github.com/hanjejeme2023-oss/kanjibridge-app/actions/runs/50827872354)。この報告書のpushで始まる文書のみのCIは別の実行です。
+
+```sh
+KB_PREVIEW_PORT=4450 KB_BASELINE_PORT=4451 npx playwright test \
+  tests/browser/upgrade.spec.js tests/browser/sm2.spec.js \
+  tests/browser/cards.spec.js tests/browser/undo.spec.js \
+  tests/browser/nav-owner.spec.js tests/browser/odd-storage.spec.js \
+  tests/browser/gate.spec.js --workers=1
+
+KB_PREVIEW_PORT=4450 KB_BASELINE_PORT=4451 npx playwright test \
+  tests/browser/parity.spec.js \
+  --grep 'P2 seeded wrong|P4-null|P5 unavailable' --workers=1
+```
+
+フル `npm test` は実行していません。独立Chromiumは4452を使用。開始したサーバーとブラウザーはすべて終了しました。
+
+判断: 製品仕様の変更なし。D87とv2-onlyの既存例外を基準に、コード差分・操作順序・実行結果を確認してPASSとしました。オーナーへの質問: なし。
+
+所要時間: 約6分（00:17 JST開始）。
+
+Next: オーナー — previewで回答・設定・空のSM-2開始を確認し、PR #6のマージを判断する。Stage 4は修正済みStage 3.3を取り込んでから、その別のゲートへ進む。
