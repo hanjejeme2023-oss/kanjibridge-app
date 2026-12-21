@@ -2,6 +2,13 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-21 — Codex — Stage 3.3 post-gate fixes
+
+- D87 replaces FSRS conversion with verified device-only archive and empty SM-2 restart. Preserve all settings, existing SM-2 progress and live storage key names. Roll back failed updates and block grading/undo until reload succeeds, with the approved Japanese message.
+- Remove active legacy FSRS export/conversion; retain SM-2 scheduling, deterministic fuzz, D85 revlogs and pure replay for Stage 4.
+- Remove absolute home paths from the reference spec and extend the public-repository guard to every tracked text file, including Markdown and the guard itself. The reference is the gift-edition repository (sibling folder ../kanjibridge-vi-prep).
+- Add archive, format, settings, rollback, retry and replay unit coverage and browser fixtures. Refresh old scheduler fixtures to explicit SM-2 format. Validation results are recorded in HANDOFF and PR #6.
+
 ## 2026-12-21 — Codex — Stage 3.3
 
 - Replaced FSRS with Anki v3 SM-2. The learner still picks one of four buttons. Added Japanese deck options, reset and a tag-only leech badge and count (D79–D82).

@@ -22,15 +22,15 @@ const doneCards = model.SRS_ORDER.vi.slice(0, 3);
 
 const storages = {
   fresh: {},
-  listening: jsonStorage({ kb_fsrs_vi: { [`${listenWord}:l`]: [minutes(NOW - 86400000), 10, 5, 2, 3, 0, 0, minutes(NOW - 11 * 86400000)] } }),
-  doneWarning: jsonStorage({
+  listening: jsonStorage({ kb_sm2_version: 1, kb_fsrs_vi: { [`${listenWord}:l`]: [minutes(NOW - 86400000), 10, 2500, 2, 3, 0, 0, minutes(NOW - 11 * 86400000)] } }),
+  doneWarning: jsonStorage({ kb_sm2_version: 1,
     kb_srs_cfg: { v: 1, newPerDay: { main: { vi: 0 } } },
     kb_srs_day: { day: '2026-11-24', zh: { new: [], extra: 0, skipped: [] }, vi: { new: model.SRS_ORDER.vi.slice(0, 25), extra: 25, skipped: [] }, ff: { batches: 0, items: [] } },
-    kb_fsrs_vi: Object.fromEntries(model.SRS_ORDER.vi.slice(0, 25).map((id) => [`${id}:r`, [minutes(NOW + 5 * 86400000), 12, 5, 2, 3, 0, 0, minutes(NOW - 3600000)]])),
+    kb_fsrs_vi: Object.fromEntries(model.SRS_ORDER.vi.slice(0, 25).map((id) => [`${id}:r`, [minutes(NOW + 5 * 86400000), 12, 2500, 2, 3, 0, 0, minutes(NOW - 3600000)]])),
   }),
-  done: jsonStorage({
+  done: jsonStorage({ kb_sm2_version: 1,
     kb_srs_cfg: { v: 1, newPerDay: { main: { vi: 0 } } },
-    kb_fsrs_vi: Object.fromEntries(doneCards.map((id) => [`${id}:r`, [minutes(NOW + 5 * 86400000), 12, 5, 2, 3, 0, 0, minutes(NOW - 3600000)]])),
+    kb_fsrs_vi: Object.fromEntries(doneCards.map((id) => [`${id}:r`, [minutes(NOW + 5 * 86400000), 12, 2500, 2, 3, 0, 0, minutes(NOW - 3600000)]])),
   }),
 };
 

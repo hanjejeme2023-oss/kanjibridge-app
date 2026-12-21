@@ -12,6 +12,7 @@ import { grade } from './scheduler.js';
 import { markKnown, restoreKnown, skipToday, undoSkip } from './today.js';
 import { dayKey } from './day.js';
 import { clearEstimateCache } from './estimate.js';
+import { assertStudyReady } from './upgrade.js';
 
 const FF_KEY = 'kb_ffcard';
 const ms = (now) => (now instanceof Date ? now.getTime() : Number(now));
@@ -125,6 +126,7 @@ export function gradeWithHistory(key, rating, { now, duration = 0, clickedAt = n
 
 // §4.1 "Already know": returns whether the card was marked.
 export function knownWithHistory(key, now) {
+  assertStudyReady();
   if (!markKnown(key)) return false;
   push({ t: 'k', k: key }, ms(now));
   return true;
@@ -132,6 +134,7 @@ export function knownWithHistory(key, now) {
 
 // §4.1 "Skip today": returns whether the card was skipped.
 export function skipWithHistory(key, now) {
+  assertStudyReady();
   if (!skipToday(key, now)) return false;
   push({ t: 's', k: key }, ms(now));
   return true;
@@ -183,6 +186,7 @@ function undoGrade(step) {
 // to undo (or the data had been changed by someone else: the history is then removed and nothing else changes).
 // A known or skip step whose card is no longer in its list is dropped and the next step is taken (§4.3).
 export function undo(now) {
+  assertStudyReady();
   const at = ms(now);
   resetStoreCache();
   clearEstimateCache();

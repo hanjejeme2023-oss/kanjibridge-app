@@ -76,7 +76,7 @@ test('§14 item 8: storage guard in the browser: above 4.0 M characters a grade 
   const id = model.SRS_ORDER.vi[0];
   const month = (entries) => JSON.stringify(Array.from({ length: entries }, (_, i) => [i % 2000000, i % 2000, 3, 10]));
   const storage = {
-    ...jsonStorage({ kb_fsrs_vi: { [`${id}:r`]: [Math.round((NOW - HOUR) / 60000), 10, 5, 2, 3, 0, 0, Math.round((NOW - 11 * DAY) / 60000)] }, kb_revkeys: Array.from({ length: 2000 }, (_, i) => `x${i}:vi:r`) }),
+    ...jsonStorage({ kb_sm2_version:1, kb_fsrs_vi: { [`${id}:r`]: [Math.round((NOW - HOUR) / 60000), 10, 2500, 2, 3, 0, 0, Math.round((NOW - 11 * DAY) / 60000)] }, kb_revkeys: Array.from({ length: 2000 }, (_, i) => `x${i}:vi:r`) }),
     'kb_revlog_2026-08': month(60000), 'kb_revlog_2026-09': month(60000), 'kb_revlog_2026-10': month(60000), 'kb_revlog_2026-11': month(60000),
   };
   const app = await openApp(browser, { storage });

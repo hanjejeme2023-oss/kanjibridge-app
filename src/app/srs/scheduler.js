@@ -3,17 +3,20 @@ import { createScheduler, newCard, BIRTH_INTERVAL, YOUNG_DAYS, Rating, State } f
 import { appendLogEntry, fromArray, getCard, parseKey, putCard, toArray } from './store.js';
 import { listeningOn, deck } from './config.js';
 import { nextDayStart } from './day.js';
+import { assertStudyReady } from './upgrade.js';
 
 export { Rating, State };
 export const GRADES = Object.values(Rating);
 export const timeOf = Number;
 export const scheduler = () => createScheduler(deck());
 export function loadCard(key, now) {
+  assertStudyReady();
   const a = getCard(key);
   return a ? fromArray(a) : newCard(Number(now));
 }
 
 export function grade(key, rating, { now, duration = 0 } = {}) {
+  assertStudyReady();
   const k = parseKey(key);
   if (!k) throw new Error(`invalid card key ${key}`);
   if (!GRADES.includes(rating)) throw new Error(`invalid rating ${rating}`);

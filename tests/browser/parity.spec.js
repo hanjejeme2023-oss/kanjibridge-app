@@ -304,14 +304,15 @@ test('P1-reset-filled returning learner resets after four kinds of study', async
   } finally { await pair.close(); }
 });
 
-test('P5 storage unavailable parity', async ({ isolatedBrowser: browser }) => {
-  const pair = await createParity(browser, { storageUnavailable: true });
+// D87 supersedes the old unavailable-storage parity behavior: startup must
+// stop before any study handlers. The independent fixture check is in sm2.spec.js.
+test('P5 unavailable storage blocks startup under D87', async ({ isolatedBrowser: browser }) => {
+  const { openApp } = await import('./lib/i18n.js');
+  const app = await openApp(browser, { storageUnavailable:true });
   try {
-    // Stage 3: P5-load and P5-rate were Cards checkpoints; the Cards check is in tests/browser/cards.spec.js.
-    for (const view of ['rules', 'ff', 'read', 'glyph']) {
-      await pair.act((page) => nav(page, view)); await pair.checkpoint(`P5-${view}`);
-    }
-  } finally { await pair.close(); }
+    await expect(app.page.locator('#storage-update-error')).toBeVisible();
+    await expect(app.page.locator('#flip, .rate button')).toHaveCount(0);
+  } finally { await app.close(); }
 });
 
 for (const view of ['rules', 'ff', 'read', 'glyph']) {

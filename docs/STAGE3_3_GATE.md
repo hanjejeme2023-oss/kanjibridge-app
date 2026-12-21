@@ -1,5 +1,7 @@
 # Stage 3.3 ゲートレビュー
 
+> 2026-12-21 builder note: this is the historical gate for `a689074`. D87 supersedes the FSRS conversion remedies and preview migration instructions below. The fixed branch requires a fresh independent gate; this report is not a PASS for the fixes.
+
 判定: **FAIL — マージ前に BLOCKER 2件を直す必要があります。**
 
 2026-12-21、Codex の独立した新規セッションで確認しました。対象は `stage3-3` の `a689074`（PR #6）です。開始時の fetch / switch / pull は成功し、作業ツリーは空でした。参照のスケジューラー・そのテスト・X7 レポートだけを読み、参照側には書き込んでいません。非公開フォルダー、本番の保存データ、Stage 4 の作業場所には触れていません。

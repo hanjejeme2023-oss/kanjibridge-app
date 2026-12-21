@@ -2,7 +2,17 @@
 
 ## Where we are (2026-12-21)
 
-Stage 3.2 merged in PR #5 (`f1a1304`). Stage 3.3 is on `stage3-3` in [PR #6](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/6). Read D79–D86 and `STAGE3_3_SPEC.md` before the gate. D71 still freezes English and Korean. Stage 4 waits for the owner merge.
+Stage 3.2 merged in PR #5 (`f1a1304`). Stage 3.3 is on `stage3-3` in [PR #6](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/6). Read D79–D87 and `STAGE3_3_SPEC.md` before the gate. D71 still freezes English and Korean. Stage 4 is being built in a separate checkout stacked on stage3-3; it must be rebased on the fixed branch after the fresh gate.
+
+### Stage 3.3 post-gate fixes (Codex, 2026-12-21; D87)
+
+- D87 supersedes D86 and the conversion notes below: FSRS-era values are archived and reset, with no FSRS-to-SM-2 conversion. The previous gate report remains historical FAIL until a fresh independent gate.
+- Format is determined by `kb_sm2_version = 1`, not the names of the language keys. Live names stay `kb_fsrs_zh`, `kb_fsrs_vi`, `kb_revkeys`, `kb_revlog_*`, `kb_srs_day`, `kb_srs_known`, `kb_srs_undo`, `kb_srs_cfg`, `kb_srs_ui`, `kb_srs_meta`. Legacy app-v2 `kb_srs` migration remains available for v2-only stores.
+- `kb_archive_fsrs` contains `{ format, version, createdAt, values }`; `values` maps each old study key to its exact raw string. It includes every old study value, including custom added words, practice results and `kb_legacyFsrs`. It is device-only, excluded from live reads, JSON log export, storage-guard pruning, reset and future sync. Stage 4 must never include it in a blanket `kb_` sync. `kb_fsrs_archive_version = 1` records D87 completion; the live SM-2 format version remains 1.
+- Startup now archives/verifies before removing any old study value and commits flags last. Failed writes, removals or read-back verification restore exact raw values and stop initialization, grading and undo; reload retries. Daily/review limits, listening, autoplay, mute and other settings remain. Already-versioned SM-2 data is retained; only an existing legacy copy is archived in that case.
+- Pure SM-2 replay is exported as `replaySm2(key, rows, options)` from `src/srs/replay.js`. Stage 4 supplies rows for one resolved card key after filtering tombstones; rows are sorted by ms ID. The D85 8-value row and D84 deterministic seed are retained. This helper does not read archives or FSRS state.
+- Invisible builder choices: raw verified storage transaction with rollback; a separate D87 completion flag keeps the existing SM-2 version compatible; browser scheduler fixtures declare the SM-2 version explicitly; live-log guard excludes the archive. No new dependency or CI job.
+- Local validation: 348 unit checks passed (28 files); build and 5 build checks passed. Six related browser specs: 74 passed, 16 D71 skips; final focused rerun (SM-2, language resolution and parity): 17 passed, including 4 already counted SM-2 cases (87 unique passed browser cases in total). Ports 4401/4402, one worker. No full local `npm test`. CI for the pushed fix must be checked with `gh pr checks 6`; the next gate verifies the final commit.
 
 ### Stage 3.3 build notes
 
@@ -517,4 +527,4 @@ Still open from Stage 3 (no record here that they are done):
 5. **Claude:** Stage 3 §14 item 13 (production equals a local build of the merge commit `95c640f`; CI and "Cloudflare Pages" green).
 6. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
-Next: Claude Code runs the Stage 3.3 gate; then owner checks the preview and merges; then Codex starts Stage 4 per docs/STAGE4_SPEC.md v2
+Next: a fresh session re-runs the Stage 3.3 gate; then Stage 4 is rebased on the fixed stage3-3
