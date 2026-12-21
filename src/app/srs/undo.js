@@ -24,7 +24,7 @@ function validStep(step) {
   if (step.t === 'k' || step.t === 's') return true;
   if (step.t !== 'g' || !Number.isInteger(step.g) || step.g < 1 || step.g > 4) return false;
   if (!isCardArray(step.a) || (step.p !== null && !isCardArray(step.p))) return false;
-  if (step.m !== undefined && (typeof step.m !== 'string' || !Array.isArray(step.e) || step.e.length !== 4)) return false;
+  if (step.m !== undefined && (typeof step.m !== 'string' || !Array.isArray(step.e) || step.e.length !== 8)) return false;
   return true;
 }
 

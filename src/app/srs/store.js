@@ -215,7 +215,24 @@ export function keyIndex(key) {
   return i;
 }
 
-const isEntry = (e) => Array.isArray(e) && e.length === 4 && e.every(isInt) && e[2] <= 4;
+const oldEntry = (e) => Array.isArray(e) && e.length === 4 && e.every(isInt) && e[2] <= 4;
+
+// D85: card keys remain interned in kb_revkeys. Grade 0 marks a v2 import.
+const isEntry = e => oldEntry(e) || (Array.isArray(e) && e.length === 8 &&
+  e.every(Number.isInteger) && e[2] >= 0 && e[2] <= 4 && e[7] >= 0 && e[7] <= 2);
+
+export function revRow(id, index, grade, seconds, result = {}) {
+  const duration = Math.round(Math.min(DURATION_CAP, Math.max(0, Number(seconds) || 0)) * 1000);
+  return [id, index, grade, duration, result.ivl ?? 0, result.lastIvl ?? 0, result.ease ?? 0, result.type ?? 0];
+}
+
+export function convertRow(month, row, result, used) {
+  const [offset, index, grade, seconds] = row;
+  let id = row.length === 4 ? Date.parse(month + '-01T00:00:00Z') + offset * 1000 : offset;
+  while (used.has(id)) id++;
+  used.add(id);
+  return row.length === 4 ? revRow(id, index, grade, seconds, result) : [id, ...row.slice(1)];
+}
 
 export function readChunk(month) {
   const raw = S.get(chunkKey(month), []);
@@ -233,15 +250,17 @@ export function logMonths() {
 }
 
 // Appends one log entry. Returns { month, entry } when written, null when dropped (counted in kb_srs_ui.logDropped).
-export function appendLogEntry(key, grade, atMs, durationSec = 0) {
+export function appendLogEntry(key, grade, atMs, durationSec = 0, result) {
   const month = monthOf(atMs);
-  const entry = [
-    Math.max(0, Math.floor((atMs - monthStart(atMs)) / 1000)),
-    keyIndex(key),
-    grade,
-    Math.min(DURATION_CAP, Math.max(0, Math.round(Number(durationSec) || 0))),
-  ];
   const chunk = chunkFor(month);
+  const used = new Set(chunk.entries.map(row => row[0]));
+  let id = Math.floor(atMs);
+  while (used.has(id)) id++;
+  if (monthOf(id) !== month) {
+    id = Math.floor(atMs);
+    while (used.has(id)) id--;
+  }
+  const entry = revRow(id, keyIndex(key), grade, durationSec, result);
   chunk.entries.push(entry);
   let ok = S.set(chunkKey(month), chunk.entries);
   if (!ok) {
@@ -280,10 +299,14 @@ export function removeLogEntry(month, entry) {
 // Appends many entries of one month at once (migration). Same drop rule as appendLog.
 export function appendLogBatch(items, atMs) {
   const month = monthOf(atMs);
-  const offset = Math.max(0, Math.floor((atMs - monthStart(atMs)) / 1000));
+  let id = Math.floor(atMs);
   const chunk = chunkFor(month);
   const before = chunk.entries.length;
-  for (const [key, grade] of items) chunk.entries.push([offset, keyIndex(key), grade, 0]);
+  const used = new Set(chunk.entries.map(row => row[0]));
+  for (const [key, grade] of items) {
+    while (used.has(id)) id++;
+    chunk.entries.push(revRow(id++, keyIndex(key), grade, 0));
+  }
   let ok = S.set(chunkKey(month), chunk.entries);
   if (!ok) { guard(atMs); ok = S.set(chunkKey(month), chunk.entries); }
   if (!ok) {
@@ -307,7 +330,7 @@ export function lastStudied() {
   for (const month of months) {
     const entries = readChunk(month);
     for (let i = entries.length - 1; i >= 0; i--) {
-      if (entries[i][2] >= 1) return Date.parse(`${month}-01T00:00:00Z`) + entries[i][0] * 1000;
+      if (entries[i][2] >= 1) return entries[i].length === 8 ? entries[i][0] : Date.parse(`${month}-01T00:00:00Z`) + entries[i][0] * 1000;
     }
   }
   return null;

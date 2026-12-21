@@ -38,7 +38,7 @@ export function ffFirstGraded(lang, now) {
     for (const month of logMonths()) {
       const base = Date.parse(`${month}-01T00:00:00Z`);
       for (const [offset, index, grade] of readChunk(month)) {
-        if (grade >= 1 && wanted.has(index) && !first.has(index)) first.set(index, base + offset * 1000);
+        if (grade >= 1 && wanted.has(index) && !first.has(index)) first.set(index, offset > 1e10 ? offset : base + offset * 1000);
       }
     }
   }
