@@ -14,7 +14,7 @@ export const KEYS = {
   cfg: 'kb_srs_cfg',
   ui: 'kb_srs_ui',
   meta: 'kb_srs_meta',
-  undo: 'kb_srs_undo',
+  undo: 'kb_srs_undo', version: 'kb_sm2_version', legacyFsrs: 'kb_legacyFsrs',
 };
 
 // §3.7 storage guard thresholds (characters of all kb_ keys, names included).
@@ -321,7 +321,7 @@ export function appendLogBatch(items, atMs) {
 export function readLog() {
   const months = {};
   for (const month of logMonths()) months[month] = readChunk(month);
-  return { revkeys: revkeyList(), months };
+  return { revkeys: revkeyList(), months, legacyFsrs: S.get(KEYS.legacyFsrs, null) };
 }
 
 // Time (ms) of the newest entry with grade >= 1 in the newest chunk that has one (§3.4); null if none.
