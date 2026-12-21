@@ -72,7 +72,7 @@ export function createLocal(storage = S, now = Date.now) {
           local: { key, row }, deleted: false }] : [];
     });
   }
-  function writeLogs(logs) {
+  function writeLogs(logs, prepareOnly = false) {
     // Preserve every surviving local row verbatim so device-only undo snapshots remain valid.
     const keys = storage.get('kb_revkeys', []), indices = Array.isArray(keys) ? keys.slice() : [];
     const months = new Map(), used = new Map();
@@ -88,22 +88,28 @@ export function createLocal(storage = S, now = Date.now) {
       if (new Date(id).toISOString().slice(0,7) !== month) {
         id = Date.parse(log.reviewed_at); while (taken.has(id)) id--;
       }
-      row[0] = id; taken.add(id); months.get(key).push(row); log.local = { key, row };
+      row[0] = id; taken.add(id); months.get(key).push(row);
+      if (!log.local) log.pendingLocal = true;
+      log.local = { key, row };
     }
+    if (prepareOnly) return;
     must(storage.set('kb_revkeys', indices));
     for (const key of storage.keys().filter(logKey)) if (!months.has(key)) must(storage.remove(key));
     for (const [key, rows] of months) must(storage.set(key, rows.sort((a,b) => a[0]-b[0])));
+    for (const log of Object.values(logs)) if (!log.deleted && !log.pruned) log.pendingLocal = false;
   }
   return {
     storage, sourceKey, readItems, readLogs,
     items: () => storage.keys().filter(syncedKey).flatMap(readItems),
     logs: () => storage.keys().filter(logKey).sort().flatMap(readLogs),
+    prepareLogs: logs => writeLogs(logs,true),
     subscribe: fn => storage.subscribe(fn),
     protectPruning: fn => storage.protectPruning?.(fn),
     apply(items, logs) { storage.silence(() => {
-      for (const row of items) writeItem(row);
-      if (logs) writeLogs(logs);
-      resetStoreCache();
+      try {
+        for (const row of items) writeItem(row);
+        if (logs) writeLogs(logs);
+      } finally { resetStoreCache(); }
     }); },
     replace(items, logs) { storage.silence(() => {
       for (const key of storage.keys().filter(k => syncedKey(k) || logKey(k) || k === 'kb_revkeys' || k === 'kb_srs_undo'))

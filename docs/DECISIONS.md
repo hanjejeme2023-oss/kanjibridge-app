@@ -158,3 +158,4 @@ Also for the owner (wording, not proposals): the rows marked ★ in `docs/STAGE2
 - Malformed device-only sync metadata and dates fall back safely so signed-out study keeps working; the RLS runner stores only the public dev project ref as its guard and reads the URL from `.env.local`.
 - Study keyboard shortcuts ignore active modal dialogs and account controls; Enter activates the focused account/dialog button and cannot grade a card behind it.
 - Automatic first-use choices recheck the decision table after the fresh server read; concurrent first sign-ins prompt instead of silently replacing newly arrived records.
+- Pulls persist an apply journal before local writes and advance cursors only after materialization; a separate observed-local baseline prevents retry failures from turning absent incoming rows into user deletions.

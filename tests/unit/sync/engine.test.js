@@ -233,3 +233,39 @@ it('a first-sign-in race asks instead of replacing data that arrived after the e
   expect(s.rows().items.some(r=>r.kind==='custom'&&!r.deleted)).toBe(false);
   expect(storage.get('kb_custom')).toEqual(['local']);
 });
+
+it('a failed local pull is reapplied before the cursor can mark it complete', async () => {
+  const s=fakeServer(),a=await make(s),b=await make(s);
+  a.storage.set('kb_read',['p1']);await a.engine.syncNow();
+  const original=b.storage.set.bind(b.storage);b.storage.set=(k,v,f)=>k==='kb_read'?false:original(k,v,f);
+  await b.engine.syncNow();expect(b.engine.status().state).toBe('error');
+  b.storage.set=original;await b.engine.syncNow();
+  expect(b.storage.get('kb_read')).toEqual(['p1']);expect(b.engine.status().state).toBe('synced');
+});
+
+it('a partially written log pull resumes after reload without duplicating UUIDs', async () => {
+  const s=fakeServer(),a=await make(s),b=await make(s);
+  review(a,'w0001:vi:r',3,Date.UTC(2026,8,1));review(a,'w0002:vi:r',4,Date.UTC(2026,11,21));await a.engine.syncNow();
+  const original=b.storage.set.bind(b.storage);b.storage.set=(k,v,f)=>k==='kb_revlog_2026-12'?false:original(k,v,f);
+  await b.engine.syncNow();expect(b.storage.get(STATE_KEY).pendingApply).toBe(true);b.engine.stop();b.storage.set=original;
+  const engine=createEngine({backend:b.backend,local:b.local});devices.push({engine});await engine.start();
+  expect(b.local.logs()).toHaveLength(2);expect(s.rows().logs).toHaveLength(2);expect(engine.status().state).toBe('synced');
+});
+it('local changes made after a failed pull do not delete incoming records that were not materialized', async () => {
+  const s=fakeServer(),a=await make(s),b=await make(s);a.storage.set('kb_read',['remote']);await a.engine.syncNow();
+  const original=b.storage.set.bind(b.storage);b.storage.set=(k,v,f)=>k==='kb_read'?false:original(k,v,f);
+  await b.engine.syncNow();b.storage.set=original;b.storage.set('kb_read',['local']);await b.engine.syncNow();
+  expect(b.storage.get('kb_read').sort()).toEqual(['local','remote']);
+  expect(s.rows().items.filter(r=>r.kind==='read'&&!r.deleted)).toHaveLength(2);
+});
+
+it('partial physical writes refresh cached views before the learner can change them', async () => {
+  const s=fakeServer(),a=await make(s);let store,visible=[];
+  const b=await make(s,{},'a',{onData:()=>{if(store)visible=store.get('kb_read',[]);}});store=b.storage;
+  a.storage.set('kb_read',['remote']);a.storage.set('kb_custom',['w1']);await a.engine.syncNow();
+  const original=b.storage.set.bind(b.storage);b.storage.set=(k,v,f)=>k==='kb_custom'?false:original(k,v,f);
+  await b.engine.syncNow();expect(visible).toEqual(['remote']);b.storage.set=original;
+  b.storage.set('kb_read',[...visible,'local']);await b.engine.syncNow();
+  expect(b.storage.get('kb_read').sort()).toEqual(['local','remote']);
+  expect(s.rows().items.filter(r=>r.kind==='read'&&!r.deleted)).toHaveLength(2);
+});

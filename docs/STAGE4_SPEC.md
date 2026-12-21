@@ -218,7 +218,7 @@ back toward 3,500,000. Sync metadata needs separate quota/error handling.
 
 Stage 4 adds device-only `kb_sync_state` (owner / previous owner, per-table
 cursors, baseline, durable outbox, UUID-to-local-log mapping, last sync and
-replacement journal). Supabase persists its session under its library-managed
+replacement/apply journals and observed-local fingerprints). Supabase persists its session under its library-managed
 `sb-*-auth-token` key (device-only). Neither enters the sync inventory.
 
 Implementation choice (invisible): normalized membership rows avoid replacing
