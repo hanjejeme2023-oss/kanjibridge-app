@@ -6,6 +6,7 @@ One entry per session, newest first. Each entry gives the date, the author and w
 
 - Detect unversioned FSRS-era study values by key existence, including corrupt JSON, empty cards and practice-only progress. Archive exact raw strings and verify before resetting or setting completion flags (D87).
 - Preserve fresh-store, v2-only migration, versioned SM-2, settings and failure/retry behavior. Add unit regressions for gate inputs A/B/C, fresh stores and each study key, plus a browser regression covering raw archive preservation through grading and reload without duplicate reviews. The requested regressions failed on the old code; validation results are in HANDOFF.
+- Explicitly mark the populated/empty P2 glyph and P4-null parity fixtures as SM-2 so their intended live practice values remain available for the existing comparisons; an unversioned practice-only fixture is now an archive/restart input.
 
 ## 2026-12-21 — Codex — Stage 3.3 post-gate fixes
 

@@ -197,7 +197,7 @@ test('P2 fresh false-friend long-list render cases', async ({ isolatedBrowser: b
 test('P2 seeded wrong, empty, jz, and fresh vi cases', async ({ isolatedBrowser: browser }) => {
   const f = await baselineFixtures(browser);
   const results = { [f.glyphs[0]]: { zh: 0 }, [f.glyphs[2]]: { vi: 0 }, [f.glyphs[3]]: { zh: 0 }, [f.glyphs[1]]: { zh: 1, vi: 1 } };
-  const pair = await createParity(browser, { storage: jsonStorage({ kb_glyphquiz: results }) });
+  const pair = await createParity(browser, { storage: jsonStorage({ kb_sm2_version: 1, kb_glyphquiz: results }) });
   try {
     await pair.act(async (page) => { await nav(page, 'glyph'); await page.locator('#gfilter button[data-p="wrong"]').click(); }); await pair.checkpoint('P2-05');
     await pair.act((page) => page.locator('#gmode button[data-g="quiz"]').click()); await pair.checkpoint('P2-06');
@@ -205,7 +205,7 @@ test('P2 seeded wrong, empty, jz, and fresh vi cases', async ({ isolatedBrowser:
     await pair.act(async (page) => { await nav(page, 'ff'); await page.locator('#fffilter button[data-f="vi"]').click(); }); await pair.checkpoint('P2-13');
   } finally { await pair.close(); }
 
-  const empty = await createParity(browser, { storage: jsonStorage({ kb_glyphquiz: {} }) });
+  const empty = await createParity(browser, { storage: jsonStorage({ kb_sm2_version: 1, kb_glyphquiz: {} }) });
   try {
     await empty.act(async (page) => { await nav(page, 'glyph'); await page.locator('#gfilter button[data-p="wrong"]').click(); }); await empty.checkpoint('P2-07');
   } finally { await empty.close(); }
@@ -238,6 +238,7 @@ test('P4 corrupt storage parity', async ({ isolatedBrowser: browser }) => {
 
 test('P4-null safe null values and invalid custom JSON parity', async ({ isolatedBrowser: browser }) => {
   const storage = {
+    kb_sm2_version: '1',
     ...jsonStorage(Object.fromEntries([
       'kb_mute', 'kb_auto', 'kb_target', 'kb_newtoday', 'kb_ruletest', 'kb_ex_open',
       'kb_ffcard', 'kb_read', 'kb_unknown', 'kb_glyphquiz', 'kb_glyph',
