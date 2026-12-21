@@ -35,3 +35,18 @@ it('matures at 21 days', () => {
   expect(isMastered([0,20])).toBe(false);
   expect(isMastered([0,21])).toBe(true);
 });
+
+it('rejects invalid options and keeps the previous deck', () => {
+  const initial = deck();
+  for (const change of [{learningSteps:[0]}, {reviewLimit:0}, {dayStart:24}, {startingEase:1}, {newInterval:101}, {maximumInterval:-1}]) {
+    expect(saveDeck({...initial,...change})).toBe(false);
+    expect(deck()).toEqual(initial);
+  }
+});
+it('tags a leech and retains the tag after relearning', () => {
+  seed(key,{due:now,last:now-86400000,lapses:7});
+  const {card} = grade(key,1,{now});
+  expect(card.leech).toBe(1);
+  grade(key,3,{now:card.due});
+  expect(memory(key).leech).toBe(1);
+});
