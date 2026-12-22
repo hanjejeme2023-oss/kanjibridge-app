@@ -160,6 +160,10 @@ async function withCaptureSetup(pages, name, capture) {
     bar.style.display = 'none';
     return { style };
   });
+  // Stage 3 N14 (docs/STAGE3_SPEC.md §13.3, D91): app v2 has no highlight in the Japanese example translations. On the new
+  // page each translation that holds one is shown as plain text while measuring, then restored. The source <mark> stays.
+  const translations = await pages[1].evaluate(() => [...document.querySelectorAll('.example .translation')]
+    .filter(el => el.querySelector('mark[data-ja]')).map(el => { const html = el.innerHTML; el.textContent = el.textContent; return html; }));
   try {
     if (name.split('-retry-')[0] === 'P1-56') await neutralPointer(pages);
     return await capture();
@@ -170,6 +174,14 @@ async function withCaptureSetup(pages, name, capture) {
       if (prior.style === null) bar.removeAttribute('style');
       else bar.setAttribute('style', prior.style);
     }, pairsPrior);
+    await pages[1].evaluate((saved) => {
+      const plain = [...document.querySelectorAll('.example .translation')].filter(el => !el.children.length);
+      saved.forEach((html) => {
+        const text = Object.assign(document.createElement('div'), { innerHTML: html }).textContent;
+        const index = plain.findIndex(el => el.textContent === text);
+        if (index >= 0) plain.splice(index, 1)[0].innerHTML = html;
+      });
+    }, translations);
     await pages[1].evaluate((left) => { document.querySelector('#nav').scrollLeft = left; }, savedScroll);
     await pages[0].evaluate(([stat, mode]) => { document.querySelector('#topstat').textContent = stat; document.querySelector('#ffmode button[data-m="cards"]').textContent = mode; }, [baselineTopstat, baselineMode]);
     if (together) await pages[0].evaluate((text) => { document.querySelector('#count-cards').textContent = text; }, baselineCount);

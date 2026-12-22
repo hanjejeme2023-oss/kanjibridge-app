@@ -319,6 +319,7 @@ Decided (D40, Q8 (a)):
 - **zh:** `level`, then the highest HSK level among the word's characters (`chars.level`, matched by character; unknown = 99), then the known-kanji score (higher first), then `word_id`. `freq_vi` is not used for Chinese (the bug of §2.4).
 - `kb_custom` words come after the deck, in the order they were added (unchanged from app v2).
 - The order is computed once per language at start.
+- **D89:** when new cards are chosen, words with no `:card` example in that language move behind all other words (custom words included); each group keeps the order above.
 
 ### 5.5 Filters
 
@@ -549,6 +550,7 @@ All with an injected clock (`now` arguments) and, where code reads the clock, `v
   - **N10** storage snapshots ignore the keys of §3.2 (new) and `kb_newtoday`;
   - **N11** the nav's `scrollLeft` (Note 25 and D45 fix), at every width; the guard of §13.2 replaces the comparison.
   - **N12** (D46) the text of `#count-cards` when `kb_target` is `both`: on both pages it is set to the same text (the new app's) before measuring, with the technique of N8, because in Together the nav count is the zh count plus the vi count (§5.7: 10,820; app v2: 3,837). Geometry is still compared. The value is tested by a separate non-parity browser test (§13.2).
+  - **N14** (D91) the highlight in a Japanese example translation: on the new page, a `.example .translation` that contains `mark[data-ja]` is shown as the same plain text while measuring and restored afterwards, because app v2 has no such mark. The source-sentence `<mark>` and every other element are compared as before. The highlight is tested by `tests/browser/ja-highlight.spec.js`. (N13 is in `STAGE3_1_SPEC.md`.)
 - False friends **Learn** mode is not compared (new behaviour). P1-17..27 keeps the List-mode checkpoints; its flashcard checkpoints move to the §13.2 tests.
 - Any other difference found is a defect or a question (§16), never a new normalisation by Codex.
 
