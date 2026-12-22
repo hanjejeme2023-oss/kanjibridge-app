@@ -91,7 +91,7 @@ it('multiple replacements retain all displaced copies, and a newer concurrent im
   const first=await imported(a),second={...first,kb_read:'["latest"]'};
   let release,entered;const waiting=new Promise(resolve=>entered=resolve),blocked=new Promise(resolve=>release=resolve);
   const importing=a.engine.importRecords(first,async()=>{entered();await blocked;});await waiting;
-  await b.engine.importRecords(second);release();await importing;
+  await b.engine.importRecords(second);release();const result=await importing;expect(result.importSuperseded).toBe(true);
   expect(a.storage.get('kb_read')).toEqual(['latest']);expect(a.storage.get(RECOVERY_KEY)).toHaveLength(1);
   await b.engine.importRecords(first);await a.engine.syncNow();
   expect(a.storage.get(RECOVERY_KEY)).toHaveLength(2);expect(a.storage.get(RECOVERY_KEY)[0].values.kb_read).toBeUndefined();
