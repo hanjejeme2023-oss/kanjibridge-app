@@ -4,12 +4,15 @@ import { newCard } from '../srs/sm2.js';
 import { toArray } from '../app/srs/store.js';
 import { nextDayStart } from '../app/srs/day.js';
 import { createDebugLog } from '../app/debug.js';
+import { records, replaceRecords, rawStore, RECOVERY_KEY, BackupError, validateValues } from '../backup/records.js';
+import { createLocal } from './local.js';
 import { syncedKey, logKey, fingerprint } from './local.js';
 
+const INITIAL_GENERATION = '00000000-0000-0000-0000-000000000000';
 export const STATE_KEY = 'kb_sync_state';
 const clone = v => structuredClone(v);
 const fresh = () => ({ v: 1, owner: null, previousOwner: null, initialized: false,
-  cursors: { items: null, logs: null }, items: {}, logs: {}, outbox: {}, seq: 0, lastSync: null, replacement: null, pendingApply: false, observed: {} });
+  cursors: { items: null, logs: null }, items: {}, logs: {}, outbox: {}, seq: 0, lastSync: null, replacement: null, generation: null, importJob: null, pendingApply: false, observed: {} });
 const logSlot = id => `l:${id}`;
 const itemSlot = row => `i:${itemKey(row)}`;
 const summary = (items, logs) => ({ cards: items.filter(r => r.kind === 'card' && !r.deleted).length,
@@ -38,12 +41,13 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     [itemKey(r), {source:local.sourceKey(r),value:JSON.stringify(r.value)}])); };
   let user = null, member = false, active = false, stopped = false, epoch = 0;
   let pruneOff = null;
+  let importing = false;
   let running = null, connecting = null, retry = 0, timer = null, unsubscribe = null, authOff = null;
-  let status = { state: 'signed-out', user: null, pending: 0, lastSync: state.lastSync, choice: null, configured: !!backend };
+  let status = { state: 'signed-out', user: null, pending: 0, lastSync: state.lastSync, choice: null, configured: !!backend, recovery:storage.keys().includes(RECOVERY_KEY) };
   const listeners = new Set();
   const emit = patch => {
     if (patch.state === 'error') debug('sync-error','sync');
-    status = { ...status, ...patch, user, pending: Object.keys(state.outbox).length, lastSync: state.lastSync };
+    status = { ...status, ...patch, user, pending: Object.keys(state.outbox).length + Number(!!state.importJob), lastSync: state.lastSync };
     for (const fn of listeners) fn(status);
     return status;
   };
@@ -57,7 +61,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
   const cancelTimer = () => { if (timer !== null) timers.clearTimeout(timer); timer = null; };
   function schedule(ms = 2000) {
     cancelTimer();
-    if (active && !stopped) timer = timers.setTimeout(() => { timer = null; void syncNow(); }, ms);
+    if (active && !stopped && !importing) timer = timers.setTimeout(() => { timer = null; void syncNow(); }, ms);
   }
   function capture(key, flags = {}) {
     if (!active || stopped) return;
@@ -116,11 +120,16 @@ export function createEngine({ backend, local, options = () => ({}), listening =
   const guard = version => { if (version !== epoch || stopped || !user) throw new Error('session changed'); };
   async function fetchRows(all = false) {
     const version = epoch;
+    const generation = await backend.generation(user.id); guard(version);
     const [items, logs] = await Promise.all([
       backend.pullItems(user.id, all ? null : state.cursors.items),
       backend.pullLogs(user.id, all ? null : state.cursors.logs),
     ]);
-    guard(version); return { items, logs };
+    guard(version);
+    if (generation !== await backend.generation(user.id)) throw new Error('dataset changed during pull');
+    guard(version);
+    if (!all && generation !== state.generation) throw new Error('dataset changed');
+    return { items, logs, generation };
   }
   function applyLocal(items,logs) {
     try { local.apply(items,logs); }
@@ -223,7 +232,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     }
     if (!batch.length) return false;
     const sent = batch.map(([, entry]) => clone(entry.row));
-    const accepted = type === 'logs' ? await backend.pushLogs(user.id, sent) : await backend.pushItems(user.id, sent);
+    const accepted = type === 'logs' ? await backend.pushLogs(user.id, sent, state.generation) : await backend.pushItems(user.id, sent, state.generation);
     guard(version);
     // Only acknowledge the precise revision that was sent. New local edits remain queued.
     for (const [key, entry] of batch) {
@@ -237,14 +246,54 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     }
     save(); return true;
   }
+  async function checkGeneration() {
+    const version = epoch, generation = await backend.generation(user.id); guard(version);
+    // Existing Stage 4 baselines belong to the initial generation, before any import.
+    if (!state.generation) state.generation = INITIAL_GENERATION;
+    if (state.generation === generation) return;
+    const remote = await fetchRows(true); guard(version);
+    const next = fresh(); next.owner = user.id; next.previousOwner = state.previousOwner;
+    next.generation = remote.generation; next.initialized = true; next.lastSync = state.lastSync;
+    next.items = Object.fromEntries(remote.items.map(r => [itemKey(r),clone(r)]));
+    next.logs = Object.fromEntries(remote.logs.map(r => [r.log_id,clone(r)]));
+    // Stage the codec away from physical storage. Preserve the opaque local archive.
+    const staged = rawStore(records(storage));
+    createLocal(staged,now).replace(remote.items,next.logs);
+    next.observed = Object.fromEntries(createLocal(staged,now).items().map(r =>
+      [itemKey(r),{source:local.sourceKey(r),value:JSON.stringify(r.value)}]));
+    const extra = [[STATE_KEY,JSON.stringify(next)]];
+    // Keep each displaced copy, including unsent reviews. Never overwrite an
+    // earlier recovery copy; quota failure leaves this device and outbox intact.
+    const recoveries = storage.get(RECOVERY_KEY,[]);
+    if (!Array.isArray(recoveries)) throw new Error('invalid recovery store');
+    extra.unshift([RECOVERY_KEY,JSON.stringify([...recoveries,
+      {at:new Date(now()).toISOString(),generation:state.generation,values:records(storage)}])]);
+    replaceRecords(staged.snapshot(),extra,storage);
+    state = next;
+    emit({ recovery:true }); onData({replace:true});
+  }
   async function run(urgent = false) {
     const version = epoch;
-    if (!online()) { emit({ state: Object.keys(state.outbox).length ? 'offline' : 'synced' }); schedule(5000); return; }
+    if (!online()) { emit({ state: Object.keys(state.outbox).length || state.importJob ? 'offline' : 'synced' }); schedule(5000); return; }
     emit({ state: 'syncing' });
     debug('sync-start',urgent?'urgent':'sync');
     try {
       const allowed = urgent ? member : await backend.member(user.id); guard(version);
       if (!allowed) { active = false; member = false; emit({ state: 'not-member' }); return; }
+      if (state.importJob) {
+        const job = state.importJob;
+        const current = await backend.generation(user.id); guard(version);
+        if (current === job.expected || current === job.token) {
+          const generation = await backend.replaceDataset(user.id,job.expected,job.token,job.items,job.logs); guard(version);
+          if (generation !== job.token) throw new Error('replacement not acknowledged');
+          state.generation = generation; state.importJob = null; save();
+        } else {
+          // A later import won while this client was awaiting an acknowledgement.
+          // checkGeneration retains this displaced copy before adopting that import.
+          state.importJob = null;
+        }
+      }
+      await checkGeneration();
       repairLocal();
       if (state.replacement?.direction === 'server') {
         local.replace(Object.values(state.items), state.logs);
@@ -268,7 +317,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
   }
   function syncNow(urgent = false) {
     cancelTimer();
-    if (!active || !user || !member || stopped) return Promise.resolve(status);
+    if (!active || !user || !member || stopped || importing) return Promise.resolve(status);
     if (running) return running;
     running = run(urgent).finally(() => { running = null; });
     return running;
@@ -283,7 +332,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     else await choose(action === 'empty' ? 'local' : action, { automatic: true });
   }
   async function choose(direction, { automatic = false } = {}) {
-    if (!user || !member || stopped || !['local', 'server'].includes(direction)) return;
+    if (importing || !user || !member || stopped || !['local', 'server'].includes(direction)) return;
     if (running) await running;
     active = false; const version = epoch;
     try {
@@ -302,7 +351,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       const uid = user.id, previousOwner = state.owner || state.previousOwner;
       const items = direction === 'local' ? local.items() : remote.items;
       const logs = direction === 'local' ? local.logs() : remote.logs;
-      state = fresh(); state.owner = uid; state.previousOwner = previousOwner;
+      state = fresh(); state.owner = uid; state.previousOwner = previousOwner; state.generation = remote.generation;
       if (direction === 'local') {
         for (const row of remote.items) queueItem({ ...row, deleted: true });
         for (const row of remote.logs) queueLog({ ...row, deleted: true });
@@ -321,6 +370,49 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       }
       active = true; emit({ state: 'syncing', choice: null }); await syncNow();
     } catch { if (version === epoch) emit({ state: 'error' }); }
+  }
+  async function importRecords(values, beforeReplace = async () => {}) {
+    if (importing || stopped) throw new BackupError('busy');
+    validateValues(values);
+    importing = true; cancelTimer();
+    const wasActive = active, version = epoch;
+    let importedGeneration = null;
+    try {
+      if (connecting) await connecting;
+      if (running) await running;
+      if (version !== epoch) throw new BackupError('busy');
+      if (user && (!member || !online())) throw new BackupError('online');
+      const expected = user ? await backend.generation(user.id) : null;
+      if (version !== epoch) throw new BackupError('busy');
+      // The caller downloads the *current* snapshot, after any in-flight sync.
+      await beforeReplace(records(storage));
+      if (version !== epoch) throw new BackupError('busy');
+      const next = fresh();
+      if (user) {
+        const token = importedGeneration = uuid(), decoded = createLocal(rawStore(values),now);
+        next.owner = user.id; next.previousOwner = state.previousOwner;
+        next.generation = token; next.initialized = true;
+        for (const row of decoded.logs()) {
+          const log = {...clone(row),log_id:uuid(),updated_at:null}; next.logs[log.log_id] = log;
+        }
+        for (const row of decoded.items()) {
+          const item = {...clone(row),updated_at:null,
+            ...(row.kind === 'card' ? {heads:logHeads(next.logs,row.item_id)} : {})};
+          next.items[itemKey(item)] = item;
+        }
+        next.observed = Object.fromEntries(decoded.items().map(r =>
+          [itemKey(r),{source:local.sourceKey(r),value:JSON.stringify(r.value)}]));
+        next.importJob = {expected,token,items:Object.values(next.items),logs:Object.values(next.logs)};
+      }
+      // Data + ownership + durable replace intent commit or roll back together.
+      replaceRecords(values,[[STATE_KEY,user ? JSON.stringify(next) : null]],storage);
+      state = next; active = !!user; emit({state:user?'syncing':'signed-out',choice:null}); onData({replace:true});
+    } catch (error) { if(version === epoch) active = wasActive; throw error; }
+    finally { importing = false; if(active && Object.keys(state.outbox).length)schedule(); }
+    if (user) await syncNow();
+    else emit({state:'signed-out',choice:null});
+    return {...status, replacementPending:!!state.importJob,
+      importSuperseded:!!importedGeneration && state.generation !== importedGeneration};
   }
   async function connect(nextUser) {
     if (stopped) return;
@@ -401,7 +493,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       if (user && !active && !status.choice && status.state !== 'not-member') await connect(user);
       return syncNow(urgent);
     },
-    choose,
+    choose, importRecords,
     cancelChoice() { emit({ state: 'choice' }); },
     stop() { stopped = true; ++epoch; active = false; cancelTimer(); unsubscribe?.(); pruneOff?.(); authOff?.(); listeners.clear(); },
   };

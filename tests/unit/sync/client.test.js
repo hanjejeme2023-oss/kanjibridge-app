@@ -9,7 +9,7 @@ function stub(respond) {
       if (method === 'then') return (resolve,reject) => Promise.resolve(respond(call)).then(resolve,reject);
       return (...args) => { call.methods.push([method,...args]); return query; };
     } }); return query;
-  }, auth: {} };
+  }, rpc(name,args) { const call={rpc:name,args};calls.push(call);return Promise.resolve(respond(call)); }, auth: {} };
   return { client, calls };
 }
 it('inclusive cursors and keyset pages keep >500 equal-timestamp rows', async () => {
@@ -23,21 +23,22 @@ it('inclusive cursors and keyset pages keep >500 equal-timestamp rows', async ()
   expect(calls[1].methods.find(m=>m[0]==='or')[1]).toContain('kind.eq."custom"');
   expect(calls.every(c=>c.methods.some(m=>m[0]==='limit'&&m[1]===500))).toBe(true);
 });
-it('card envelopes contain source UUIDs; local bookkeeping never reaches the server', async () => {
-  const {client,calls}=stub(call=>({data:call.methods.find(m=>m[0]==='upsert')?.[1]??[]}));
+it('generation-fenced card batches contain only wire fields and source UUIDs', async () => {
+  const {client,calls}=stub(call=>({data:{items:call.args.item_rows,logs:[]}}));
   const row={kind:'card',item_id:'w1:zh:r',value:[1,2],deleted:false,heads:['uuid'],local:'private',seq:8};
-  const [result]=await createSupabaseBackend(client).pushItems('a',[row]);
-  expect(result.value).toEqual([1,2]); expect(result.heads).toEqual(['uuid']);
-  expect(calls[0].methods[0][1][0]).toEqual({user_id:'a',kind:'card',item_id:'w1:zh:r',value:{state:[1,2],logs:['uuid']},deleted:false});
+  const [result]=await createSupabaseBackend(client).pushItems('a',[row],'generation');
+  expect(result.value).toEqual([1,2]);expect(result.heads).toEqual(['uuid']);
+  expect(calls[0]).toEqual({rpc:'sync_push',args:{expected_user_id:'a',expected_generation:'generation',log_rows:[],item_rows:[{
+    kind:'card',item_id:'w1:zh:r',value:{state:[1,2],logs:['uuid']},deleted:false,
+  }]}});
 });
-it('live logs insert without updates; only monotonic tombstones update review rows', async () => {
+it('logs and monotonic tombstones use the same atomic generation-fenced RPC', async () => {
   const row={log_id:'uuid',card_key:'w1:zh:r',reviewed_at:'2026-12-21',payload:[1],deleted:true,local:{row:[1]}};
-  const {client,calls}=stub(()=>({data:[row]}));
-  await createSupabaseBackend(client).pushLogs('a',[row]);
-  expect(calls[0].methods.find(m=>m[0]==='upsert')[2].ignoreDuplicates).toBe(true);
-  expect(calls[1].methods).toContainEqual(['update',{deleted:true}]);
-  expect(calls[0].methods[0][1][0]).not.toHaveProperty('local');
-  expect(calls.at(-1).methods).toContainEqual(['in','log_id',['uuid']]);
+  const {client,calls}=stub(call=>({data:{logs:call.args.log_rows,items:[]}}));
+  expect(await createSupabaseBackend(client).pushLogs('a',[row],'generation')).toHaveLength(1);
+  expect(calls[0].rpc).toBe('sync_push');expect(calls[0].args.expected_generation).toBe('generation');expect(calls[0].args.expected_user_id).toBe('a');
+  expect(calls[0].args.log_rows[0]).not.toHaveProperty('local');
+  expect(calls[0].args.log_rows[0]).not.toHaveProperty('user_id');
 });
 it('Google uses redirect flow, persists the return URL, and sign-out is local to this device', async () => {
   const client={auth:{ signInWithOAuth:vi.fn(async()=>({})),signOut:vi.fn(async()=>({})) }};
@@ -51,11 +52,22 @@ it('backend errors reject without exposing their details', async () => {
   await expect(createSupabaseBackend(client).pullLogs('a',null)).rejects.toThrow('backend request failed');
 });
 
-it('500-row review batches acknowledge UUIDs in URL-safe groups', async () => {
-  const {client,calls}=stub(()=>({data:[]}));
+it('500-row review batches use a body rather than UUID URL filters', async () => {
+  const {client,calls}=stub(()=>({data:{logs:[],items:[]}}));
   await createSupabaseBackend(client).pushLogs('a',Array.from({length:500},(_,i)=>({
     log_id:String(i),card_key:'w1:zh:r',reviewed_at:'2026-12-21',payload:[1],deleted:true,
-  })));
-  const filters=calls.flatMap(c=>c.methods.filter(m=>m[0]==='in'));
-  expect(filters).toHaveLength(10);expect(filters.every(m=>m[2].length<=100)).toBe(true);
+  })),'generation');
+  expect(calls).toHaveLength(1);expect(calls[0].args.log_rows).toHaveLength(500);
+});
+it('replacement is one idempotent request with expected and replacement generations; no device metadata',async()=>{
+  const {client,calls}=stub(call=>({data:call.rpc==='sync_generation'?'before':'operation'}));
+  const backend=createSupabaseBackend(client);
+  expect(await backend.generation('a')).toBe('before');
+  expect(await backend.replaceDataset('a','before','operation',[
+    {kind:'card',item_id:'w1:zh:r',value:[1,2],heads:['log'],deleted:false,updated_at:'private'},
+  ],[{log_id:'log',card_key:'w1:zh:r',reviewed_at:'2026-12-22',payload:[1],deleted:false,local:{private:true}}])).toBe('operation');
+  const request=calls[1];expect(request.rpc).toBe('sync_replace');expect(request.args.expected_generation).toBe('before');
+  expect(request.args.replacement_generation).toBe('operation');expect(request.args.expected_user_id).toBe('a');
+  expect(request.args.item_rows[0]).not.toHaveProperty('updated_at');expect(request.args.log_rows[0]).not.toHaveProperty('local');
+  expect(JSON.stringify(request)).not.toContain('private');
 });

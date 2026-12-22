@@ -9,6 +9,19 @@ export function memory(initial = {}) {
   let silent = false;
   return {
     fail: false, values,
+    snapshot: () => Object.fromEntries(values),
+    transact(entries) {
+      if (this.fail) return false;
+      const before = new Map(values), wasSilent = silent;silent = true;
+      try {
+        for (const [k,v] of entries) {
+          if (v === null) { if (!this.remove(k)) throw new Error('write'); }
+          else { values.set(k,v); }
+        }
+        return true;
+      } catch { values.clear();for(const [k,v] of before)values.set(k,v);return false; }
+      finally { silent = wasSilent; }
+    },
     signal(flags) { for (const fn of listeners) fn(null, flags); },
     get: (k, d) => values.has(k) ? JSON.parse(values.get(k)) : d,
     set(k, v, flags = {}) { if (this.fail) return false; values.set(k, JSON.stringify(v));
@@ -23,6 +36,9 @@ export function memory(initial = {}) {
 }
 const copy = x => structuredClone(x);
 export function fakeServer() {
+  const generations = new Map();
+  const generation = uid => { if (!generations.has(uid)) generations.set(uid,'00000000-0000-0000-0000-000000000000'); return generations.get(uid); };
+  const fence = (uid,g) => { if (generation(uid) !== g) throw new Error('dataset changed'); };
   const items = new Map(), logs = new Map(), members = new Set(['a', 'b']);
   let tick = Date.UTC(2026,11,21), beforePushItems = null;
   const stamp = () => new Date(++tick).toISOString();
@@ -48,14 +64,24 @@ export function fakeServer() {
         async ensureProfile(id) { check(id); },
         async pullItems(id, cursor) { check(id); return server.rows(id).items.filter(r => !cursor || r.updated_at >= cursor); },
         async pullLogs(id, cursor) { check(id); return server.rows(id).logs.filter(r => !cursor || r.updated_at >= cursor); },
-        async pushItems(id, rows) {
+        async generation(id) { check(id); return generation(id); },
+        async replaceDataset(id, expected, token, replacementItems, replacementLogs) {
+          check(id); if (generation(id) === token) return token;
+          fence(id,expected);
+          const nextItems = new Map(replacementItems.map(row => [itemKey(row),{...copy(row),updated_at:stamp()}]));
+          const nextLogs = new Map(replacementLogs.map(({log_id,card_key,reviewed_at,payload,deleted}) =>
+            [log_id,{log_id,card_key,reviewed_at,payload:copy(payload),deleted,updated_at:stamp()}]));
+          items.set(id,nextItems); logs.set(id,nextLogs); generations.set(id,token);return token;
+        },
+        async pushItems(id, rows, expected = generation(id)) {
           check(id); if (beforePushItems) await beforePushItems(rows);
+          check(id); fence(id,expected);
           server.batches.push(['items', rows.length]);
           return rows.map(row => { const saved = { ...copy(row), updated_at: stamp() };
             get(items, id).set(itemKey(saved), saved); return copy(saved); });
         },
-        async pushLogs(id, rows) {
-          check(id); server.batches.push(['logs', rows.length]);
+        async pushLogs(id, rows, expected = generation(id)) {
+          check(id); fence(id,expected); server.batches.push(['logs', rows.length]);
           return rows.map(row => {
             const old = get(logs, id).get(row.log_id);
             if (old) { if (row.deleted) { old.deleted = true; old.updated_at = stamp(); } return copy(old); }

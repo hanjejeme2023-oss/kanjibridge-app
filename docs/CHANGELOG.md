@@ -2,6 +2,14 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-22 — Codex — Backup export / import (D89–D91)
+
+- Add Japanese backup export/import items to the top-right account menu, including while signed out. Download one checksummed, versioned JSON of exact Appendix A study/settings values and the opaque FSRS archive; exclude sessions, sync metadata, undo, diagnostics and recovery bookkeeping.
+- Validate before confirmation; automatically download current records before full replacement. Commit local raw data, undo removal and durable sync intent with verified writes/rollback. Preserve exact SM-2 schedules. Signed-out import stays local and resets its previous sync baseline.
+- Add generation-fenced SQL RPCs: atomic server replacement and stale-write rejection share a per-user lock and bind the request to the authenticated user. Other devices preserve displaced data (including unsynced reviews) in selectable local recovery copies, clear old pending state and adopt the new server generation without resurrecting old logs. Keep ordinary D77/D88 sync unchanged.
+- Add executable local PostgreSQL/RLS tests, two-device races/retry/rollback coverage, Chrome and iPhone WebKit download/picker tests and responsive menu checks. Add a focused WebKit CI pass and update the owner-run dev RLS script. No full local `npm test`; no Supabase/Cloudflare/Google operation. The migration remains owner-applied; rollout/recovery instructions are in `docs/BACKUP.md`.
+- Validation counts, the initial hidden-input parity mismatch, the resolved reload-readiness race and the machine disk-space interruption are recorded in HANDOFF. Existing learning-data, markup, style and pixel comparisons remain intact; only the new backup UI is normalized.
+
 ## 2026-12-22 — Codex — Preserve study cards during sync (D88)
 
 - Replace the incoming-data full-card reset with a toolbar/count/header refresh while a card is active. Keep the card, typed input/focus, answer, previews, undo/practice/False friends state and audio; defer target/day-boundary transitions until the learner finishes.

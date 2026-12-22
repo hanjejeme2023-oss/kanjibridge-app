@@ -85,7 +85,7 @@ async function selectorPath(page, normalise) {
       if (current.classList.length) part += `.${[...current.classList].join('.')}`;
       if (current.parentElement) {
         const siblings = [...current.parentElement.children]
-          .filter(sibling => !normalise || !['pairsmode','pairsbox','sync-controls','sync-choice','sync-signout','sync-notice'].includes(sibling.id)); // Stage 3.1 N13: as if the Rules | Sound pairs elements were removed.
+          .filter(sibling => !normalise || !['pairsmode','pairsbox','sync-controls','sync-choice','sync-signout','sync-notice','backup-dialog'].includes(sibling.id)); // Stage 3.1 N13: as if the Rules | Sound pairs elements were removed.
         part += `:nth-child(${siblings.indexOf(current) + 1})`;
       }
       parts.unshift(part);
@@ -205,7 +205,7 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       const logo = clone.querySelector('.bar > a.logo');
       if (logo) { const div = document.createElement('div'); div.className = 'logo'; div.append(...logo.childNodes); logo.replaceWith(div); }
       // N13: the Rules | Sound pairs switch and the Sound pairs box (Stage 3.1) do not exist in app v2.
-      clone.querySelectorAll('#pairsmode, #pairsbox, #sync-controls, #sync-choice, #sync-signout, #sync-notice').forEach(element => element.remove());
+      clone.querySelectorAll('#pairsmode, #pairsbox, #sync-controls, #sync-choice, #sync-signout, #sync-notice, #backup-dialog').forEach(element => element.remove());
       // N4: Japanese has no content notice, including in the live page.
       if (document.querySelector('.content-note')) throw new Error('N4: Japanese content notice must not exist');
     }
@@ -232,7 +232,7 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       .flatMap(sheet => [...sheet.cssRules].map(allowedRule)) : null;
     const metadata = [...document.head.querySelectorAll('meta,title,link[rel="preconnect"],link[href*="fonts.googleapis.com"]')]
       .map((element) => element.outerHTML);
-    const forms = [...document.querySelectorAll('input')].filter((input) => !input.closest('#v-cards') && !(normalise && input.closest('#pairsbox'))).map((input) => [
+    const forms = [...document.querySelectorAll('input')].filter((input) => !input.closest('#v-cards') && !(normalise && (input.closest('#pairsbox') || input.id === 'backup-file'))).map((input) => [
       input.id ? `#${input.id}` : input.dataset.testCell ? `[data-test-cell="${input.dataset.testCell}"]` : input.outerHTML,
       input.value,
       input.checked,
