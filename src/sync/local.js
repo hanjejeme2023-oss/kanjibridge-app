@@ -2,6 +2,7 @@
 import { S } from '../app/storage.js';
 import { parseKey, readCardArray, resetStoreCache } from '../app/srs/store.js';
 import { dayKey } from '../app/srs/day.js';
+import { defaults, validDeck } from '../app/srs/config.js';
 
 export const MAPS = { kb_rules: 'rule', kb_ruletest: 'rule_test', kb_glyphquiz: 'glyph_quiz',
   kb_ffcard: 'ff', kb_glyph: 'glyph_legacy' };
@@ -17,6 +18,16 @@ export const fingerprint = (key, row) => JSON.stringify([key, row]);
 function must(ok) { if (!ok) throw new Error('local storage unavailable'); }
 
 export function createLocal(storage = S, now = Date.now) {
+  // Read this device's persisted settings, never a stale UI/global day boundary.
+  function studyDay() {
+    const deck = storage.get('kb_srs_cfg', null)?.deck;
+    return dayKey(now(), validDeck(deck) ? deck.dayStart : defaults.dayStart);
+  }
+  function writeItems(items) {
+    // Server/key order is arbitrary; settings are dependencies of daily rows.
+    for (const row of items.filter(r => r.kind === 'setting')) writeItem(row);
+    for (const row of items.filter(r => r.kind !== 'setting')) writeItem(row);
+  }
   function readItems(key) {
     const value = storage.get(key, null);
     if (value === null) return [];
@@ -58,7 +69,7 @@ export function createLocal(storage = S, now = Date.now) {
       if (row.deleted) value.delete(row.item_id); else value.add(row.item_id);
       must(storage.set(key, [...value]));
     } else if (row.kind === 'daily') {
-      if (row.item_id === dayKey(now())) {
+      if (row.item_id === studyDay()) {
         if (row.deleted) must(storage.remove(key)); else must(storage.set(key, row.value));
       }
     } else if (row.deleted) must(storage.remove(key)); else must(storage.set(key, row.value));
@@ -99,7 +110,7 @@ export function createLocal(storage = S, now = Date.now) {
     for (const log of Object.values(logs)) if (!log.deleted && !log.pruned) log.pendingLocal = false;
   }
   return {
-    storage, sourceKey, readItems, readLogs,
+    storage, sourceKey, readItems, readLogs, studyDay,
     items: () => storage.keys().filter(syncedKey).flatMap(readItems),
     logs: () => storage.keys().filter(logKey).sort().flatMap(readLogs),
     prepareLogs: logs => writeLogs(logs,true),
@@ -107,14 +118,14 @@ export function createLocal(storage = S, now = Date.now) {
     protectPruning: fn => storage.protectPruning?.(fn),
     apply(items, logs) { storage.silence(() => {
       try {
-        for (const row of items) writeItem(row);
+        writeItems(items);
         if (logs) writeLogs(logs);
       } finally { resetStoreCache(); }
     }); },
     replace(items, logs) { storage.silence(() => {
       for (const key of storage.keys().filter(k => syncedKey(k) || logKey(k) || k === 'kb_revkeys' || k === 'kb_srs_undo'))
         must(storage.remove(key));
-      for (const row of items) writeItem(row);
+      writeItems(items);
       writeLogs(logs);
       must(storage.set('kb_sm2_version', 1));
       must(storage.set('kb_srs_meta', { v: 1, synced: true }));

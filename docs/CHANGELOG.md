@@ -2,6 +2,13 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-22 — Codex — Stage 4 gate fixes
+
+- Apply synced settings before daily rows and select the study day from validated persisted deck options. Restore cached daily rows after a settings-only pull so counts and base survive a dayStart change in either direction (D77/D80).
+- Resume the completed last owner's baseline after sign-out and same-user sign-in. Union signed-out reviews with other-device reviews; keep first-use and different-user selection guards (D76/D77).
+- Give parity a separate signed-out build with empty connection values, independent of local auth environment; comparisons and tolerances stay unchanged. Update the completed dev RLS and PR base status in the owner guide.
+- New regressions failed before the fixes: 13 unit cases and 2 browser cases. Validation and re-gate instructions are in HANDOFF. The independent FAIL gate remains unchanged for a fresh-session re-gate #2.
+
 ## 2026-12-22 — Codex — Stage 4 merges main / D87
 
 - Merged the completed Stage 3.3 main branch without rebasing. Preserved D87 archive-and-restart, verified raw rollback and the R1 corrupt/partial-store fix.

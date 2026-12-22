@@ -192,6 +192,16 @@ export function createEngine({ backend, local, options = () => ({}), listening =
         if (!equal(value, current.value)) { const next = { ...current, value }; queueItem(next); apply.set(itemKey(next), next); }
       }
     }
+    // A settings-only change can make an already-cached day current. Its row
+    // may be behind the cursor, so materialize it using the new stored settings.
+    const today = state.items[itemKey({ kind:'daily', item_id:local.studyDay() })];
+    if (today && !today.deleted) {
+      const current = local.readItems('kb_srs_day').find(r => r.item_id === today.item_id);
+      const value = current ? mergeDaily(current.value, today.value) : today.value;
+      let next = today;
+      if (!equal(value, today.value)) { next = { ...today, value }; queueItem(next); }
+      if (!current || !equal(current.value, value)) apply.set(itemKey(next), next);
+    }
     const changed = apply.size || changedLogs.size;
     if (changed) {
       state.pendingApply = true; save();
@@ -315,11 +325,19 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     }
     const version = ++epoch; cancelTimer(); active = false; member = false; user = nextUser;
     if (!user) {
-      if (state.owner) { state.previousOwner = state.owner; state.owner = null; state.initialized = false; save(); }
+      if (state.owner) { state.previousOwner = state.owner; state.owner = null; save(); }
       emit({ state: 'signed-out', choice: null }); return;
     }
     emit({ state: 'syncing', choice: null });
     try {
+      // Sign-out unowns the physical copy but retains its completed baseline.
+      // lastSync also recognizes pre-fix metadata that cleared initialized.
+      if (!state.owner && state.previousOwner === user.id &&
+        (state.initialized || state.replacement || state.lastSync)) {
+        state.owner = user.id;
+        if (!state.replacement) state.initialized = true;
+        save();
+      }
       if (state.owner === user.id && (state.initialized || state.replacement)) {
         // A cached membership permits durable local capture while offline; every online run rechecks RLS membership.
         member = true; active = true;
@@ -370,7 +388,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     },
     async signOut() {
       ++epoch; active = false; member = false; cancelTimer();
-      state.previousOwner = state.owner || state.previousOwner; state.owner = null; state.initialized = false;
+      state.previousOwner = state.owner || state.previousOwner; state.owner = null;
       save(); user = null; emit({ state: 'signed-out', choice: null });
       try { await backend?.signOut(); } catch { emit({ state: 'error' }); }
     },

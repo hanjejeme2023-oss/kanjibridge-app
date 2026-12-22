@@ -15,6 +15,7 @@
     "shots:overview": "playwright test -c playwright.shots.config.js",
     "test:build": "vitest run tests/unit/build.test.js",
     "test:rls": "node --env-file-if-exists=.env.local scripts/test-rls.mjs",
+    "build:parity-test": "node scripts/build-parity-test.mjs",
     "build:sync-test": "vite build --mode sync-test --outDir test-results/sync-dist"
   },
   "devDependencies": {

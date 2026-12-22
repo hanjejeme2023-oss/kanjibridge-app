@@ -7,6 +7,8 @@ D87 により、古い FSRS のテスト記録は端末の中だけに退避し�
 
 ## 1. dev の接続情報を入れる
 
+現在の Stage 4 worktree は準備済みです。値の表示や作り直しは不要です。以下は、新しい環境を作るときの手順です。
+
 Stage 4 の worktree で、`.env.local` を作ります。値は **dev** プロジェクトの画面からコピーします。
 
 ```dotenv
@@ -20,6 +22,8 @@ Node は `.nvmrc` のバージョンを使います。
 
 ## 2. dev に SQL を入れる
 
+**2026-12-22：dev で実行済みです。もう一度実行しません。**
+
 Supabase の **kanjibridge-dev** を開きます。SQL Editor で、次のファイルの内容を全部実行します。
 
 `supabase/migrations/202612210001_stage4_sync.sql`
@@ -29,7 +33,11 @@ Supabase の **kanjibridge-dev** を開きます。SQL Editor で、次のファ
 
 ## 3. dev の RLS テスト
 
-この部分は、まだ実行していません。接続情報と、上の SQL が必要です。
+**2026-12-22：dev で prepare の SQL と RLS テストが終わりました。44 件成功です。**
+オーナーの実行結果を gate でも再確認しました（`docs/STAGE4_GATE.md`）。今回の修正では再実行していません。
+準備済みのテスト利用者と `KB_RLS_` 行の片付けは、オーナーが行います。今は prepare を再実行しません。
+
+以下は、将来 RLS をもう一度検査するときの手順です。接続情報と、上の SQL が必要です。
 GitHub CI では実行しません。本物の Google ログインも、このテストには不要です。
 
 Stage 4 の worktree で実行します。
@@ -58,8 +66,8 @@ npm run test:rls
 
 成功した件数が表示されます。その出力だけを gate の記録に残します。
 他人の行、招待のない利用者、ログの変更・削除・復活、サーバー時刻を確認します。
-テスト後は、準備コマンドが表示した **2 個のテスト利用者だけ**を dev の Authentication → Users で削除できます。
-関連するテスト行も消えます。`.env.local` の `KB_RLS_` で始まる行も削除できます。
+テスト後は、オーナーが準備コマンドの表示で確認した **2 個のテスト利用者 A/B だけ**を dev の Authentication → Users で削除します。
+関連するテスト行も消えます。オーナーの Google 利用者は消しません。`.env.local` の `KB_RLS_` で始まる行もオーナーが削除し、dev の `VITE_SUPABASE_` 2 行は残します。
 準備コマンドは二度続けて実行しないでください。途中で失敗した場合は、dev のテスト利用者を確認してから再開します。
 
 ## 4. Preview の接続先と、自分の招待
@@ -86,15 +94,15 @@ Preview を再読み込みします。初回に両方の記録がある場合は
 
 ## 5. prod の準備（オーナーだけ）
 
-PR #6 と Stage 4 の gate が終わり、本番へ進めると決めた後に行います。
+PR #6 はマージ済み、PR #7 の base はすでに `main`、draft です。Stage 4 の修正後の再 gate が PASS し、本番へ進めると決めた後に行います。
 
 1. **kanjibridge-prod** の SQL Editor で、同じ migration ファイルを一度実行します。
 2. Cloudflare Pages の **Production** 用に、二つの `VITE_SUPABASE_` 環境変数を設定します。値は **prod** です。
-3. Stage 4 を `main` に入れるのはオーナーです。Stage 4 の PR は、#6 のマージ後に base を `main` へ変えて確認します。
+3. PR #7 の修正後の CI と再 gate を確認し、オーナーが `main` に入れます。base の変更は不要です。
 4. 本番ビルドが終わったら、Mac で最初に Google ログインします。
 5. **prod** の SQL Editor で、上と同じ `insert into public.members ...` の 3 行を、自分のメールアドレスで実行します。
 6. Supabase の **prod** で「Allow new users to sign up」をオフにします。
-7. 本番を再読み込みします。Mac の記録を使う場合は「この端末の記録を使う」を選びます。
+7. 本番を再読み込みします。初回に両側に記録がある場合、Mac の記録を使うなら「この端末の記録を使う」を選びます。サーバーが空なら自動アップロードです。同じ利用者の再ログインは通常同期へ戻ります。
 
 Google OAuth、Email provider、redirect URL の設定は、仕様 §2 で完了済みです。ここで作り直す必要はありません。
 
@@ -107,6 +115,8 @@ Mac でも同期し、枚数と次の復習日が同じか確認します。「�
 
 ## ローカル確認の記録
 
-実装は fake backend で確認しました。データベースの RLS テストと、本物の Google ログイン・Mac/iPhone の確認は別です。
-開発用のブラウザーテストは `KB_PREVIEW_PORT=4410 KB_BASELINE_PORT=4411 KB_SYNC_TEST_PORT=4412` を使いました。
+実装は fake backend で確認しました。dev の実 RLS は 2026-12-22 に 44 件成功しています。本物の Google ログイン・Mac/iPhone の最後の確認は、引き続きオーナーが行います。
+開発用のブラウザーテストは `KB_PREVIEW_PORT=4410 KB_BASELINE_PORT=4411 KB_SYNC_TEST_PORT=4412 KB_PARITY_PORT=4413` を使いました。
 `npm test` 全体はローカルで実行していません。
+
+parity は `npm run build:parity-test` の専用ビルドを使います。接続値を空に固定するため、`.env.local` の有無で比較条件は変わりません。通常の build と sync-test は別です。

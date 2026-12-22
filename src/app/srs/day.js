@@ -13,8 +13,8 @@ function studyDate(now, hour = DAY_START_HOUR) {
 }
 
 // "YYYY-MM-DD" of the study day of `now` (a Date or ms).
-export function dayKey(now) {
-  const [y, m, d] = studyDate(now);
+export function dayKey(now, hour = DAY_START_HOUR) {
+  const [y, m, d] = studyDate(now, hour);
   return `${y}-${pad(m + 1)}-${pad(d)}`;
 }
 

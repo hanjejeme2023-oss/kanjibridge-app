@@ -192,3 +192,52 @@ test('D87 raw archive stays device-only through sign-in, study and reload',async
   await grade(app.page);await app.sync();expect(server.rows().logs).toHaveLength(2);
   expect(await app.page.evaluate(()=>window.__archiveReads)).toBe(0);
 });
+
+// Gate regressions use the full validated deck shape, including the D80 day boundary.
+test('G4-F1 synced dayStart keeps daily IDs/base and cannot introduce a third new card',async({browser})=>{
+  const {defaults}=await import('../../src/app/srs/config.js');
+  const {emptyDay}=await import('../../src/app/srs/today.js');
+  const server=fakeServer(),backend=server.client('a');
+  const config=hour=>({v:1,newPerDay:{main:{vi:2,zh:2}},deck:{...defaults,dayStart:hour}});
+  const record=day=>{const value=emptyDay(day);value.vi.new=model.SRS_ORDER.vi.slice(0,2);value.vi.base=2;return value;};
+  const rows=hour=>[{kind:'daily',item_id:hour===12?'2026-11-23':'2026-11-24',value:record(hour===12?'2026-11-23':'2026-11-24'),deleted:false},
+    {kind:'setting',item_id:'srs_cfg',value:config(hour),deleted:false}];
+  await backend.pushItems('a',rows(12));
+  const app=await open(browser,server);
+  const check=async(day,done=true)=>{
+    expect((await app.status()).state).toBe('synced');
+    expect(await app.value('kb_srs_day')).toEqual(record(day));
+    if(done)await expect(app.page.locator('#flip')).toHaveCount(0);
+  };
+  await check('2026-11-23',false);
+  // Existing introduced-but-ungraded cards remain answerable (§5.1); no fresh third card is allowed.
+  const keys=[];
+  for(let i=0;i<2;i++){
+    const key=await app.page.locator('#cardbox .stage').getAttribute('data-card');
+    expect(record('2026-11-23').vi.new.map(id=>`${id}:vi:r`)).toContain(key);keys.push(key);
+    await grade(app.page,4);
+  }
+  expect(new Set(keys).size).toBe(2);await app.sync();await check('2026-11-23');
+  await backend.pushItems('a',rows(4));await app.sync();await check('2026-11-24');
+  // The previous day's row is already behind the cursor: changing only the setting must restore it too.
+  await backend.pushItems('a',[rows(12)[1]]);await app.sync();await check('2026-11-23');
+});
+
+test('G4-F2 same-user return unions signed-out and other-device reviews without a dialog',async({browser})=>{
+  const server=fakeServer(),a=await open(browser,server),b=await open(browser,server);
+  await grade(a.page);await a.sync();await b.sync();
+  await a.page.evaluate(()=>window.__KB_SYNC_TEST__.signOut());
+  await a.page.reload();await expect(a.page.locator('#sync-login')).toBeVisible();
+  await grade(a.page);await grade(b.page,4);await b.sync();
+  await a.page.locator('#sync-login').click();
+  await expect.poll(async()=>(await a.status()).state).not.toBe('signed-out');
+  await a.sync();await b.sync();
+  expect((await a.status()).state).toBe('synced');expect((await a.status()).choice).toBeNull();
+  await expect(a.page.locator('#sync-choice')).toBeHidden();
+  expect(server.rows().logs.filter(r=>!r.deleted)).toHaveLength(3);
+  expect(await reviewRows(a)).toHaveLength(3);expect(await reviewRows(b)).toHaveLength(3);
+  expect(await a.value('kb_fsrs_vi')).toEqual(await b.value('kb_fsrs_vi'));
+  await a.page.evaluate(()=>window.__KB_SYNC_TEST__.signOut());a.backend.setNextUser('b');
+  await a.page.locator('#sync-login').click();await expect.poll(async()=>(await a.status()).state).toBe('choice');
+  expect(server.rows('b').logs).toHaveLength(0);
+});

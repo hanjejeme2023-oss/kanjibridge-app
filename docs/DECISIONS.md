@@ -162,3 +162,7 @@ Also for the owner (wording, not proposals): the rows marked ★ in `docs/STAGE2
 - Pulls persist an apply journal before local writes and advance cursors only after materialization; a separate observed-local baseline prevents retry failures from turning absent incoming rows into user deletions.
 
 - Stage 4 merge (2026-12-22, invisible): keep main's D87 verified archive transaction unchanged; replaySm2 and sync's UUID-event replay share one pure SM-2 core, with no archive or FSRS conversion access.
+
+- Stage 4 gate fixes (2026-12-22, invisible): apply settings first and derive the materialized study day from this device's validated stored deck options; reconsider cached daily rows after settings-only pulls, including rows behind the cursor.
+- Stage 4 gate fixes (2026-12-22, invisible): retain the completed baseline while signed out, resume it only for the last confirmed owner, and recognize older signed-out metadata by its successful lastSync; different users still require D76 selection.
+- Stage 4 parity verification (2026-12-22, invisible): use a dedicated Vite parity-test build with empty connection environment values on its own test port; keep all existing comparisons and pixel tolerances unchanged. Introduced-but-ungraded cards retain §5.1 behavior; the limit regression checks that no third fresh card is introduced and that finishing the two existing cards ends the queue.

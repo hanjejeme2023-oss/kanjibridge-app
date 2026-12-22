@@ -2,6 +2,22 @@
 
 ## Where we are (2026-12-22)
 
+### Stage 4：gate 指摘の修正（Codex、builder）
+
+対象の独立 gate は `c955df6` の `docs/STAGE4_GATE.md` です。この FAIL 記録は変更せず、今回の修正を新しいセッションの再 gate #2 に渡します。
+
+- **G4-F1：** `createLocal` は設定を先に保存し、その端末の有効な deck 設定から学習日を計算します。UI が持つ古い開始時刻を daily の選別に使いません。初回ダウンロード、両方向の明示置換、通常 pull、書き込み途中の再適用で共通の順序です。設定だけの変更でも、cursor より前にある当日の cached row を再び反映します。日ごとの ID と base を保ちます。
+- **G4-F2：** ログアウト中も完了した baseline と最後の所有者を保持します。owner 自体は null のままです。同じ利用者だけが baseline を再開し、ログアウト中の復習を scan して、他の端末のログと D77 の union にします。前の版で initialized が消えた端末も、成功した lastSync から再開できます。別利用者には引き続き選択が必要です。
+- **G4-F3：** `npm run build:parity-test` と専用ポート 4413 を追加しました。子プロセスの接続値を空に固定し、通常 build と fake backend の build とは分けます。parity の変更は接続先だけで、比較・許容値・checkpoint は変更していません。
+- **G4-N1：** `STAGE4_OWNER_SETUP.md` は、dev の migration / prepare SQL / RLS 44 成功（2026-12-22）と、PR #7 の base がすでに main である状態へ更新しました。今回、RLS の再実行や外部サービスの操作はしていません。テスト利用者 A/B と KB_RLS_ 行の片付けはオーナーの作業です。
+- **修正前の失敗：** 実装が c955df6 のままの状態で、新しい単体 13 件がすべて失敗しました。G4-F1 は daily がない / 前の日のまま、G4-F2 は synced の期待に対して choice でした。新しい browser 2 件も失敗し、F1 は `base=0` と ID 1 件（期待 base=2 / ID 2 件）、F2 は choice でした。F3 を直す前にも、dev 設定ありの P1-08 の「識 / 讀」の不一致を再現しました。
+- **回帰の範囲：** F1 は 4→12 と 12→4、auto download、local/server の置換、通常 pull、cached day の 9 単体ケースです。F2 は同じ利用者の再ログイン、ログアウト中の学習と別端末の学習の union、再読み込み、auth のログアウト通知、旧 metadata の 4 ケースです。ブラウザーでも両 blocker と A→B のガードを確認します。
+- **カード表示の既存仕様：** bare daily にある導入済み・未回答の 2 枚は §5.1 により回答を続けられます。queue の仕様は変えていません。browser は gate と同じ日時・開始時刻・ID / base / 上限を確認し、既存 2 枚だけを回答できて、3 枚目を導入せず終了することを検査します。その後、両方向の開始時刻変更でも新規カードを増やしません。
+- **ローカル検証：** 単体 443 成功（34 ファイル）、build 成功、build 検査 6 成功。sync / parity / sm2 / upgrade の browser は 44 成功、スキップ 0（4.4 分、parity 23/23）。接続値を空にした別条件の parity も 23/23 成功（3.9 分）です。最終サーバー設定でも、同じ parity helper を使う既存 gate 7 件と新しい回帰 2 件が成功しました（追加 7 種類、browser 合計 51 種類成功）。公開ファイル guard 2 件も成功しました。ポート 4410–4413、1 worker。起動したサーバーとブラウザーは終了しました。全 npm test は実行していません。
+- **確認コマンド：** 通常条件は `KB_PREVIEW_PORT=4410 KB_BASELINE_PORT=4411 KB_SYNC_TEST_PORT=4412 KB_PARITY_PORT=4413 npx playwright test tests/browser/sync.spec.js tests/browser/parity.spec.js tests/browser/sm2.spec.js tests/browser/upgrade.spec.js`。別条件は接続の環境変数を空にし、同じポートで `npx playwright test tests/browser/parity.spec.js`。`.env.local` の値や内容は表示・変更していません。
+- **実装上の選択：** 学習日の明示引数、設定→daily の順序、既存 baseline の再利用、接続なしの専用 parity build。新しい製品判断や UI 文言はありません。D84 の seed と D87 の raw archive / 起動停止は変更していません。
+- **CI：** この修正を push した後、`gh pr checks 7` で修正 head の完了を待ち、終了報告に実結果を記録します。PR #7 は draft / base main のままです。
+
 ### Stage 4：main の D87 を merge（Codex）
 
 オーナーの新しい指示により、Stage 3.3 のマージ済み `origin/main` (`6ecd957`) を `stage4` に通常の merge で取り込みました。rebase・履歴の書き換えは行っていません。以下の 2026-12-21 の記録は当時の履歴です。
@@ -579,4 +595,4 @@ Still open from Stage 3 (no record here that they are done):
 6. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
 
-Next: Claude Code — Stage 4 gate on stage4 against main; owner prepares dev migration and RLS evidence.
+Next: fresh-session re-gate #2 — independently verify the Stage 4 gate fixes on stage4; keep PR #7 draft until the owner accepts the re-gate. Dev RLS evidence is already recorded; test-user cleanup and prod acceptance remain owner tasks.

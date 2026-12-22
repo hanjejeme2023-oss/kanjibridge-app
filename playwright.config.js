@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { BASELINE_PORT, PREVIEW_PORT } from './tests/browser/lib/ports.js';
+import { BASELINE_PORT, PREVIEW_PORT, PARITY_PORT } from './tests/browser/lib/ports.js';
 
 // CI uses 4173 and 4174. KB_PREVIEW_PORT / KB_BASELINE_PORT move them (a second session on the same PC).
 const previewCommand = PREVIEW_PORT === 4173 ? 'npm run preview' : `npx vite preview --host 127.0.0.1 --port ${PREVIEW_PORT} --strictPort`;
@@ -35,6 +35,13 @@ export default defineConfig({
       command: `node tests/browser/lib/serve-baseline.mjs --port ${BASELINE_PORT}`,
       url: `http://127.0.0.1:${BASELINE_PORT}/index.html`,
       reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    // Preserve the existing server order used by derived screenshot configurations.
+    {
+      command: `npm run build:parity-test && npx vite preview --outDir test-results/parity-dist --host 127.0.0.1 --port ${PARITY_PORT} --strictPort`,
+      url: `http://127.0.0.1:${PARITY_PORT}/app/`,
+      reuseExistingServer: false,
       timeout: 120_000,
     },
   ],
