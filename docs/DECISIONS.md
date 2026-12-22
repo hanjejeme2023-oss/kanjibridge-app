@@ -182,3 +182,5 @@ Also for the owner (wording, not proposals): the rows marked ★ in `docs/STAGE2
 
 - Backup implementation (2026-12-22, invisible): explicit raw-key allowlist, canonical checksum, 50 MiB input bound, staging codec plus one verified transaction, generation-fenced security-definer RPCs with empty search path and `auth.uid()` membership/expected-user checks; recovery snapshots are quota-checked separately and excluded from live-log pruning.
 - Backup validation (2026-12-22, invisible): pin dev-only PGlite 0.6.4 for executable PostgreSQL migration/RLS tests; add a focused iPhone WebKit config and CI pass. Parity normalizes only the new `#backup-dialog` subtree and `#backup-file` input state alongside the existing approved sync UI; all old study-data/markup/style/pixel comparisons stay intact.
+
+- Backup CI / D71 guard (2026-12-22, invisible): keep the existing prohibition on header/footer language selectors, except the exact approved `#backup-recovery-select` date control; exercise the same Japanese-only guard with real recovery data. No language control or frozen catalog is changed.

@@ -10,6 +10,8 @@ One entry per session, newest first. Each entry gives the date, the author and w
 - Add executable local PostgreSQL/RLS tests, two-device races/retry/rollback coverage, Chrome and iPhone WebKit download/picker tests and responsive menu checks. Add a focused WebKit CI pass and update the owner-run dev RLS script. No full local `npm test`; no Supabase/Cloudflare/Google operation. The migration remains owner-applied; rollout/recovery instructions are in `docs/BACKUP.md`.
 - Validation counts, the initial hidden-input parity mismatch, the resolved reload-readiness race and the machine disk-space interruption are recorded in HANDOFF. Existing learning-data, markup, style and pixel comparisons remain intact; only the new backup UI is normalized.
 
+- CI follow-up: the old D71 helper counted the new backup-date selector as a language switch. Exclude only that exact selector, continue forbidding all other header/footer selectors, and check Japanese UI with actual recovery data. Targeted i18n/backup passes and the initial CI evidence are in HANDOFF.
+
 ## 2026-12-22 — Codex — Preserve study cards during sync (D88)
 
 - Replace the incoming-data full-card reset with a toolbar/count/header refresh while a card is active. Keep the card, typed input/focus, answer, previews, undo/practice/False friends state and audio; defer target/day-boundary transitions until the learner finishes.

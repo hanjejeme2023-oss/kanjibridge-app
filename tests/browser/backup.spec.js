@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fakeServer } from '../unit/sync/helpers.js';
+import { assertLanguage } from './lib/i18n.js';
 import { openSyncApp, grade, reviewRows } from './lib/sync.js';
 import { readBackup } from '../../src/backup/records.js';
 
@@ -88,6 +89,8 @@ test('signed-in replacement reaches server; offline device adopts it, clears act
   expect(await reviewRows(b)).toHaveLength(1);expect(server.rows().logs.filter(r=>!r.deleted)).toHaveLength(1);
   expect(await b.value('kb_fsrs_vi')).toEqual(schedule);await expect(b.page.locator('#cardbox .reveal')).toHaveCount(0);
   expect((await b.value('kb_backup_recovery'))[0].values).toHaveProperty('kb_revlog_2026-11');
+  await assertLanguage(b.page,'ja');
+  await expect(b.page.locator('#backup-recovery-select')).toHaveAttribute('aria-label','置きかえ前の控えを選ぶ');
   await b.page.locator('#sync-account').click();await expect(b.page.locator('#sync-menu')).toContainText('未同期の復習');
   const downloading=b.page.waitForEvent('download');await b.page.locator('#backup-recovery-export').click();
   const recovery=await readBackup(await readFile(await (await downloading).path(),'utf8'));
