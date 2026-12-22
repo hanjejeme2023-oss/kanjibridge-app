@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { init, jsonStorage } from './i18n.js';
 import { isAbortedFontError } from './console-errors.js';
 
-export async function openSyncApp(browser, server, { user = 'a', storage = {}, width = 390, query = '' } = {}) {
+export async function openSyncApp(browser, server, { user = 'a', storage = {}, width = 390, query = '', clock = false } = {}) {
   const backend = server.client(user), errors = [], aborted = [];
   const context = await browser.newContext({ viewport:{width,height:800}, locale:'ja-JP', timezoneId:'Asia/Tokyo', reducedMotion:'reduce' });
   try {
@@ -18,7 +18,9 @@ export async function openSyncApp(browser, server, { user = 'a', storage = {}, w
     });
     const page=await context.newPage(); page.on('pageerror',error=>errors.push(String(error)));
     page.on('console',message=>{if(message.type()==='error'&&!isAbortedFontError(message,aborted))errors.push(message.text());});
-    await page.clock.setFixedTime(new Date('2026-11-24T10:00:00+09:00'));
+    const time = new Date('2026-11-24T10:00:00+09:00');
+    if (clock) { await page.clock.install({time}); await page.clock.pauseAt(time); }
+    else await page.clock.setFixedTime(time);
     await page.goto(`http://127.0.0.1:${Number(process.env.KB_SYNC_TEST_PORT||4412)}/app/${query}`);
     await page.locator('#cardbox .stage, #cardbox .done').waitFor({state:'attached'});
     await expect.poll(()=>page.evaluate(()=>window.__KB_SYNC_TEST__?.status().state)).not.toBeUndefined();

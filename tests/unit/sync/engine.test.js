@@ -15,7 +15,8 @@ it('signed-out and unconfigured engines write no storage and keep study local', 
   expect(a.storage.keys()).toEqual([]);
   review(a); expect(s.rows().logs).toEqual([]); expect(a.storage.keys()).not.toContain(STATE_KEY);
   const store = memory(); const engine = createEngine({backend:null,local:createLocal(store)});
-  await engine.start(); await engine.signIn(); expect(engine.status().state).toBe('error'); expect(store.keys()).toEqual([]); engine.stop();
+  await engine.start(); expect(store.keys()).toEqual([]); await engine.signIn(); expect(engine.status().state).toBe('error');
+  expect(store.keys()).toEqual(['kb_debug_log']); expect(store.get('kb_debug_log').at(-1).event).toBe('sync-error'); engine.stop();
 });
 it('a review appears on a second device with its state and payload', async () => {
   const s = fakeServer(), a = await make(s), b = await make(s);

@@ -198,6 +198,7 @@ back toward 3,500,000. Sync metadata needs separate quota/error handling.
 | `kb_sm2_version` | SM-2 migration flag, one number | device-only | — | — |
 | `kb_archive_fsrs` | D87 timestamped archive of exact raw FSRS-era values, including corrupt/partial data; O(old study data) | device-only; never read or synced | — | — |
 | `kb_fsrs_archive_version` | D87 completion marker, one number | device-only | — | — |
+| `kb_debug_log` | Last 200 diagnostic events (timestamp + bounded event/reason codes only), roughly 15 KB; no answers, account data, URLs or error messages; best-effort writes | device-only; never synced or sent anywhere | — | — |
 | `kb_srs_undo` | D78 device snapshots, O(today's actions) | device-only | — | — |
 | `kb_custom` | Reading-added word IDs, O(n) | yes | `custom` | word ID, boolean membership |
 | `kb_unknown` | Unknown word IDs, O(n) | yes | `unknown` | word ID, boolean membership |

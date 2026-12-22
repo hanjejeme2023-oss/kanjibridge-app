@@ -13,7 +13,8 @@ const fill = (text, params = {}) => text.replace(/\{(\w+)\}/g, (_, name) => Stri
 
 const cardKey = (page) => page.locator('#cardbox .stage').getAttribute('data-card');
 const stored = (page, key) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
-const allStorage = (page) => page.evaluate(() => Object.keys(localStorage).sort().map((key) => [key, localStorage.getItem(key)]));
+// D88 diagnostics are device-only observation, outside the unchanged study-data comparison.
+const allStorage = (page) => page.evaluate(() => Object.keys(localStorage).filter(key => key !== 'kb_debug_log').sort().map((key) => [key, localStorage.getItem(key)]));
 const word = (key) => model.WORD_BY_ID.get(key.split(':')[0]);
 
 // The app's own label rule for ja (§6.4), computed from the scheduler with the page's stored records.

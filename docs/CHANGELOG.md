@@ -2,6 +2,12 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-22 — Codex — Preserve study cards during sync (D88)
+
+- Replace the incoming-data full-card reset with a toolbar/count/header refresh while a card is active. Keep the card, typed input/focus, answer, previews, undo/practice/False friends state and audio; defer target/day-boundary transitions until the learner finishes.
+- Add repeated-pull Chromium regression coverage plus device-only `kb_debug_log`, a silent best-effort ring of 200 bounded-code diagnostic events that never enters sync. Add it to Appendix A. D87 failed-archive storage guarantees remain intact.
+- Failed-before evidence: 3 unit cases and 1 Chromium regression. Final unit/build/browser results and the review handoff are in HANDOFF. No full local `npm test` or external-service administration.
+
 ## 2026-12-22 — Codex — Production status / card-reset assignment
 
 - Record the owner's confirmation that Stage 3.3 (#6) and Stage 4 (#7) are in production since 2026-12-22: migration applied, owner-only membership, sign-ups OFF, Production=prod / Preview=dev connection values, and dev test users cleaned up.
