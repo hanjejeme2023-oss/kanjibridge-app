@@ -4,6 +4,10 @@ Every key decision: what, when and who made it. New decisions are added at the b
 
 Only the owner makes decisions. Claude and Codex may **propose** one (section B). A proposal becomes a D-number when the owner confirms it.
 
+## Implementation status (owner confirmed 2026-12-22)
+
+D70–D87 remain in force. Stage 3.3 (#6) and Stage 4 (#7) are merged and live on kanjibridge.app since 2026-12-22. Production migration is applied, `members` is owner-only, sign-ups are OFF, Cloudflare Production uses prod / Preview uses dev values, and dev test users are cleaned up. Stage 4 owner setup is complete. Work order: card-reset bug fix, backup export, then example-sentence translation highlighting. This status records the owner's report, not a new product decision.
+
 ## A. Decisions
 
 | # | Decision | Date | By |

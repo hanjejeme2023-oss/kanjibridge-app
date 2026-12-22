@@ -1,5 +1,15 @@
 # HANDOFF
 
+## Current status — 2026-12-22 (owner confirmed)
+
+Stage 3.3 and Stage 4 are merged in PR #6 and PR #7 and live on kanjibridge.app since 2026-12-22 (`main` merge `7fa5c6a`). Production migration is applied; production `members` contains only the owner; production sign-ups are OFF. Cloudflare Pages Production uses prod connection values and Preview uses dev values. Dev test users have been cleaned up. Stage 4 owner setup is done. No service was accessed to make this documentation update; these facts come from the owner's assignment.
+
+Current assignment: `fix/card-reset`, in the primary checkout. Reproduce incoming-sync card resets with the fake backend, preserve the active card/answer, add repeated-pull regression coverage and a device-only diagnostic ring buffer. Local ports 4401–4409; never run the full `npm test` locally. Do not use the former Stage 4 checkout or deleted remote stage branches.
+
+Work order: this card-reset bug fix → backup export → example-sentence translation highlighting. Export and highlighting need their own later assignments.
+
+The entries below are historical build/gate records, not current pending deployment or setup instructions. Existing future-stage notes and safety rules remain valid.
+
 ## Where we are (2026-12-22)
 
 ### Stage 4：gate 指摘の修正（Codex、builder）
@@ -596,3 +606,5 @@ Still open from Stage 3 (no record here that they are done):
 
 
 Next: fresh-session re-gate #2 — independently verify the Stage 4 gate fixes on stage4; keep PR #7 draft until the owner accepts the re-gate. Dev RLS evidence is already recorded; test-user cleanup and prod acceptance remain owner tasks.
+
+Next: Codex — reproduce and fix card resets during incoming sync; then backup export, then example-sentence translation highlighting
