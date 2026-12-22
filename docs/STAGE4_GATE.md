@@ -203,3 +203,120 @@ Google OAuth / provider / redirect の基本設定は、仕様に完了記録が
 - 判断が必要な質問：なし。
 - 開始：2026-12-22 16:44 JST、検査終了 16:54 JST。検査と文書作成は約 10 分（commit / push の時間は別）。見積もり 45–60 分。
 - Next: builder — G4-F1/F2 を修正し、G4-F3 のテスト条件と G4-N1 の古い記録を整理。その後、新しいセッションで再 gate。PR は draft のまま。
+
+---
+
+## Re-gate 2 — PASS（2026-12-22、Codex-gate）
+
+対象：`339afa23943cfa01e840f5ca6ffd0328e0b6f33b`。新しいセッションで実装を担当せず、上の FAIL の再現条件を独立して実行しました。上の記録は履歴として残します。**今回の判定は PASS。未解決の BLOCKER / SHOULD-FIX / NIT は各 0 件です。** 本物の Google ログインと本番の Mac/iPhone 受け入れ検査は、オーナーに残っています。
+
+### 前回の指摘と、確認した証拠
+
+| 指摘 | 再確認の結果 |
+|---|---|
+| G4-F1 / BLOCKER | 解消。`src/sync/local.js:22` は保存済みの有効な deck 設定から学習日を計算。`:26`、`:121`、`:128` は setting→daily の順に適用。`src/sync/engine.js:197` は cursor より前の cached daily も新しい開始時刻で再適用する。元と同じ ID・日時による独立 engine 8 ケースと Chromium 8 ケースが成功。 |
+| G4-F2 / BLOCKER | 解消。`src/sync/engine.js:328`、`:391` はログアウト時に owner を null にし、完了した baseline を保持。`:335` は最後に確認した同じ利用者だけ再開。元の node snippet の実出力は `synced 1` / `synced false`。独立した別の engine 検査でも、A→ログアウト中の復習→A と別端末の復習が union され、両端末・サーバーに 3 件を保持。A→B は choice、B のログ 0、A のログ 3 のまま。 |
+| G4-F3 / SHOULD-FIX | 解消。`.env.local` がある通常条件の一括検査で parity 23/23、接続値を空にした条件でも全 23/23。`scripts/build-parity-test.mjs:3` は子プロセスの接続値を空に固定し、専用 build / port を使う。`tests/browser/lib/parity.js` の差分は import と接続先だけ。比較・許容値・checkpoint を緩めていない。設定ファイルは変更していない。 |
+| G4-N1 / NIT | 解消。`docs/STAGE4_OWNER_SETUP.md` は dev migration / prepare SQL / RLS 44 成功と、PR #7 の base main / draft を現在の状態として記載。将来用 prepare 手順と、現在は再実行しないことを区別している。 |
+
+### G4-F1 の独立再現と「導入済み・未回答」の意味
+
+ファイルを追加しない node スクリプトで、engine と Chromium の両方を検査しました。`Asia/Tokyo`、**2026-11-24 10:00 JST**、新規上限 2、`vi.new=["w00126","w00466"]`、`base=2`、`extra=0`。12 時開始なら daily は `2026-11-23`、4 時開始なら `2026-11-24`。daily を setting より先にサーバーへ入れ、入力順に依存しないことも確認しました。
+
+- 開始時刻 4→12 と 12→4 のそれぞれについて、自動 download、server を選ぶ置換、local を選ぶ置換、通常 pull の計 8 通りを、engine と Chromium でそれぞれ実行（16/16 成功）。
+- 全ケースで synced、daily の日付・2 ID・base=2 を一致確認。engine は再同期後も一致。Chromium は既存 2 ID だけを Easy で回答し、異なる 2 枚を回答した後に `#flip` が 0、新しい 3 枚目なし、daily が同じままであることを確認。
+- builder の既存回帰も成功。`tests/unit/sync/gate-regressions.test.js:29` 以降の F1 9 ケースは、両方向の置換・pull に加え、cursor より前の当日行が setting だけの変更で戻るケースを含む。browser `tests/browser/sync.spec.js:197` も両方向と cached day を確認。
+
+「導入」は最初の表示で ID を daily に入れることです。回答済みを意味しません。`docs/STAGE3_SPEC.md:303`（§5.1 item 5）は、導入済みカードは回答まで queue に残すと明記しています。`src/app/srs/queue.js:87` 以降は未回答の既存 ID を先に残し、`:98` の `newPlacesLeft()` で新しい ID の追加を制限します。`src/app/srs/today.js:66` の式は max(設定上限, base) + extra − 導入数です。この fixture では 2−2=0 なので、既存 2 枚の続きは可能でも 3 枚目を追加できません。
+
+queue / today / SM-2 本体は main と差分 0。上限を下げた場合、known / skip、+5 と base の既存の数え方も変更されていません。`tests/unit/srs/queue.test.js:167`、`:180` と extra-new のテストも今回成功しています。新しい製品判断はありません。
+
+### 実行結果
+
+| 検査 | 結果 |
+|---|---|
+| 開始条件 | 指定 worktree、stage4、clean、origin と一致。ignored `.env.local` の存在だけ確認し、値は表示していない |
+| `npm run test:unit` | 34 ファイル、443/443 成功 |
+| `npm run build` | dev 設定ありで成功 |
+| `npm run test:build` | 6/6 成功。本番への fake backend 混入なし、データ hash と資格情報検査も成功 |
+| sync / parity / sm2 / upgrade browser | 44/44 成功、スキップ 0、4.3 分。sync 16、parity 23、sm2 4、upgrade 1 |
+| 接続値が空の parity 全件 | 23/23 成功、スキップ 0、3.9 分 |
+| 元の F2 snippet | `synced 1` → `synced false`（choice なし） |
+| 独立追加検査 | F1 engine 8 + Chromium 8 成功。F2 同じ利用者の 3 ログ union と A→B ガード成功 |
+| `npm run test:rls` | 許可された 1 回だけ、dev で 44 成功。prepare は実行していない |
+| 公開ファイル | 追跡テキスト 196 ファイルの JWT / SDK key / private key / Google key / GitHub token パターン検出 0。絶対ホームパス guard 2 件成功、追跡ファイルの禁止パス検出 0。`.env.local` は未追跡・ignored |
+| `git diff --check` | 成功。変更はこの文書だけ |
+
+一括検査：
+
+```sh
+KB_PREVIEW_PORT=4450 KB_BASELINE_PORT=4451 KB_SYNC_TEST_PORT=4452 KB_PARITY_PORT=4453 \
+  npx playwright test tests/browser/sync.spec.js tests/browser/parity.spec.js \
+  tests/browser/sm2.spec.js tests/browser/upgrade.spec.js --reporter=list
+```
+
+接続値を空にした全件検査（`.env.local` はそのまま）：
+
+```sh
+VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= \
+KB_PREVIEW_PORT=4450 KB_BASELINE_PORT=4451 KB_SYNC_TEST_PORT=4452 KB_PARITY_PORT=4453 \
+  npx playwright test tests/browser/parity.spec.js --reporter=list \
+  --output=/tmp/kanjibridge-stage4-regate2-noenv
+```
+
+RLS の今回の実出力：
+
+```text
+RLS: 44 checks passed (dev only). Save this output in the gate report.
+```
+
+### 回帰と画面
+
+- **D87**：`src/app/srs/upgrade.js` は main と差分 0。raw 退避・検証・失敗時の復元と起動停止を保持。unit `sync/engine.test.js:273` は archive と flag の読み取りを例外にして、upload されず server 置換でも残ることを確認。browser `sync.spec.js:177`、sm2 4 件、upgrade 1 件も成功。
+- **D77 / D84**：`sync/merge.test.js:13`、`:30`、`:41`、`:55` は tombstone 優先、共有 SM-2 と一致する再生、UUID の同時刻順、削除ログの除外を検査。browser の同時オフライン復習と undo が成功。fuzz 本体は main と差分 0。
+- **outbox / retry / cursor**：単体の失敗→再読込、送信中の新しい編集、500 行 batch、timestamp 同値境界、backoff、途中書き込み→再適用、容量整理と undo の区別が成功。既存 assertion の削除・緩和は修正差分にない。
+- **初回 / アカウント**：初回 4 通り、両側の置換、cancel、A→B、招待外、signed-out の grade/undo と metadata を作らないことが browser で成功。F2 の reload / auth sign-out / 旧 metadata も単体成功。
+- **日本語**：375 / 390 / 768 / 1280 px の offline menu 画像を実際に見た。375 px の signed-out と初回選択、390 px の招待外画像も見た。横はみ出し、選択中 nav、menu の画面内位置、keyboard を browser で検査し成功。en/ko は main と差分 0。文言の最終確認はオーナーの Preview で行う。
+
+ローカルで全 `npm test` は実行していません。browser は 1 worker、4450–4453 だけです。資格情報や `.env.local` の内容を表示・変更せず、管理用 key と prod は使っていません。指定外の元の作業ツリーのファイル、禁止された private フォルダーは開いていません。起動したブラウザーは各検査の finally と Playwright により終了。終了後、4450–4453 の LISTEN が 0 件であることも確認しました。
+
+### PR #7 の CI
+
+`gh pr checks 7` と run の実ログを読みました。対象 head は `339afa2`、draft、base `main`。
+
+- [PR #7](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/7)
+- [build-and-test](https://github.com/hanjejeme2023-oss/kanjibridge-app/actions/runs/51008717636)：pass、15 分 50 秒。単体 443、build 6、browser 149 成功 / 67 の既存 D71 スキップ、失敗 0。browser は 14.8 分。
+- Cloudflare Pages：pass。
+
+これは実装 head の結果です。この gate 文書だけの commit 後に走る CI と区別します。
+
+### 正確な残りのオーナー作業
+
+**dev の片付け**：prepare は再実行しません。kanjibridge-dev の Authentication → Users で、最初に準備した A/B の 2 UUID、または本人だけが ignored `.env.local` の `KB_RLS_A_EMAIL` / `KB_RLS_B_EMAIL` を見て一致を確認し、その 2 利用者だけ削除します。オーナーの Google 利用者は残します。外部キーの cascade で、その 2 利用者の member/profile/item/review_log（今回追加した検査行も含む）が消えます。全体削除 SQL は不要です。ローカルの `.env.local` から `KB_RLS_` 行だけ消し、dev の `VITE_SUPABASE_` 2 行は残します。値や利用者情報を公開場所へ貼りません。
+
+**Preview と prod**（オーナーだけ）：
+
+1. Preview は dev の 2 接続値を Cloudflare Pages に設定して新しく build。本物の Google ログインで、必要なら dev の自分の members 行を追加し、日本語と初回選択を確認。
+2. prod の SQL Editor で `supabase/migrations/202612210001_stage4_sync.sql` を一度だけ実行。
+3. Cloudflare Pages の Production に prod の `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` を設定。Preview は dev のまま。
+4. 修正 head と gate 文書の CI、今回の PASS を確認して、オーナーが PR #7 を main に merge。base の変更は不要。
+5. 本番 build 後、Mac で Google ログイン。prod の SQL Editor の中だけでメールを置きかえ、次の SQL で自分を招待。
+
+```sql
+insert into public.members(user_id)
+select id from auth.users where email = '<owner e-mail>'
+on conflict (user_id) do nothing;
+```
+
+6. prod の「Allow new users to sign up」をオフにして再読み込み。両側に記録がある初回だけ、Mac の記録を残すなら「この端末の記録を使う」。サーバーが空なら自動 upload。同じ利用者の再ログインは通常同期へ戻る。
+7. Mac 同期後に iPhone でログインし、同じ記録を確認。iPhone をオフラインにして復習→オンライン→「今すぐ同期」。Mac も同期し、枚数と次の復習日を比較。「戻す」の tombstone も両側で確認。
+
+Google OAuth / provider / redirect の基本設定は完了済みで、作り直しは不要です。上の本番実機確認は未実施であり、この PASS は完了を代わりに証明しません。
+
+### 範囲・判断・Next
+
+- 変更は `docs/STAGE4_GATE.md` への追記だけ。HANDOFF / DECISIONS / 実装 / テストは変更しないという今回の指示を優先。
+- 見えない検査の選択：元と同じ ID の独立 engine / Chromium 検査、接続値の 2 条件を別々に全件検査。製品の判断はなし。
+- オーナーへの質問：なし。
+- 開始：2026-12-22 19:14 JST、検査終了 19:24 JST。検査と文書作成は約 10 分（commit / push は別）。当初見積もりは 35–45 分。
+- Next: オーナー — dev のテスト利用者を片付け、Preview の Google 確認と prod の準備・merge・Mac/iPhone 受け入れ検査。PR は draft のまま。
