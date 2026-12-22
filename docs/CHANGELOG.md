@@ -2,7 +2,12 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
-## 2026-12-22 — Codex — Backup export / import (D89–D91)
+## 2026-12-23 — Claude Code — PR #10 handover
+
+- Renumber the backup decisions to D93–D95 and label the backup parity normalisation N15, because PR #9 already uses D89–D92 and N14. No behaviour change.
+- Write the owner's release order, old-tab behaviour and rollback steps into HANDOFF.
+
+## 2026-12-22 — Codex — Backup export / import (D93–D95)
 
 - Add Japanese backup export/import items to the top-right account menu, including while signed out. Download one checksummed, versioned JSON of exact Appendix A study/settings values and the opaque FSRS archive; exclude sessions, sync metadata, undo, diagnostics and recovery bookkeeping.
 - Validate before confirmation; automatically download current records before full replacement. Commit local raw data, undo removal and durable sync intent with verified writes/rollback. Preserve exact SM-2 schedules. Signed-out import stays local and resets its previous sync baseline.

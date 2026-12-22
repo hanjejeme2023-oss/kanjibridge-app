@@ -159,7 +159,7 @@ export async function bodySnapshot(page) {
 
 export async function assertLanguage(page, code) {
   const messages = catalogs[code];
-  // D91 adds one backup-date selector; every other header/footer select is still forbidden by D71.
+  // D95 adds one backup-date selector; every other header/footer select is still forbidden by D71.
   await expect(page.locator('header select:not(#backup-recovery-select), footer select, #lang-footer')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('lang', messages['meta.html_lang']);
   await expect(page).toHaveTitle(messages['app.title']);

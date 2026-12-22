@@ -205,6 +205,7 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       const logo = clone.querySelector('.bar > a.logo');
       if (logo) { const div = document.createElement('div'); div.className = 'logo'; div.append(...logo.childNodes); logo.replaceWith(div); }
       // N13: the Rules | Sound pairs switch and the Sound pairs box (Stage 3.1) do not exist in app v2.
+      // N15 (D93, docs/BACKUP.md): neither do #backup-dialog and the #backup-file input state.
       clone.querySelectorAll('#pairsmode, #pairsbox, #sync-controls, #sync-choice, #sync-signout, #sync-notice, #backup-dialog').forEach(element => element.remove());
       // N4: Japanese has no content notice, including in the live page.
       if (document.querySelector('.content-note')) throw new Error('N4: Japanese content notice must not exist');
