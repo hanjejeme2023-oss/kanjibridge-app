@@ -111,7 +111,7 @@ async function neutralPointer(pages) {
   expect(targets[0].interactive, 'Note 17 neutral-pointer guard: interactive element').toBe(false);
 }
 
-async function withCaptureSetup(pages, name, capture) {
+export async function withCaptureSetup(pages, name, capture) {
   // Stage 3 N11 (§13.3): the nav's scrollLeft is not compared (the Note 25 / D45 fix scrolls the new app's nav).
   // The visibility guard replaces the comparison; both navs are then set to 0 so the geometry is comparable.
   // Stage 3 N8 (§13.3): #topstat text is ignored, its geometry compared: both pages show the new app's text while measuring.
@@ -160,6 +160,15 @@ async function withCaptureSetup(pages, name, capture) {
     bar.style.display = 'none';
     return { style };
   });
+  // Stage 3 N14 (docs/STAGE3_SPEC.md §13.3, D91): app v2 has no highlight in the Japanese example translations. On the new
+  // page only each mark[data-ja] is unwrapped while measuring (its text stays in place), then the same mark is put back
+  // around the same nodes. Every other element, the source <mark> included, is measured as it is.
+  const jaMarks = await pages[1].evaluateHandle(() => [...document.querySelectorAll('.example .translation mark[data-ja]')]
+    .map((mark) => {
+      const saved = { mark, parent: mark.parentNode, next: mark.nextSibling, nodes: [...mark.childNodes] };
+      mark.replaceWith(...saved.nodes);
+      return saved;
+    }));
   try {
     if (name.split('-retry-')[0] === 'P1-56') await neutralPointer(pages);
     return await capture();
@@ -170,6 +179,14 @@ async function withCaptureSetup(pages, name, capture) {
       if (prior.style === null) bar.removeAttribute('style');
       else bar.setAttribute('style', prior.style);
     }, pairsPrior);
+    // Last mark first: the saved next sibling of an earlier mark may be a later mark.
+    await jaMarks.evaluate((saved) => {
+      for (const { mark, parent, next, nodes } of saved.reverse()) {
+        parent.insertBefore(mark, next);
+        mark.append(...nodes);
+      }
+    });
+    await jaMarks.dispose();
     await pages[1].evaluate((left) => { document.querySelector('#nav').scrollLeft = left; }, savedScroll);
     await pages[0].evaluate(([stat, mode]) => { document.querySelector('#topstat').textContent = stat; document.querySelector('#ffmode button[data-m="cards"]').textContent = mode; }, [baselineTopstat, baselineMode]);
     if (together) await pages[0].evaluate((text) => { document.querySelector('#count-cards').textContent = text; }, baselineCount);

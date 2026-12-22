@@ -9,7 +9,7 @@ import { stopSpeech, spk } from '../ui/speech.js';
 import { toast } from '../ui/toast.js';
 import { keepUndoVisible, undoSlotHtml, undoneTagHtml } from '../ui/undoButton.js';
 import { cancelChunks, renderChunked, ensureChunk } from '../ui/chunks.js';
-import { markedTarget, intervalLabel, performUndo, undoAvailable } from './cards.js';
+import { markedTarget, translationMarkup, intervalLabel, performUndo, undoAvailable } from './cards.js';
 import { gradeWithHistory, preview, pruneHistory } from '../srs/index.js';
 import { parseKey } from '../srs/store.js';
 import { batchPosition, batchStatus, batchWarning, ffLearnedToday, markGraded, nextBatchSize, startBatch, waitingCount, BATCH_SIZE } from '../srs/learn.js';
@@ -19,7 +19,7 @@ function ffLine(row){const reading=row.reading?(row.meaning&&!/^（.*）$/.test(
   return `<div><b>${esc({ja:()=>t('lang.short_ja'),ko:()=>t('lang.short_ko'),zh:()=>t('lang.short_zh'),vi:()=>t('lang.short_vi')}[row.lang]())}</b>${esc(row.meaning)}${reading?`<span class="ff-reading">${esc(reading)}</span>`:''}</div>`}
 
 function ffExampleMarkup(f,lang){const x=ffExampleRow(model.EXAMPLES,f.id,lang);if(!x)return'';
-  return `<div class="example"><div class="small sub">${esc(lang==='zh'?t('lang.zh'):t('lang.vi'))}</div><div class="${lang==='zh'?'zh':''}">${markedTarget(x)}</div>${lang==='zh'?`<div>${esc(x.pinyin)}</div>`:''}<div class="translation">${esc(x.translation)}</div></div>`;
+  return `<div class="example"><div class="small sub">${esc(lang==='zh'?t('lang.zh'):t('lang.vi'))}</div><div class="${lang==='zh'?'zh':''}">${markedTarget(x)}</div>${lang==='zh'?`<div>${esc(x.pinyin)}</div>`:''}<div class="translation">${translationMarkup(x)}</div></div>`;
 }
 
 function ffExamples(f,onlyLang=null){const langs=onlyLang?[onlyLang]:['zh','vi'],rows=langs.map(lang=>ffExampleMarkup(f,lang)).filter(Boolean);return rows.length?`<div class="examples">${rows.join('')}</div>`:''}

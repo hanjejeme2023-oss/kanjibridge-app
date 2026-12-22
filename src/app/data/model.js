@@ -1,7 +1,7 @@
 import { splitVals } from '../lib/text.js';
 import { buildOrders } from '../srs/order.js';
 
-export function buildModel(kb) {
+export function buildModel(kb, jaSpans = []) {
   if (!kb) throw new Error('KB_DATA failed to load');
 
   const WC_BY_WORD = new Map();
@@ -45,6 +45,7 @@ export function buildModel(kb) {
     wordId: row[0], lang: row[1], use: row[2], sentence: row[3], pinyin: row[4],
     translation: row[5], start: row[6], len: row[7],
   }]));
+  const JA_SPANS = new Map(jaSpans.map((entry) => [entry.key, entry]));
   const RULES = kb.rules;
   const NONE_RULE = { jong: 0, vi: [''] };
 
@@ -114,6 +115,7 @@ export function buildModel(kb) {
     RAW_WORD_BY_ID,
     WORDS,
     EXAMPLES,
+    JA_SPANS,
     RULES,
     NONE_RULE,
     FF,

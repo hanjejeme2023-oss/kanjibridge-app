@@ -3,7 +3,7 @@ import { cardsOf, MINUTE } from './store.js';
 import { dayStart, nextDayStart } from './day.js';
 import { listeningOn, deck } from './config.js';
 import { seededUnit } from '../../srs/sm2.js';
-import { ctx, fullOrder } from './context.js';
+import { ctx, newCardOrder } from './context.js';
 import { getDay, knownKeys, newPlacesLeft } from './today.js';
 
 export const REVIEW_CAP = 200; // per language per study day (§5.1 item 2, D44)
@@ -97,7 +97,7 @@ export function buildQueue(lang, { now, mode = 'main' } = {}) {
   // A new card that was skipped or marked "Already know" does not use a place (§5.5, D47).
   let places = newPlacesLeft(lang, ld, mode);
   if (places > 0) {
-    for (const wordId of fullOrder(lang)) {
+    for (const wordId of newCardOrder(lang)) {
       if (places === 0) break;
       if (newToday.has(wordId) || !isNew(wordId) || !newOk(wordId)) continue;
       const item = newItem(wordId, false);

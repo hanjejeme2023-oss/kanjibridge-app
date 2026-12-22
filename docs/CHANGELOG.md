@@ -2,6 +2,18 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-23 — Claude Code — PR #9 gate fix: highlight spans and N14 (D91/D92)
+
+- Re-annotated all 10,367 Japanese highlight positions and corrected 798 entries under the written span rules; exceptions are now 55 (was 23).
+- Parity N14 now removes only the highlight mark and restores the original DOM exactly; new negative-control spec `tests/browser/parity-n14.spec.js`.
+
+## 2026-12-22 — Claude Code — Japanese highlight and example-first new cards (D89–D92)
+
+- New cards: words without their own card example are introduced last (vi 142, zh 986). Order inside both groups, introduced cards and schedules are unchanged.
+- The Japanese example translation now highlights the part for the target word on cards and in the false-friend views: 10,344 of 10,367 examples; 23 exceptions are listed in `docs/JA_HIGHLIGHT_EXCEPTIONS.md`.
+- The annotation is new data made by Claude in this repository; the pinned `data.js`, its manifest and its hash are unchanged.
+- Parity gains one narrow normalisation (N14) for the new mark.
+
 ## 2026-12-22 — Codex — Preserve study cards during sync (D88)
 
 - Replace the incoming-data full-card reset with a toolbar/count/header refresh while a card is active. Keep the card, typed input/focus, answer, previews, undo/practice/False friends state and audio; defer target/day-boundary transitions until the learner finishes.
