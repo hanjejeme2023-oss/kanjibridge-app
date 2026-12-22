@@ -14,7 +14,7 @@ export const KEYS = {
   cfg: 'kb_srs_cfg',
   ui: 'kb_srs_ui',
   meta: 'kb_srs_meta',
-  undo: 'kb_srs_undo',
+  undo: 'kb_srs_undo', version: 'kb_sm2_version',
 };
 
 // §3.7 storage guard thresholds (characters of all kb_ keys, names included).
@@ -42,68 +42,47 @@ export function parseKey(key) {
 
 // ---------- CardArray (§3.3) ----------
 
-const round4 = (value) => Math.round(value * 10000) / 10000;
 export const toMin = (ms) => Math.round(ms / MINUTE);
-// The last review is rounded down: a time in the future would give ts-fsrs a negative elapsed time at 00:00 UTC (G3-F5).
 export const lastToMin = (ms) => Math.floor(ms / MINUTE);
 
 export function isCardArray(value) {
-  if (!Array.isArray(value) || (value.length !== 8 && value.length !== 9)) return false;
+  if (!Array.isArray(value) || (value.length !== 8 && value.length !== 9 && value.length !== 10)) return false;
   const [dueMin, s, d, st, reps, lapses, step, lastMin, born] = value;
-  return isInt(dueMin) && isNum(s) && s >= 0 && isNum(d) && d >= 0
+  return isNum(dueMin) && dueMin >= 0 && isNum(s) && s >= 0 && isNum(d) && d >= 0
     && Number.isInteger(st) && st >= 0 && st <= 3
-    && isInt(reps) && isInt(lapses) && isInt(step) && isInt(lastMin)
-    && (value.length === 8 || born === 1);
+    && isInt(reps) && isInt(lapses) && isInt(step) && isNum(lastMin) && lastMin >= 0
+    && (value.length === 8 || (value.length === 9 ? born === 1 : [0,1].includes(born) && value[9] === 1));
 }
 
-// Limits of the numbers a real record can hold (ts-fsrs: S 0.001–36,500 days, D 1–10, at most 36,500 days ahead).
 const MAX_MIN = Date.UTC(2200, 0, 1) / MINUTE;
 const clampTo = (value, min, max) => Math.min(max, Math.max(min, value));
 const whole = (value, max) => clampTo(Math.floor(value), 0, max);
 
-// §3.8: a stored value -> a CardArray ts-fsrs can always work with, or null when the record is skipped.
-// A wrong type, length or state is skipped; an impossible number is repaired (an impossible date means due now).
 export function readCardArray(value) {
-  if (!Array.isArray(value) || (value.length !== 8 && value.length !== 9)) return null;
+  if (!Array.isArray(value) || (value.length !== 8 && value.length !== 9 && value.length !== 10)) return null;
   if (!value.slice(0, 8).every(isNum) || !Number.isInteger(value[3]) || value[3] < 0 || value[3] > 3) return null;
   const [dueMin, s, d, state, reps, lapses, step, lastMin, born] = value;
-  const minute = (v) => (v > MAX_MIN ? 0 : whole(v, MAX_MIN));
+  const minute = (v) => (v > MAX_MIN ? 0 : Math.max(0,v));
   const arr = [
-    minute(dueMin), state === 0 ? 0 : clampTo(s, 0.001, 36500), state === 0 ? 0 : clampTo(d, 1, 10), state, // a New card has no S and D yet
-    whole(reps, 1e6), whole(lapses, 1e6), whole(step, 9), minute(lastMin),
+    minute(dueMin), clampTo(s, state >= 2 ? 1 : 0, 36500), state >= 2 && d <= 0 ? 2500 : clampTo(d, 0, 1e9), state,
+    whole(reps, 1e6), whole(lapses, 1e6), whole(step, 999), minute(lastMin),
   ];
-  if (born === 1) arr.push(1);
+  if (born === 1 || value[9] === 1) arr.push(Number(born === 1));
+  if (value[9] === 1) arr.push(1);
   return arr.length === value.length && arr.every((v, i) => v === value[i]) ? value : arr;
 }
 
-// CardArray -> ts-fsrs Card. elapsed_days (deprecated in ts-fsrs) and scheduled_days are recomputed.
-export function fromArray(arr) {
-  const [dueMin, stability, difficulty, state, reps, lapses, step, lastMin] = arr;
-  const card = {
-    due: new Date(dueMin * MINUTE),
-    stability,
-    difficulty,
-    elapsed_days: 0,
-    scheduled_days: lastMin ? Math.max(0, Math.floor((dueMin - lastMin) / 1440)) : 0,
-    learning_steps: step,
-    reps,
-    lapses,
-    state,
-  };
-  if (lastMin) card.last_review = new Date(lastMin * MINUTE);
-  return card;
+// Fractional minutes preserve ms. Interval in days, ease in permille.
+export function fromArray([due,ivl,ease,state,reps,lapses,left,last,born,leech]) {
+  return { due: Math.round(due*MINUTE), ivl, ease, state, reps, lapses, left, last: Math.round(last*MINUTE),
+    ...(born ? {born} : {}), ...(leech ? {leech} : {}) };
 }
 
-// ts-fsrs Card -> CardArray. `born` = 1 adds the optional 9th element (§3.3).
-export function toArray(card, born = false) {
-  const due = card.due instanceof Date ? card.due.getTime() : new Date(card.due).getTime();
-  const last = card.last_review ? new Date(card.last_review).getTime() : 0;
-  const arr = [
-    toMin(due), round4(card.stability), round4(card.difficulty), card.state,
-    card.reps, card.lapses, card.learning_steps || 0, last ? lastToMin(last) : 0,
-  ];
-  if (born) arr.push(1);
-  return arr;
+export function toArray(c, born = c.born) {
+  const a = [c.due/MINUTE,c.ivl,c.ease,c.state,c.reps,c.lapses,c.left,c.last/MINUTE];
+  if (born || c.leech) a.push(Number(!!born));
+  if (c.leech) a.push(1);
+  return a;
 }
 
 // ---------- in-memory cache of the stored records ----------
@@ -215,7 +194,16 @@ export function keyIndex(key) {
   return i;
 }
 
-const isEntry = (e) => Array.isArray(e) && e.length === 4 && e.every(isInt) && e[2] <= 4;
+const oldEntry = (e) => Array.isArray(e) && e.length === 4 && e.every(isInt) && e[2] <= 4;
+
+// D85: card keys remain interned in kb_revkeys. Grade 0 marks a v2 import.
+const isEntry = e => oldEntry(e) || (Array.isArray(e) && e.length === 8 &&
+  e.every(Number.isInteger) && e[2] >= 0 && e[2] <= 4 && e[7] >= 0 && e[7] <= 2);
+
+export function revRow(id, index, grade, seconds, result = {}) {
+  const duration = Math.round(Math.min(DURATION_CAP, Math.max(0, Number(seconds) || 0)) * 1000);
+  return [id, index, grade, duration, result.ivl ?? 0, result.lastIvl ?? 0, result.ease ?? 0, result.type ?? 0];
+}
 
 export function readChunk(month) {
   const raw = S.get(chunkKey(month), []);
@@ -233,15 +221,17 @@ export function logMonths() {
 }
 
 // Appends one log entry. Returns { month, entry } when written, null when dropped (counted in kb_srs_ui.logDropped).
-export function appendLogEntry(key, grade, atMs, durationSec = 0) {
+export function appendLogEntry(key, grade, atMs, durationSec = 0, result) {
   const month = monthOf(atMs);
-  const entry = [
-    Math.max(0, Math.floor((atMs - monthStart(atMs)) / 1000)),
-    keyIndex(key),
-    grade,
-    Math.min(DURATION_CAP, Math.max(0, Math.round(Number(durationSec) || 0))),
-  ];
   const chunk = chunkFor(month);
+  const used = new Set(chunk.entries.map(row => row[0]));
+  let id = Math.floor(atMs);
+  while (used.has(id)) id++;
+  if (monthOf(id) !== month) {
+    id = Math.floor(atMs);
+    while (used.has(id)) id--;
+  }
+  const entry = revRow(id, keyIndex(key), grade, durationSec, result);
   chunk.entries.push(entry);
   let ok = S.set(chunkKey(month), chunk.entries);
   if (!ok) {
@@ -260,7 +250,7 @@ export function appendLogEntry(key, grade, atMs, durationSec = 0) {
 // Appends one log entry. Returns true when written, false when dropped.
 export function appendLog(key, grade, atMs, durationSec = 0) { return appendLogEntry(key, grade, atMs, durationSec) !== null; }
 
-// Removes the newest log entry of `month` that equals `entry` ([offset, keyIndex, grade, duration]); the month key goes
+// Removes the newest log entry of `month` that equals `entry` (the full D85 row); the month key goes
 // when it is empty (Stage 3.1 undo, §4.4). Returns whether an entry was removed. The cached chunk stays right.
 export function removeLogEntry(month, entry) {
   if (!REVLOG_RE.test(chunkKey(month)) || !Array.isArray(entry)) return false;
@@ -280,10 +270,17 @@ export function removeLogEntry(month, entry) {
 // Appends many entries of one month at once (migration). Same drop rule as appendLog.
 export function appendLogBatch(items, atMs) {
   const month = monthOf(atMs);
-  const offset = Math.max(0, Math.floor((atMs - monthStart(atMs)) / 1000));
   const chunk = chunkFor(month);
   const before = chunk.entries.length;
-  for (const [key, grade] of items) chunk.entries.push([offset, keyIndex(key), grade, 0]);
+  const used = new Set(chunk.entries.map(row => row[0]));
+  // At UTC month end allocate backwards so IDs cannot spill into the next chunk.
+  const direction = monthOf(atMs + items.length + before) === month ? 1 : -1;
+  let id = Math.floor(atMs);
+  for (const [key, grade] of items) {
+    while (used.has(id)) id += direction;
+    chunk.entries.push(revRow(id, keyIndex(key), grade, 0));
+    id += direction;
+  }
   let ok = S.set(chunkKey(month), chunk.entries);
   if (!ok) { guard(atMs); ok = S.set(chunkKey(month), chunk.entries); }
   if (!ok) {
@@ -307,7 +304,7 @@ export function lastStudied() {
   for (const month of months) {
     const entries = readChunk(month);
     for (let i = entries.length - 1; i >= 0; i--) {
-      if (entries[i][2] >= 1) return Date.parse(`${month}-01T00:00:00Z`) + entries[i][0] * 1000;
+      if (entries[i][2] >= 1) return entries[i].length === 8 ? entries[i][0] : Date.parse(`${month}-01T00:00:00Z`) + entries[i][0] * 1000;
     }
   }
   return null;
@@ -316,7 +313,10 @@ export function lastStudied() {
 // ---------- storage guard (§3.7) ----------
 
 export function kbSize() {
-  return S.keys().filter((key) => key.startsWith('kb_')).reduce((sum, key) => sum + key.length + S.size(key), 0);
+  // D87 archive is device-only and never read by the running app. Its size must
+  // not make the live-log guard repeatedly prune unrelated SM-2 history.
+  return S.keys().filter((key) => key.startsWith('kb_') && key !== 'kb_archive_fsrs')
+    .reduce((sum, key) => sum + key.length + S.size(key), 0);
 }
 
 function protectedMonths(nowMs) {

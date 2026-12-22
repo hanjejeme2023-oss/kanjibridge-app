@@ -19,13 +19,15 @@ import {
   addExtraNew, canUndo, gradeWithHistory, knownList, knownWithHistory, listeningOn, newPerDay, setListening, preview, pruneHistory, removeStep, restoreKnown,
   setNewPerDay, skippedList, skipWithHistory, todayQueue, togetherQueue, undo, undoSkip,
 } from '../srs/index.js';
-import { bumpUi, cardsOf, getUi, MINUTE, parseKey, setWordFilter } from '../srs/store.js';
+import { bumpUi, cardsOf, getCard, getUi, MINUTE, parseKey, setWordFilter } from '../srs/store.js';
 import { configure, fullOrder } from '../srs/context.js';
-import { isMastered, retrievabilityOf } from '../srs/scheduler.js';
+import { isMastered } from '../srs/scheduler.js';
 import { runMigration } from '../srs/migrate.js';
 import { introduce, moreReviewsNote } from '../srs/today.js';
 import { dayKey, dayStart, nextDayStart } from '../srs/day.js';
-import { NEW_PER_DAY_CHOICES } from '../srs/config.js';
+import { openDeckOptions } from './deck-options.js';
+import { setDayStart } from '../srs/day.js';
+import { deck as deckOptions, NEW_PER_DAY_CHOICES } from '../srs/config.js';
 import { estimateDay, estimateToday } from '../srs/estimate.js';
 import { showLearnUndone } from './ff.js';
 
@@ -98,14 +100,23 @@ function selectHtml(kind,lang,value,options,label){return `<select data-srs-set=
 
 function settingsHtml(){const langs=state.target==='both'?['zh','vi']:langsOf(state.target),together=langs.length>1;
   const short=lang=>together?`${esc(t(lang==='zh'?'lang.short_zh':'lang.short_vi'))} `:'';
-  const perDay=langs.map(lang=>`${short(lang)}${selectHtml('new',lang,newPerDay('main',lang),NEW_PER_DAY_CHOICES.map(n=>[n,num(n)]),t('cards.new_per_day_label'))}`).join(' ');
+  const perDay=langs.map(lang=>`${short(lang)}${selectHtml('new',lang,newPerDay('main',lang),[...new Set([...NEW_PER_DAY_CHOICES,newPerDay('main',lang)])].sort((a,b)=>a-b).map(n=>[n,num(n)]),t('cards.new_per_day_label'))}`).join(' ');
   const minutes=langs.reduce((sum,lang)=>sum+estimateDay(lang,newPerDay('main',lang),{now:now()}),0);
   const listen=langs.map(lang=>`${short(lang)}${selectHtml('listen',lang,listeningOn(lang)?'on':'off',[['on',t('cards.listen_on')],['off',t('cards.listen_off')]],t('cards.listen_setting_label',{lang:langName(lang)}))}`).join(' ');
-  return `<span style="${ST.ctl}">${esc(t('cards.new_per_day'))} ${perDay}</span><span style="${ST.ctl}">· ${esc(t('cards.estimate_day',{m:num(minutes)}))}</span><span style="${ST.ctl}">${esc(t('cards.listen_setting'))} ${listen}</span>`}
+  const open=`<button class="pill" type="button" id="open-deck" aria-label="${esc(t('deck.title'))}" style="font-size:13px;padding:3px 10px">${esc(t('deck.open'))}</button>`;
+  // Pair the button with the shorter control on narrow screens.
+  return `<span style="${ST.ctl}">${esc(t('cards.new_per_day'))} ${perDay}</span>
+    <span style="${ST.ctl}">· ${esc(t('cards.estimate_day',{m:num(minutes)}))}${together?open:''}</span>
+    <span style="${ST.ctl}">${esc(t('cards.listen_setting'))} ${listen}</span>${together?'':open}`}
+
 
 function renderSettings(){const box=$('#srssettings');if(!box)return;
   const focused=document.activeElement&&box.contains(document.activeElement)?[document.activeElement.dataset.srsSet,document.activeElement.dataset.lang]:null;
   box.innerHTML=settingsHtml();
+  box.querySelector('#open-deck').onclick=()=>openDeckOptions(()=>{
+    if(state.cur&&state.flipped&&state.screen==='cards')state.previews=preview(state.cur.key,state.revealAt);
+    refreshCards();
+  });
   box.querySelectorAll('select[data-srs-set="new"]').forEach(s=>s.onchange=()=>{setNewPerDay('main',s.dataset.lang,Number(s.value));refreshCards()});
   box.querySelectorAll('select[data-srs-set="listen"]').forEach(s=>s.onchange=()=>{setListening(s.dataset.lang,s.value==='on');listeningChanged();refreshCards()});
   if(focused){const again=box.querySelector(`select[data-srs-set="${focused[0]}"][data-lang="${focused[1]}"]`);if(again)again.focus({preventScroll:true})}}
@@ -163,6 +174,7 @@ function cardExamples(w,showVi,showZh){const rows=[showZh?cardExample(w,'zh'):''
 function cardTag(item){const undone=state.undone===item.key&&state.screen==='cards'?[undoneTagHtml()]:[];
   const tags=[item.type==='l'?t('cards.listen_tag',{lang:langName(item.lang)}):'',state.screen==='practice'?t('cards.practice_tag'):''].filter(Boolean);
   const all=undone.concat((tags.length||state.target!=='both'?tags:[t('cards.lang_tag',{lang:langName(item.lang)})]).map(esc));
+  if(getCard(item.key)?.[9]===1)all.push(esc(t('deck.leech')));
   return all.length?`<div>${all.map(html=>`<span style="${ST.tag}">${html}</span>`).join(' ')}</div>`:''}
 
 function frontHead(w){return `<div class="giant han">${esc(w.j)}</div>
@@ -279,9 +291,9 @@ function renderLists(){const langs=langsOf(state.target),known=langs.flatMap(lan
 function practiceKeys(lang){const start=dayStart(now()),known=new Set(knownList(lang)),types=listeningOn(lang)&&pickVoice(lang)?['r','l']:['r'],rows=Object.entries(cardsOf(lang))
     .map(([id,arr])=>({wordId:id.slice(0,-2),type:id.slice(-1),arr}))
     .filter(({wordId,type,arr})=>types.includes(type)&&arr[7]>0&&hasReading(wordId,lang)&&!known.has(`${wordId}:${lang}:${type}`))
-    .map(({wordId,type,arr})=>({key:`${wordId}:${lang}:${type}`,last:arr[7]*MINUTE,R:retrievabilityOf(arr,now())}));
+    .map(({wordId,type,arr})=>({key:`${wordId}:${lang}:${type}`,last:arr[7]*MINUTE,due:arr[0]}));
   const today=rows.filter(r=>r.last>=start).sort((a,b)=>a.last-b.last||a.key.localeCompare(b.key));
-  const rest=rows.filter(r=>r.last<start).sort((a,b)=>a.R-b.R||a.key.localeCompare(b.key));
+  const rest=rows.filter(r=>r.last<start).sort((a,b)=>a.due-b.due||a.key.localeCompare(b.key));
   return today.concat(rest).slice(0,PRACTICE_SIZE).map(r=>r.key)}
 
 function startPractice(lang){const keys=practiceKeys(lang);if(!keys.length)return;state.practice={lang,keys};state.screen='practice';showItem(practiceItem())}
@@ -380,6 +392,7 @@ state.targetRaw=S.get('kb_target','vi');
 state.target=TARGETS.includes(state.targetRaw)?state.targetRaw:'vi';
 setWordFilter(id=>model.ALL_WORD_IDS.has(id));
 configure({order:model.SRS_ORDER,has:hasReading,custom:()=>state.custom,hasVoice:lang=>!!pickVoice(lang)});
+setDayStart(deckOptions().dayStart);
 runMigration(new Date());
 onVoicesChange(voicesChanged);
 state.cur=null;

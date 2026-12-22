@@ -2,6 +2,27 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-21 — Codex — Stage 3.3 re-gate R1
+
+- Detect unversioned FSRS-era study values by key existence, including corrupt JSON, empty cards and practice-only progress. Archive exact raw strings and verify before resetting or setting completion flags (D87).
+- Preserve fresh-store, v2-only migration, versioned SM-2, settings and failure/retry behavior. Add unit regressions for gate inputs A/B/C, fresh stores and each study key, plus a browser regression covering raw archive preservation through grading and reload without duplicate reviews. The requested regressions failed on the old code; validation results are in HANDOFF.
+- Explicitly mark the populated/empty P2 glyph and P4-null parity fixtures as SM-2 so their intended live practice values remain available for the existing comparisons; an unversioned practice-only fixture is now an archive/restart input.
+
+## 2026-12-21 — Codex — Stage 3.3 post-gate fixes
+
+- D87 replaces FSRS conversion with verified device-only archive and empty SM-2 restart. Preserve all settings, existing SM-2 progress and live storage key names. Roll back failed updates and block grading/undo until reload succeeds, with the approved Japanese message.
+- Remove active legacy FSRS export/conversion; retain SM-2 scheduling, deterministic fuzz, D85 revlogs and pure replay for Stage 4.
+- Remove absolute home paths from the reference spec and extend the public-repository guard to every tracked text file, including Markdown and the guard itself. The reference is the gift-edition repository (sibling folder ../kanjibridge-vi-prep).
+- Add archive, format, settings, rollback, retry and replay unit coverage and browser fixtures. Refresh old scheduler fixtures to explicit SM-2 format. Validation results are recorded in HANDOFF and PR #6.
+
+- CI follow-up: narrow the Reset test to the live language card keys and explicitly keep both format/completion flags. The initial CI caught the older broad prefix assertion; all other 131 browser cases passed. The 7-case gate browser spec passes locally after the assertion update.
+
+## 2026-12-21 — Codex — Stage 3.3
+
+- Replaced FSRS with Anki v3 SM-2. The learner still picks one of four buttons. Added Japanese deck options, reset and a tag-only leech badge and count (D79–D82).
+- Ordered reviews by due date with shuffled ties. Listening starts at a seven-day interval and mastery at 21 days. Fuzz repeats for the same card and review count (D83–D84).
+- Backed up old cards, converted the log, replayed grades and cleared incompatible undo history once (D85–D86). Updated the owner export, tests and Stage 4 spec v2.
+
 ## 2026-12-21 — Codex — Stage 3.2
 
 - Added agent instructions and the Claude Code import, brief v2, the Stage 4 spec and D70–D78.

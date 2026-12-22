@@ -62,7 +62,7 @@ export function startBatch(lang, { entries, stats, now, size = BATCH_SIZE }) {
 export function markGraded(batch, key) { if (batch.keys.includes(key) && !batch.graded.includes(key)) batch.graded.push(key); }
 export function batchPosition(batch) { return Math.min(batch.keys.length, batch.graded.length + 1); }
 
-// The batch's state at `now`: graduated cards (FSRS state Review, next due 1 day or more away), the card to show
+// The batch's state at `now`: graduated cards (SM-2 state Review, next due 1 day or more away), the card to show
 // (a learning step that is due now first, then cards not yet seen) and how many cards wait for a step.
 // When no card is due now the batch screen is "done" and shows how many come back in a few minutes (§7.1, D48);
 // those words are the first of the next batch that starts after they are due (D49).

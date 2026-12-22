@@ -6,7 +6,7 @@ process.env.TZ = 'America/New_York';
 
 describe('SRS API (§4.2)', () => {
   it('exports every function of the table', () => {
-    for (const name of ['grade', 'preview', 'retrievability', 'stability', 'memory', 'todayQueue', 'togetherQueue',
+    for (const name of ['grade', 'preview', 'memory', 'todayQueue', 'togetherQueue',
       'newPerDay', 'setNewPerDay', 'listeningOn', 'setListening', 'markKnown', 'restoreKnown', 'knownList',
       'skipToday', 'undoSkip', 'skippedList', 'addExtraNew', 'dayKey', 'lastStudied', 'estimate']) {
       expect(typeof srs[name], name).toBe('function');

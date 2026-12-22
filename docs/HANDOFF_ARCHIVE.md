@@ -727,3 +727,22 @@ STAGE3-BUILD-COMPLETE
 3. **Builder:** `docs/STAGE3_1_SPEC.md` §12 on `stage3-1`.
 
 Next: a fresh Claude Code session runs the Stage 3.1 gate; owner opens a PR from stage3-1 so CI runs
+
+## 2026-12-21 — Codex — Stage 3.2 status and next step from 6446ada
+
+Stage 3.1 merged in PR #4 (`84ac685`). Stage 3.2 on `stage3-2` is ready for owner preview. Read `AGENTS.md`, brief v2 and D70–D78 first. Earlier stage instructions below are historical. Stage 4 is specified only.
+
+- D71 applies to the overview and learner UI. The developer panel and attribution text are unchanged.
+- Existing overview bookmarks at `/ja/` and `/ko/` serve the same Japanese HTML as `/`. The app leaves stored preferences and query strings untouched.
+- Japanese keys may grow. English and Korean still match the approved tables exactly. Language-switch and non-Japanese browser cases remain skipped with D71 reasons.
+- Local checks use one Playwright worker on 4401/4402. CI runs the full suite.
+
+Next: owner checks the stage3-2 preview and merges; then Codex starts Stage 4 per docs/STAGE4_SPEC.md (branch stage4 from main).
+
+## 2026-12-21 — Codex — final next-step line from 00b9d83
+
+Next: Claude Code runs the Stage 3.3 gate; then owner checks the preview and merges; then Codex starts Stage 4 per docs/STAGE4_SPEC.md v2
+
+### Opening status paragraph from 00b9d83 (verbatim)
+
+Stage 3.2 merged in PR #5 (`f1a1304`). Stage 3.3 is on `stage3-3` in [PR #6](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/6). Read D79–D86 and `STAGE3_3_SPEC.md` before the gate. D71 still freezes English and Korean. Stage 4 waits for the owner merge.

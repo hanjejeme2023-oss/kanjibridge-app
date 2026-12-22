@@ -12,6 +12,7 @@ import { grade } from './scheduler.js';
 import { markKnown, restoreKnown, skipToday, undoSkip } from './today.js';
 import { dayKey } from './day.js';
 import { clearEstimateCache } from './estimate.js';
+import { assertStudyReady } from './upgrade.js';
 
 const FF_KEY = 'kb_ffcard';
 const ms = (now) => (now instanceof Date ? now.getTime() : Number(now));
@@ -24,7 +25,7 @@ function validStep(step) {
   if (step.t === 'k' || step.t === 's') return true;
   if (step.t !== 'g' || !Number.isInteger(step.g) || step.g < 1 || step.g > 4) return false;
   if (!isCardArray(step.a) || (step.p !== null && !isCardArray(step.p))) return false;
-  if (step.m !== undefined && (typeof step.m !== 'string' || !Array.isArray(step.e) || step.e.length !== 4)) return false;
+  if (step.m !== undefined && (typeof step.m !== 'string' || !Array.isArray(step.e) || step.e.length !== 8)) return false;
   return true;
 }
 
@@ -105,7 +106,7 @@ function failed(step, why) {
 // ---------- the three steps ----------
 
 // §4.2: grade() with its history step. `clickedAt` is the real time of the click (the study day of the step); `now` is the
-// time the answer was revealed (the time FSRS and the log use). `ff: { batch }` marks a False friends Learn grade: the miss /
+// time the answer was revealed (the time SM-2 and the log use). `ff: { batch }` marks a False friends Learn grade: the miss /
 // ok counts are written here and the batch as it was before the grade is kept in the step.
 // Order of writes: card, log, kb_ffcard, then the history.
 export function gradeWithHistory(key, rating, { now, duration = 0, clickedAt = now, ff = null } = {}) {
@@ -125,6 +126,7 @@ export function gradeWithHistory(key, rating, { now, duration = 0, clickedAt = n
 
 // §4.1 "Already know": returns whether the card was marked.
 export function knownWithHistory(key, now) {
+  assertStudyReady();
   if (!markKnown(key)) return false;
   push({ t: 'k', k: key }, ms(now));
   return true;
@@ -132,6 +134,7 @@ export function knownWithHistory(key, now) {
 
 // §4.1 "Skip today": returns whether the card was skipped.
 export function skipWithHistory(key, now) {
+  assertStudyReady();
   if (!skipToday(key, now)) return false;
   push({ t: 's', k: key }, ms(now));
   return true;
@@ -183,6 +186,7 @@ function undoGrade(step) {
 // to undo (or the data had been changed by someone else: the history is then removed and nothing else changes).
 // A known or skip step whose card is no longer in its list is dropped and the next step is taken (§4.3).
 export function undo(now) {
+  assertStudyReady();
   const at = ms(now);
   resetStoreCache();
   clearEstimateCache();

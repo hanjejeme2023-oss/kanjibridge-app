@@ -9,9 +9,9 @@ const VIEWS = ['cards', 'rules', 'ff', 'read', 'glyph'];
 
 // The worst-case header of §2.7: Together with 5-digit totals ("Mastered 10,820/10,820").
 function worstCaseStorage() {
-  const record = [Math.round((NOW + 40 * 86400000) / 60000), 40, 5, 2, 5, 0, 0, Math.round((NOW - 86400000) / 60000)];
+  const record = [Math.round((NOW + 40 * 86400000) / 60000), 40, 2500, 2, 5, 0, 0, Math.round((NOW - 86400000) / 60000)];
   const cards = (ids) => Object.fromEntries(ids.map((id) => [`${id}:r`, record]));
-  return jsonStorage({ kb_target: 'both', kb_fsrs_zh: cards(model.SRS_ORDER.zh), kb_fsrs_vi: cards(model.SRS_ORDER.vi), kb_srs_meta: { v: 1, migratedFrom: 'kb_srs' }, kb_srs: {} });
+  return jsonStorage({ kb_sm2_version: 1, kb_target: 'both', kb_fsrs_zh: cards(model.SRS_ORDER.zh), kb_fsrs_vi: cards(model.SRS_ORDER.vi), kb_srs_meta: { v: 1, migratedFrom: 'kb_srs' }, kb_srs: {} });
 }
 
 const clickTab = (page, view) => page.evaluate((view) => document.querySelector(`#nav button[data-v="${view}"]`).click(), view);
@@ -77,7 +77,7 @@ test('Note 25 / D45: Glyphs selected at 1280, resized to 390 and back: the tab s
   } finally { await app.close(); }
 });
 
-test('owner panel: only at #owner, English, retention saved, lookup and export', async ({ browser }) => {
+test('owner panel: only at #owner, English, SM-2, lookup and export', async ({ browser }) => {
   const plain = await openApp(browser);
   try {
     await expect(plain.page.locator('#owner-panel'), 'no panel without #owner').toHaveCount(0);
@@ -88,15 +88,10 @@ test('owner panel: only at #owner, English, retention saved, lookup and export',
   try {
     const panel = page.locator('#owner-panel');
     await expect(panel).toBeVisible();
-    await expect(panel).toContainText('ts-fsrs');
+    await expect(panel).toContainText('Anki v3 / SM-2');
     await expect(panel).toContainText('Listening setting (read-only');
     await expect(panel).toContainText('Last studied');
-    await page.locator('#owner-retention').fill('0.85');
-    await page.locator('#owner-retention').dispatchEvent('change');
-    expect((await page.evaluate(() => JSON.parse(localStorage.getItem('kb_srs_cfg')))).retention).toBe(0.85);
-    await page.locator('#owner-retention').fill('1.5');
-    await page.locator('#owner-retention').dispatchEvent('change');
-    expect((await page.evaluate(() => JSON.parse(localStorage.getItem('kb_srs_cfg')))).retention, 'out of range is refused').toBe(0.85);
+    await expect(panel.locator('#owner-retention')).toHaveCount(0);
     const word = model.WORDS.find((w) => w.v).j;
     await page.locator('#owner-word').fill(word);
     await page.locator('#owner-lang').selectOption('vi');

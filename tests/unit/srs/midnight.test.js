@@ -1,7 +1,7 @@
 // G3-F5: no grade is lost around 00:00 UTC, also at the end of a month or year (docs/STAGE3_SPEC.md §3.3, §3.4).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setup, wid } from './fixture.js';
-import { grade, preview, retrievability } from '../../../src/app/srs/scheduler.js';
+import { grade, preview } from '../../../src/app/srs/scheduler.js';
 import { getCard, readChunk, readLog, resetStoreCache } from '../../../src/app/srs/store.js';
 
 process.env.TZ = 'Asia/Tokyo';
@@ -50,12 +50,12 @@ describe('grades around 00:00 UTC (09:00 in Japan)', () => {
       vi.setSystemTime(t0 + (a + gap) * 1000);
       gradeNow(3);
       expect(getCard(key)[4]).toBe(2);
-      expect(retrievability(key, new Date())).toBeGreaterThan(0.9);
+      expect(preview(key, new Date())).toHaveLength(4);
       const entries = Object.values(readLog().months).flat();
       expect(entries.map((e) => e[2]), 'both grades are in the log').toEqual([first, 3]);
       const month = (s) => months[s < 0 ? 0 : 1];
       expect(readChunk(month(a)).some((e) => e[2] === first), 'in the chunk of its UTC month').toBe(true);
-      expect(readChunk(month(a + gap)).at(-1)[0]).toBe(Math.floor((t0 + (a + gap) * 1000 - Date.parse(`${month(a + gap)}-01T00:00:00Z`)) / 1000));
+      expect(readChunk(month(a + gap)).at(-1)[0]).toBe(t0 + (a + gap) * 1000 + Number(gap === 0));
     }
   });
 

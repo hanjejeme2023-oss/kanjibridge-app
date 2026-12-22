@@ -3,7 +3,7 @@ import { estimateDay, estimateToday } from './estimate.js';
 import { newPerDay } from './config.js';
 import { todayQueue } from './queue.js';
 
-export { grade, preview, retrievability, stability, memory } from './scheduler.js';
+export { grade, preview, memory } from './scheduler.js';
 export { todayQueue, togetherQueue } from './queue.js';
 export { newPerDay, setNewPerDay, listeningOn, setListening } from './config.js';
 export { markKnown, restoreKnown, knownList, skipToday, undoSkip, skippedList, addExtraNew } from './today.js';

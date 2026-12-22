@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createEmptyCard, fsrs, generatorParameters, Rating, State } from 'ts-fsrs';
+import { answerCard, newCard, Rating, State } from '../../../src/srs/sm2.js';
 import { installStorage } from './fake-storage.js';
 import {
   appendLog, cardKey, cardsOf, chunkKey, fromArray, getCard, getUi, guard, GUARD_LIMIT, isCardArray, kbSize,
@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0);
-const scheduler = fsrs(generatorParameters({ enable_fuzz: true, learning_steps: ['1m', '10m'], relearning_steps: ['10m'] }));
+const scheduler = { next: (card,at,g) => answerCard(card,'w1:vi:r',g,Number(at)) };
 
 describe('card keys', () => {
   it('builds and parses word × language × type keys', () => {
@@ -29,8 +29,8 @@ describe('card keys', () => {
 });
 
 describe('CardArray', () => {
-  it('round-trips a ts-fsrs Card in every state', () => {
-    let card = createEmptyCard(new Date(T0));
+  it('round-trips a SM-2 Card in every state', () => {
+    let card = newCard(T0);
     const seen = new Set();
     const grades = [Rating.Good, Rating.Good, Rating.Good, Rating.Again, Rating.Hard, Rating.Good, Rating.Easy];
     let now = T0;
@@ -44,16 +44,16 @@ describe('CardArray', () => {
       expect(back.state).toBe(card.state);
       expect(back.reps).toBe(card.reps);
       expect(back.lapses).toBe(card.lapses);
-      expect(back.learning_steps).toBe(card.learning_steps);
-      expect(Math.abs(back.due.getTime() - card.due.getTime())).toBeLessThanOrEqual(30000);
-      expect(Math.abs(back.stability - card.stability)).toBeLessThanOrEqual(0.00005);
-      now = card.due.getTime();
+      expect(back.left).toBe(card.left);
+      expect(Math.abs(back.due - card.due)).toBeLessThanOrEqual(30000);
+      expect(Math.abs(back.ivl - card.ivl)).toBeLessThanOrEqual(0.00005);
+      now = card.due;
     }
     expect([...seen].sort()).toEqual([State.Learning, State.Review, State.Relearning].sort());
   });
 
   it('keeps the optional born flag', () => {
-    const card = scheduler.next(createEmptyCard(new Date(T0)), new Date(T0), Rating.Easy).card;
+    const card = scheduler.next(newCard(T0), new Date(T0), Rating.Easy).card;
     const arr = toArray(card, true);
     expect(arr).toHaveLength(9);
     expect(arr[8]).toBe(1);
@@ -62,14 +62,14 @@ describe('CardArray', () => {
   });
 
   it('schedules a restored card like the original when times are whole minutes', () => {
-    const card = scheduler.next(createEmptyCard(new Date(T0)), new Date(T0), Rating.Easy).card;
+    const card = scheduler.next(newCard(T0), new Date(T0), Rating.Easy).card;
     const restored = fromArray(toArray(card));
-    const later = new Date(card.due.getTime() + 86400000);
+    const later = new Date(card.due + 86400000);
     for (const g of [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy]) {
       const a = scheduler.next(card, later, g).card, b = scheduler.next(restored, later, g).card;
-      expect(b.due.getTime()).toBe(a.due.getTime());
+      expect(b.due).toBe(a.due);
       expect(b.state).toBe(a.state);
-      expect(b.stability).toBeCloseTo(a.stability, 3);
+      expect(b.ivl).toBeCloseTo(a.ivl, 3);
     }
   });
 
@@ -78,7 +78,7 @@ describe('CardArray', () => {
     expect(isCardArray(good)).toBe(true);
     expect(isCardArray(good.slice(0, 7))).toBe(false);
     expect(isCardArray([...good, 0])).toBe(false);
-    expect(isCardArray([...good, 1, 1])).toBe(false);
+    expect(isCardArray([...good, 1, 2])).toBe(false);
     expect(isCardArray(good.map((v, i) => (i === 1 ? 'x' : v)))).toBe(false);
     expect(isCardArray(good.map((v, i) => (i === 3 ? 4 : v)))).toBe(false);
     expect(isCardArray(good.map((v, i) => (i === 4 ? 1.5 : v)))).toBe(false);
@@ -118,10 +118,10 @@ describe('card records in storage', () => {
 });
 
 describe('review log', () => {
-  it('appends entries to the chunk of the UTC month with second offsets', () => {
+  it('appends entries to the chunk of the UTC month with millisecond IDs', () => {
     const at = Date.UTC(2026, 11, 3, 5, 6, 7);
     expect(appendLog('w1:vi:r', 3, at, 4.4)).toBe(true);
-    expect(storage.json('kb_revlog_2026-12')).toEqual([[2 * 86400 + 5 * 3600 + 6 * 60 + 7, 0, 3, 4]]);
+    expect(storage.json('kb_revlog_2026-12')).toEqual([[at, 0, 3, 4400, 0, 0, 0, 0]]);
     expect(storage.json('kb_revkeys')).toEqual(['w1:vi:r']);
   });
 
@@ -130,8 +130,8 @@ describe('review log', () => {
     const first = Date.UTC(2027, 0, 1, 0, 0, 0);
     appendLog('w1:vi:r', 1, last, 3);
     appendLog('w1:vi:r', 3, first, 3);
-    expect(storage.json('kb_revlog_2026-12')).toEqual([[31 * 86400 - 1, 0, 1, 3]]);
-    expect(storage.json('kb_revlog_2027-01')).toEqual([[0, 0, 3, 3]]);
+    expect(storage.json('kb_revlog_2026-12')).toEqual([[last, 0, 1, 3000, 0, 0, 0, 0]]);
+    expect(storage.json('kb_revlog_2027-01')).toEqual([[first, 0, 3, 3000, 0, 0, 0, 0]]);
     expect(monthOf(last)).toBe('2026-12');
     expect(monthOf(first)).toBe('2027-01');
     expect(logMonths()).toEqual(['2026-12', '2027-01']);
@@ -152,10 +152,10 @@ describe('review log', () => {
     expect(revkeyList()).toEqual(['a:vi:r', 'b:zh:l', 'c:vi:f']);
   });
 
-  it('caps the duration at 120 s and stores whole seconds', () => {
+  it('caps the duration at 120 s and stores milliseconds', () => {
     appendLog('w1:vi:r', 2, T0, 500);
     appendLog('w1:vi:r', 4, T0 + 1000, -3);
-    expect(readChunk('2026-12').map((e) => e[3])).toEqual([120, 0]);
+    expect(readChunk('2026-12').map((e) => e[3])).toEqual([120000, 0]);
   });
 
   it('derives "last studied" from the newest entry with grade ≥ 1', () => {

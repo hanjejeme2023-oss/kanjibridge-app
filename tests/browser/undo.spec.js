@@ -198,7 +198,7 @@ test('Cards: Already know and Skip today come back on their front; the lists scr
 test('Cards: a born listening card disappears with the grade that bore it', async ({ browser }) => {
   const id = model.SRS_ORDER.vi[0];
   const due = Math.round((NOW - MIN) / MIN), last = Math.round((NOW - 3 * DAY) / MIN);
-  const app = await openApp(browser, { storage: jsonStorage({ kb_fsrs_vi: { [`${id}:r`]: [due, 3, 5, 2, 3, 0, 0, last] }, kb_srs_meta: { v: 1, migratedFrom: 'kb_srs' }, kb_srs: {} }) });
+  const app = await openApp(browser, { storage: jsonStorage({ kb_sm2_version: 1, kb_fsrs_vi: { [`${id}:r`]: [due, 3, 2500, 2, 3, 0, 0, last] }, kb_srs_meta: { v: 1, migratedFrom: 'kb_srs' }, kb_srs: {} }) });
   const { page } = app;
   try {
     expect(await cardKey(page)).toBe(`${id}:vi:r`);

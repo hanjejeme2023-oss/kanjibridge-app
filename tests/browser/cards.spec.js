@@ -69,7 +69,8 @@ test('reading card: labels, difference, other language, Hard note, grade and rel
     await gradeCard(page, '3');
     const card = (await stored(page, 'kb_fsrs_vi'))[`${w.id}:r`];
     expect(card[3], 'graded Good: learning').toBe(1);
-    expect(card[0] * 60000, 'graded Good: due in 10 min').toBe(NOW + 10 * 60000);
+    expect(card[0] * 60000).toBeGreaterThanOrEqual(NOW + 10 * 60000);
+    expect(card[0] * 60000).toBeLessThan(NOW + 12.5 * 60000);
     // Backs 2..5 show the note, back 6 does not.
     for (let back = 2; back <= 6; back += 1) {
       await flip(page);
@@ -202,10 +203,10 @@ test('Already know, Skip today, Undo, lists, Restore and the day change at 04:00
 test('completion, 5 more, the > 20 warning and practice writing nothing', async ({ browser }) => {
   const ids = model.SRS_ORDER.vi.slice(0, 25);
   const minute = (t) => Math.floor(t / 60000);
-  const app = await openApp(browser, { storage: jsonStorage({
+  const app = await openApp(browser, { storage: jsonStorage({ kb_sm2_version: 1,
     kb_srs_cfg: { v: 1, newPerDay: { main: { vi: 20 } } },
     kb_srs_day: { day: '2026-11-24', zh: { new: [], extra: 0, skipped: [] }, vi: { new: ids, extra: 5, skipped: [] }, ff: { batches: 0, items: [] } },
-    kb_fsrs_vi: Object.fromEntries(ids.map((id, index) => [`${id}:r`, [minute(NOW + 5 * DAY), 8, 5, 2, 2, 0, 0, minute(NOW - (index + 1) * 60000)]])),
+    kb_fsrs_vi: Object.fromEntries(ids.map((id, index) => [`${id}:r`, [minute(NOW + 5 * DAY), 8, 2500, 2, 2, 0, 0, minute(NOW - (index + 1) * 60000)]])),
   }) });
   const { page } = app;
   try {
@@ -233,11 +234,11 @@ test('completion, 5 more, the > 20 warning and practice writing nothing', async 
 });
 
 // D53 (§6.7): the note needs "+5" and more than 20 new cards. Each row: daily number, presses of "+5", new cards, note.
-const studied = (ids) => Object.fromEntries(ids.map((id) => [`${id}:r`, [Math.floor((NOW + 5 * DAY) / 60000), 8, 5, 2, 1, 0, 0, Math.floor((NOW - 60000) / 60000)]]));
+const studied = (ids) => Object.fromEntries(ids.map((id) => [`${id}:r`, [Math.floor((NOW + 5 * DAY) / 60000), 8, 2500, 2, 1, 0, 0, Math.floor((NOW - 60000) / 60000)]]));
 test('the note about more reviews: the five examples of D53', async ({ browser }) => {
   for (const [perDay, presses, total, note] of [[30, 0, 30, false], [30, 1, 35, true], [20, 1, 25, true], [10, 2, 20, false], [10, 3, 25, true]]) {
     const first = model.SRS_ORDER.vi.slice(0, perDay);
-    const app = await openApp(browser, { storage: jsonStorage({
+    const app = await openApp(browser, { storage: jsonStorage({ kb_sm2_version: 1,
       kb_auto: false, kb_srs_cfg: { v: 1, newPerDay: { main: { vi: perDay } } },
       kb_srs_day: { day: '2026-11-24', vi: { new: first, extra: 0, skipped: [] } }, kb_fsrs_vi: studied(first),
     }) });
@@ -256,7 +257,7 @@ test('the note about more reviews: the five examples of D53', async ({ browser }
 
 test('"5 more new cards" gives 5 at the first press after the daily number was lowered (D51), and the next day goes back to the setting (D53)', async ({ browser }) => {
   const first = model.SRS_ORDER.vi.slice(0, 10);
-  const app = await openApp(browser, { storage: jsonStorage({ kb_srs_day: { day: '2026-11-24', vi: { new: first, extra: 0, skipped: [] } }, kb_fsrs_vi: studied(first) }) });
+  const app = await openApp(browser, { storage: jsonStorage({ kb_sm2_version: 1, kb_srs_day: { day: '2026-11-24', vi: { new: first, extra: 0, skipped: [] } }, kb_fsrs_vi: studied(first) }) });
   const { page } = app;
   try {
     await page.locator('#srssettings select[data-srs-set="new"][data-lang="vi"]').selectOption('5');
@@ -272,9 +273,9 @@ test('"5 more new cards" gives 5 at the first press after the daily number was l
 });
 
 test('practice mode includes listening cards and writes nothing (D52); without listening or a voice there are none', async ({ browser }) => {
-  const storage = (extra = {}) => jsonStorage({
+  const storage = (extra = {}) => jsonStorage({ kb_sm2_version: 1,
     kb_srs_cfg: { v: 1, newPerDay: { main: { vi: 0 } }, ...extra },
-    kb_fsrs_vi: { [`${listenId}:l`]: [Math.round((NOW + 3 * DAY) / 60000), 10, 5, 2, 3, 0, 0, Math.round((NOW - 3600000) / 60000)] },
+    kb_fsrs_vi: { [`${listenId}:l`]: [Math.round((NOW + 3 * DAY) / 60000), 10, 2500, 2, 3, 0, 0, Math.round((NOW - 3600000) / 60000)] },
   });
   const app = await openApp(browser, { storage: storage() });
   const { page } = app;
@@ -319,10 +320,10 @@ test('"Already know" uses no new-card place: the count stays, and it does not ca
   // 25 new words shown today: 15 marked "Already know", 10 learned.
   const ids = model.SRS_ORDER.vi.slice(0, 25);
   const minute = (t) => Math.floor(t / 60000);
-  const done = await openApp(browser, { storage: jsonStorage({
+  const done = await openApp(browser, { storage: jsonStorage({ kb_sm2_version: 1,
     kb_srs_day: { day: '2026-11-24', zh: { new: [], extra: 0, skipped: [] }, vi: { new: ids, extra: 0, skipped: [] }, ff: { batches: 0, items: [] } },
     kb_srs_known: ids.slice(10).map((id) => `${id}:vi:r`),
-    kb_fsrs_vi: Object.fromEntries(ids.slice(0, 10).map((id) => [`${id}:r`, [minute(NOW + 5 * DAY), 8, 5, 2, 2, 0, 0, minute(NOW - 60000)]])),
+    kb_fsrs_vi: Object.fromEntries(ids.slice(0, 10).map((id) => [`${id}:r`, [minute(NOW + 5 * DAY), 8, 2500, 2, 2, 0, 0, minute(NOW - 60000)]])),
   }) });
   try {
     await expect(done.page.locator('#cardbox .done h2')).toHaveText(fill(ja['cards.done_title_lang'], { lang: ja['lang.vi'] }));
@@ -331,7 +332,7 @@ test('"Already know" uses no new-card place: the count stays, and it does not ca
 });
 
 test('new cards per day: 0 gives the completion screen without the warning; the select writes the setting', async ({ browser }) => {
-  const app = await openApp(browser, { storage: jsonStorage({ kb_srs_cfg: { v: 1, newPerDay: { main: { vi: 0 } } } }) });
+  const app = await openApp(browser, { storage: jsonStorage({ kb_sm2_version: 1, kb_srs_cfg: { v: 1, newPerDay: { main: { vi: 0 } } } }) });
   const { page } = app;
   try {
     await expect(page.locator('#cardbox .done h2')).toHaveText(fill(ja['cards.done_title_lang'], { lang: ja['lang.vi'] }));
@@ -357,7 +358,7 @@ test('migration from kb_srs in the browser', async ({ browser }) => {
     const zh = await stored(page, 'kb_fsrs_zh');
     expect(Object.keys(zh).sort(), 'migrated: one reading card per word').toEqual(ids.map((id) => `${id}:r`).sort());
     expect(await stored(page, 'kb_fsrs_vi'), 'kb_target zh: no Vietnamese cards').toBeNull();
-    expect(zh[`${ids[3]}:r`].slice(1, 5), 'box 5: S 30, D 5, review, reps 5').toEqual([30, 5, 2, 5]);
+    expect(zh[`${ids[3]}:r`].slice(1, 5), 'box 5: interval 30, ease 2500, review, reps 5').toEqual([30, 2500, 2, 5]);
     expect((await stored(page, 'kb_srs_meta')).migratedFrom).toBe('kb_srs');
     expect(Object.keys(await stored(page, 'kb_srs')), 'kb_srs kept').toHaveLength(5);
     const total = (await page.locator('#count-cards').textContent()).trim();
@@ -371,9 +372,14 @@ for (const [name, options] of [
     kb_fsrs_vi: 'not-json', kb_srs_day: JSON.stringify([]), kb_srs_cfg: JSON.stringify('x'), kb_srs_known: JSON.stringify(7), kb_revkeys: '{}',
   } }],
   ['storage unavailable', { storageUnavailable: true }],
-]) test(`Cards start with ${name}: a card or the completion screen, no errors`, async ({ browser }) => {
+]) test(`Cards start with ${name}: safe startup under D87, no errors`, async ({ browser }) => {
   const app = await openApp(browser, options);
   try {
+    if (options.storageUnavailable) {
+      await expect(app.page.locator('#storage-update-error')).toHaveText(ja['storage.update_failed']);
+      await expect(app.page.locator('#flip')).toHaveCount(0);
+      return;
+    }
     await expect(app.page.locator('#cardbox .stage, #cardbox .done')).toHaveCount(1);
     await flip(app.page);
     await gradeCard(app.page, '3');
@@ -383,8 +389,8 @@ for (const [name, options] of [
 // ---------- listening cards and the listening setting (§6.5, D38, D43) ----------
 
 const listenId = model.SRS_ORDER.vi[300];
-const listenStorage = (extra = {}) => jsonStorage({
-  kb_fsrs_vi: { [`${listenId}:l`]: [Math.round((NOW - DAY) / 60000), 10, 5, 2, 3, 0, 0, Math.round((NOW - 11 * DAY) / 60000)] },
+const listenStorage = (extra = {}) => jsonStorage({ kb_sm2_version: 1,
+  kb_fsrs_vi: { [`${listenId}:l`]: [Math.round((NOW - DAY) / 60000), 10, 2500, 2, 3, 0, 0, Math.round((NOW - 11 * DAY) / 60000)] },
   ...extra,
 });
 const spoken = (page) => page.evaluate(() => window.__speech.map((entry) => entry[0]));
@@ -557,8 +563,8 @@ for (const code of ['en', 'ja', 'ko']) test(`settings line at 390 px in ${code}:
 
 // G3-F5: 00:00 UTC is 09:00 in Japan; here it is also the end of a UTC month.
 test('grades in the last seconds before 00:00 UTC and just after it are all saved', async ({ browser }) => {
-  const app = await openApp(browser, { storage: jsonStorage({ kb_auto: false, kb_srs_cfg: { v: 1, newPerDay: { main: { vi: 0 } } },
-    kb_fsrs_vi: { [`${model.SRS_ORDER.vi[0]}:r`]: [Math.round((NOW - DAY) / 60000), 10, 5, 2, 3, 0, 0, Math.round((NOW - 11 * DAY) / 60000)] } }) });
+  const app = await openApp(browser, { storage: jsonStorage({ kb_sm2_version: 1, kb_auto: false, kb_srs_cfg: { v: 1, newPerDay: { main: { vi: 0 } } },
+    kb_fsrs_vi: { [`${model.SRS_ORDER.vi[0]}:r`]: [Math.round((NOW - DAY) / 60000), 10, 2500, 2, 3, 0, 0, Math.round((NOW - 11 * DAY) / 60000)] } }) });
   const { page } = app;
   try {
     for (const [index, time] of ['2026-11-30T23:59:40Z', '2026-11-30T23:59:45Z', '2026-12-01T00:00:00Z', '2026-12-01T00:00:05Z'].entries()) {
@@ -658,24 +664,26 @@ test('False friends Learn: all 10 words waiting: the next press gives new words,
     expect((await stored(page, 'kb_srs_day')).ff.batches, 'two batches').toBe(2);
     await expect(page.locator('#fflist')).toContainText(fill(ja['ff.again_soon'], { n: 20 }));
     await expect(page.locator('#fflist'), '20 words: no warning').not.toContainText(ja['ff.batch_warning']);
-    await page.clock.setFixedTime(new Date(NOW + 11 * 60000));
+    await page.clock.setFixedTime(new Date(NOW + 13 * 60000));
     await page.locator('#fflang button[data-l="vi"]').click();
     await page.locator('#fflang button[data-l="zh"]').click();
     await page.locator('#ffstart').click();
-    expect(await card(), 'the first word is due now').toBe(ffZh[0]);
+    const records = await stored(page, 'kb_fsrs_zh');
+    const ordered = ffZh.slice(0,20).sort((a,b)=>records[a+':f'][0]-records[b+':f'][0] || a.localeCompare(b));
+    expect(await card(), 'earliest due first').toBe(ordered[0]);
     await progress(3, 1);
     await page.keyboard.press('Enter');
     await page.keyboard.press('1'); // Again: waits 1 minute
-    expect(await card()).toBe(ffZh[1]);
+    expect(await card()).toBe(ordered[1]);
     await progress(3, 2);
   } finally { await app.close(); }
 });
 
 test('False friends Learn: only waiting words left: the line says when they come back, and there is no empty batch', async ({ browser }) => {
-  const waiting = ffZh.slice(-2), done = [Math.round((NOW + 5 * DAY) / 60000), 8, 5, 2, 2, 0, 0, Math.round((NOW - DAY) / 60000)];
-  const app = await openApp(browser, { storage: jsonStorage({ kb_fsrs_zh: {
+  const waiting = ffZh.slice(-2), done = [Math.round((NOW + 5 * DAY) / 60000), 8, 2500, 2, 2, 0, 0, Math.round((NOW - DAY) / 60000)];
+  const app = await openApp(browser, { storage: jsonStorage({ kb_sm2_version: 1, kb_fsrs_zh: {
     ...Object.fromEntries(ffZh.map((id) => [`${id}:f`, done])),
-    ...Object.fromEntries(waiting.map((id) => [`${id}:f`, [Math.round((NOW + 5 * 60000) / 60000), 2, 5, 1, 1, 0, 1, Math.round((NOW - 5 * 60000) / 60000)]])),
+    ...Object.fromEntries(waiting.map((id) => [`${id}:f`, [Math.round((NOW + 5 * 60000) / 60000), 0, 0, 1, 1, 0, 1, Math.round((NOW - 5 * 60000) / 60000)]])),
   } }) });
   const { page } = app;
   try {
@@ -689,9 +697,9 @@ test('False friends Learn: only waiting words left: the line says when they come
 
 test('False friends: a graduated card is reviewed in the Cards tab the next study day with the same face', async ({ browser }) => {
   const id = ffZh[5];
-  const app = await openApp(browser, { storage: jsonStorage({
+  const app = await openApp(browser, { storage: jsonStorage({ kb_sm2_version: 1,
     kb_target: 'zh',
-    kb_fsrs_zh: { [`${id}:f`]: [Math.round((NOW - 3600000) / 60000), 6, 5, 2, 2, 0, 0, Math.round((NOW - 8 * DAY) / 60000)] },
+    kb_fsrs_zh: { [`${id}:f`]: [Math.round((NOW - 3600000) / 60000), 6, 2500, 2, 2, 0, 0, Math.round((NOW - 8 * DAY) / 60000)] },
   }) });
   const { page } = app;
   try {

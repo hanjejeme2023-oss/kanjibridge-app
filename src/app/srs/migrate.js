@@ -5,10 +5,6 @@ import { ctx } from './context.js';
 import { getDay, saveDay } from './today.js';
 
 export const V2_IV = [0, 1, 3, 7, 14, 30]; // app v2 box intervals, days
-export const MIGRATED_D = 5; // neutral difficulty (§8)
-export const BOX0_S = 0.212; // w[0]
-export const BOX0_D = 6.4133; // initial D of Again: w[4] − e^0 + 1
-
 const DAY = 86400000, HOUR = 3600000, MINUTE = 60000;
 const isPlainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 const ms = (now) => (now instanceof Date ? now.getTime() : Number(now));
@@ -50,8 +46,8 @@ export function boxToCard(entry, now) {
   const t = ms(now);
   const due = dueOf(entry, t);
   const b = boxOf(entry);
-  if (b === 0) return [toMin(due), BOX0_S, BOX0_D, 3, 1, 0, 0, lastToMin(due - MINUTE)];
-  return [toMin(due), V2_IV[b], MIGRATED_D, 2, b, 0, 0, lastToMin(due - (V2_IV[b] * DAY - HOUR))];
+  if (b === 0) return [toMin(due), 1, 2500, 3, 1, 0, 1, lastToMin(due - MINUTE)];
+  return [toMin(due), V2_IV[b], 2500, 2, b, 0, 0, lastToMin(due - (V2_IV[b] * DAY - HOUR))];
 }
 
 // Pure: what the migration writes. Returns null when there is nothing to migrate.

@@ -38,7 +38,7 @@ Numbering note: brief v1.0 called sign-in "Stage 3" and launch "Stage 4". The ta
 |---|---|
 | Frontend | Static site, plain JavaScript ES modules, **Vite**, no UI framework |
 | UI text | `src/i18n/ja.json` + `t(key)`; Japanese only (D71) |
-| Learning engine | ts-fsrs 5.4.2 (MIT, FSRS-6). Card key `<wordId>:<lang>:<type>` (r = reading, l = listening, f = false friend) |
+| Learning engine | Anki v3 scheduler / SM-2 (D79–D87). Card key `<wordId>:<lang>:<type>` (r = reading, l = listening, f = false friend) |
 | Hosting | **Cloudflare Pages**: production from `main`, a preview URL for every branch/PR |
 | Auth and DB | **Supabase**: Google OAuth, Postgres with Row Level Security. Two projects: **dev** (agents) and **prod** (owner only) |
 | Domain | `kanjibridge.app` on Cloudflare (registered 2026-12-16, auto-renew) |

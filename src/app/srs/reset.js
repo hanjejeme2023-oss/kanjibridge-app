@@ -12,7 +12,7 @@ export function resetSrs(now) {
   ];
   for (const key of remove) S.remove(key);
   resetDay(now);
-  resetListening(); // D43: listening back to On; newPerDay and retention stay
+  resetListening(); // D43: listening back to On; newPerDay and deck options stay
   resetStoreCache();
   clearEstimateCache();
 }

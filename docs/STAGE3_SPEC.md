@@ -55,6 +55,8 @@ Claude (architect), 2026-12-01. Read `PROMPT.md` and `docs/HANDOFF.md` first, th
 - the future learning mode itself (only the shared parts of §4.2 are built);
 - sign-in and sync (Stage 4).
 
+> FSRS-specific rules and measurements are superseded by D79. See [Stage 3.3](STAGE3_3_SPEC.md) for SM-2, storage and migration.
+
 ## 2. Measured facts (the trials behind this spec)
 
 All trials ran on 2026-12-01 in a throwaway clone outside the repository (`<home>\kb-stage3-scratch\kbapp`, scripts in `s3/`), built from `5cb96b9`. Mock screenshots: `<home>\kb-stage3-shots\` (legend in `README.txt`; file names `<name>-<lang>-<width>.png`, en/ja/ko at 390 and 1280 px). The mocks inject draft markup into the real app; their numbers (counts, minutes) are examples, and a dashed outline marks a new element. Practice mode has no mock.
@@ -241,6 +243,8 @@ Conversion to and from a ts-fsrs `Card` lives in one module with unit tests (rou
 - Unknown or malformed card entries (wrong type, length or state) are skipped, as today's `kb_srs` reader skips non-object values. An impossible number in a record is repaired: an impossible date means due now, S is kept within 0.001–36,500 and D within 1–10. A last review later than the time of grading (the clock was set back) counts as that time. Word ids not in the data are skipped (as today). Corrupt JSON of a whole key behaves as the key being absent (today's `S.get`). `null` values and wrong types throw neither for the new keys nor for the old ones (`kb_custom`, `kb_rules`; Open notes 7 and 9).
 
 ## 4. Scheduling
+
+> The FSRS API and configuration below are superseded by D79.
 
 ### 4.1 Library and configuration
 

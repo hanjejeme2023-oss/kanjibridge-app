@@ -4,13 +4,8 @@ import { KEYS, LANGS } from './store.js';
 
 export const NEW_PER_DAY_DEFAULT = 10;
 export const NEW_PER_DAY_CHOICES = [0, 5, 10, 15, 20, 30];
-export const RETENTION_DEFAULT = 0.9;
-export const RETENTION_MIN = 0.7;
-export const RETENTION_MAX = 0.99;
-
+import { DEFAULT_CONFIG, EASE_AGAIN, EASE_HARD, EASE_EASY, MIN_EASE } from '../../srs/sm2.js';
 const isPlainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
-const validRetention = (r) => typeof r === 'number' && Number.isFinite(r) && r >= RETENTION_MIN && r <= RETENTION_MAX;
-
 function raw() {
   const value = S.get(KEYS.cfg, {});
   return isPlainObject(value) ? value : {};
@@ -46,21 +41,41 @@ export function setListening(lang, on) {
   return write(cfg);
 }
 
-// Reset (§9, D43): listening back to On for both languages; newPerDay and retention stay.
+// Reset (§9, D43): listening back to On for both languages; newPerDay and deck options stay.
 export function resetListening() {
   const cfg = raw();
   cfg.listening = { zh: true, vi: true };
   return write(cfg);
 }
 
-export function retention() {
-  const r = raw().retention;
-  return validRetention(r) ? r : RETENTION_DEFAULT;
+export const defaults = { ...DEFAULT_CONFIG, EASE_AGAIN, EASE_HARD, EASE_EASY, MIN_EASE,
+  reviewLimit: 200, dayStart: 4 };
+
+export function validDeck(o) {
+  return isPlainObject(o) && Object.entries(defaults).every(([key,value]) => {
+    const n = o[key];
+    if (Array.isArray(value)) return Array.isArray(n) && n.length > 0 && n.length < 1000 &&
+      n.every(m => Number.isFinite(m) && m >= 1/60 && m <= 52560000);
+    if (key === 'fuzz') return n === true;
+    if (key === 'dayStart') return Number.isInteger(n) && n >= 0 && n <= 23;
+    if (!Number.isFinite(n) || Math.abs(n) > 36500) return false;
+    if (key === 'newInterval') return n >= 0 && n <= 100;
+    if (key === 'EASE_AGAIN' || key === 'EASE_HARD') return n < 0;
+    if (['EASE_EASY','startingEase','MIN_EASE','intervalModifier','easyBonus','hardInterval'].includes(key)) return n > 0;
+    return Number.isInteger(n) && n > 0;
+  }) && o.startingEase >= o.MIN_EASE && o.minimumInterval <= o.maximumInterval;
 }
 
-export function setRetention(r) {
-  if (!validRetention(r)) throw new Error('invalid retention');
+export function deck() {
+  const o = raw().deck;
+  return validDeck(o) ? o : defaults;
+}
+
+export function saveDeck(o, limits = {}) {
+  if (!validDeck(o) || !Object.values(limits).every(n => Number.isSafeInteger(n) && n >= 0)) return false;
   const cfg = raw();
-  cfg.retention = r;
+  cfg.deck = o;
+  const perDay = isPlainObject(cfg.newPerDay) ? cfg.newPerDay : {};
+  cfg.newPerDay = { ...perDay, main: { ...perDay.main, ...limits } };
   return write(cfg);
 }

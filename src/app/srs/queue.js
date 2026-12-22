@@ -1,8 +1,8 @@
 // Today's queue per language and Together (docs/STAGE3_SPEC.md §5). Pure: no DOM access, the time is passed in.
 import { cardsOf, MINUTE } from './store.js';
 import { dayStart, nextDayStart } from './day.js';
-import { listeningOn } from './config.js';
-import { retrievabilityOf } from './scheduler.js';
+import { listeningOn, deck } from './config.js';
+import { seededUnit } from '../../srs/sm2.js';
 import { ctx, fullOrder } from './context.js';
 import { getDay, knownKeys, newPlacesLeft } from './today.js';
 
@@ -50,14 +50,14 @@ export function buildQueue(lang, { now, mode = 'main' } = {}) {
     if (type === 'l' && (!listenOn || !voice)) { hidden[listenOn ? 'noVoice' : 'listeningOff']++; continue; }
     const item = { key, wordId, lang, type, state, due, started };
     if (state === 1 || state === 3) (due <= t ? learningNow : learningLater).push({ ...item, kind: 'learning' });
-    else if (state === 2) reviews.push({ ...item, kind: 'review', R: retrievabilityOf(arr, t) });
+    else if (state === 2) reviews.push({ ...item, kind: 'review', tie: seededUnit(key, start / 1000) });
     else born.push({ ...item, kind: 'born' });
   }
 
   const byDue = (a, b) => a.due - b.due || a.key.localeCompare(b.key);
   learningNow.sort(byDue);
   learningLater.sort(byDue);
-  reviews.sort((a, b) => a.R - b.R || byDue(a, b));
+  reviews.sort((a, b) => a.due - b.due || a.tie - b.tie);
   born.sort(byDue);
 
   // Siblings (§5.5): one card per word and language per study day.
@@ -76,7 +76,7 @@ export function buildQueue(lang, { now, mode = 'main' } = {}) {
   let heldBySibling = 0;
   for (const item of learningNow) { if (held(item)) heldBySibling++; else out.push(item); }
 
-  let room = Math.max(0, REVIEW_CAP - capUsed), overCap = 0;
+  let room = Math.max(0, deck().reviewLimit - capUsed), overCap = 0;
   for (const item of reviews.concat(born)) {
     if (room === 0) { overCap++; continue; }
     if (held(item)) { heldBySibling++; continue; }
