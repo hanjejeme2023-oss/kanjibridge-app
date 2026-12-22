@@ -2,13 +2,20 @@ import { createLocal } from '../../../src/sync/local.js';
 import { createEngine } from '../../../src/sync/engine.js';
 import { itemKey } from '../../../src/sync/merge.js';
 import { createScheduler } from '../../../src/srs/sm2.js';
+import { createMemoryVault } from '../../../src/backup/safety.js';
 import { fromArray, toArray } from '../../../src/app/srs/store.js';
 
 export function memory(initial = {}) {
   const values = new Map(Object.entries(initial).map(([k,v]) => [k, JSON.stringify(v)])), listeners = new Set(), guards = new Set();
   let silent = false;
-  return {
-    fail: false, values,
+  // quota counts key+value characters like a browser; onWrite sees every physical change.
+  const put = (k, v) => {
+    const used = [...values].reduce((n, [key, text]) => key === k ? n : n + key.length + text.length, 0);
+    if (used + k.length + v.length > api.quota) return false;
+    values.set(k, v); api.onWrite?.(); return true;
+  };
+  const api = {
+    fail: false, values, quota: Infinity, onWrite: null,
     snapshot: () => Object.fromEntries(values),
     transact(entries) {
       if (this.fail) return false;
@@ -16,7 +23,7 @@ export function memory(initial = {}) {
       try {
         for (const [k,v] of entries) {
           if (v === null) { if (!this.remove(k)) throw new Error('write'); }
-          else { values.set(k,v); }
+          else if (!put(k,v)) throw new Error('quota');
         }
         return true;
       } catch { values.clear();for(const [k,v] of before)values.set(k,v);return false; }
@@ -24,15 +31,16 @@ export function memory(initial = {}) {
     },
     signal(flags) { for (const fn of listeners) fn(null, flags); },
     get: (k, d) => values.has(k) ? JSON.parse(values.get(k)) : d,
-    set(k, v, flags = {}) { if (this.fail) return false; values.set(k, JSON.stringify(v));
+    set(k, v, flags = {}) { if (this.fail || !put(k, JSON.stringify(v))) return false;
       if (!silent) for (const fn of listeners) fn(k, flags); return true; },
-    remove(k, flags = {}) { if (this.fail || (flags.prune && [...guards].some(fn=>!fn(k)))) return false; values.delete(k);
+    remove(k, flags = {}) { if (this.fail || (flags.prune && [...guards].some(fn=>!fn(k)))) return false; values.delete(k); api.onWrite?.();
       if (!silent) for (const fn of listeners) fn(k, flags); return true; },
     keys: () => [...values.keys()],
     protectPruning(fn) { guards.add(fn); return () => guards.delete(fn); },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     silence(fn) { const old = silent; silent = true; try { return fn(); } finally { silent = old; } },
   };
+  return api;
 }
 const copy = x => structuredClone(x);
 export function fakeServer() {
@@ -98,8 +106,9 @@ export function fakeServer() {
 export async function device(server, initial = {}, uid = 'a', extra = {}) {
   const storage = memory(initial), local = createLocal(storage, () => Date.UTC(2026,11,21,12)), backend = server.client(uid);
   let online = true;
-  const engine = createEngine({ backend, local, online: () => online, ...extra });
-  const d = { storage, local, backend, engine, offline(v = true) { online = !v; backend.fail = v; } };
+  const vault = extra.vault ?? createMemoryVault();
+  const engine = createEngine({ backend, local, online: () => online, ...extra, vault });
+  const d = { storage, local, backend, engine, vault, offline(v = true) { online = !v; backend.fail = v; } };
   await engine.start(); return d;
 }
 export function review(d, key = 'w0001:vi:r', rating = 3, at = Date.UTC(2026,11,21,3)) {

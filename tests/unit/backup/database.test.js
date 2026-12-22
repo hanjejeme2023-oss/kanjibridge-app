@@ -1,5 +1,7 @@
 // Real local PostgreSQL execution. Synthetic auth roles only; no service/keys/network.
 import { PGlite } from '@electric-sql/pglite';
+import { createSupabaseBackend as createOldBackend } from './fixtures/main-client.js';
+import { postgrest } from './fixtures/postgrest.js';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
@@ -60,8 +62,8 @@ it('non-members and anonymous callers cannot invoke any dataset RPC or the priva
     else expect((await db.query('select * from public.sync_datasets')).rows).toEqual([]);
   }
 });
-it('old clients cannot insert/update/delete either table, even with membership; direct reads stay scoped',async()=>{
-  await push();
+it('after a replacement, old clients cannot insert/update/delete either table; direct reads stay scoped',async()=>{
+  await push();const token=randomUUID();await replace(initial,token,[item],[log]);
   for(const sql of [
     "insert into public.items(user_id,kind,item_id,value) values(auth.uid(),'read','old','true')",
     "update public.items set value='false' where user_id=auth.uid()",
@@ -113,3 +115,40 @@ it('an auth change between client intent and RPC execution cannot write an old u
   expect((await db.query('select * from public.items')).rows).toEqual([]);
   expect((await db.query('select * from public.review_logs')).rows).toEqual([]);
 });
+
+// D103: origin/main's sync client, byte for byte, against the migrated schema.
+// It talks PostgREST; this adapter runs the same statements as the authenticated role.
+const direct=async(sql,args)=>{
+  await db.exec('savepoint direct');
+  try {
+    const rows=(await db.query(sql,args)).rows.map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v instanceof Date?v.toISOString():v])));
+    await db.exec('release savepoint direct');return rows;
+  } catch(error) { await db.exec('rollback to savepoint direct; release savepoint direct');throw error; }
+};
+const oldApp=()=>createOldBackend(postgrest(direct));
+it('D103: the current production client still pushes and pulls right after the migration; no window',async()=>{
+  const app=oldApp(),card={kind:'card',item_id:'w1:vi:r',value:[1,2],heads:[log.log_id],deleted:false};
+  expect(await app.pushItems(a,[item,card])).toHaveLength(2);
+  expect((await app.pushItems(a,[{...item,value:false}]))[0].value).toBe(false);
+  expect(await app.pushLogs(a,[log])).toHaveLength(1);
+  expect((await app.pushLogs(a,[{...log,deleted:true}]))[0].deleted).toBe(true);
+  expect(await app.pullItems(a,null)).toHaveLength(2);expect(await app.pullLogs(a,null)).toHaveLength(1);
+  // The new app shares the initial generation at the same time.
+  expect(await generation()).toBe(initial);expect((await push(initial,[{...item,item_id:'new-app'}],[])).items).toHaveLength(1);
+});
+it('D103: after the first replacement the production client is refused, so old history cannot mix in',async()=>{
+  const app=oldApp();await app.pushLogs(a,[log]);
+  await replace(initial,randomUUID(),[],[]);
+  const second={...log,log_id:'20000000-0000-4000-8000-000000000002'};
+  await expect(app.pushItems(a,[item])).rejects.toThrow();await expect(app.pushLogs(a,[log])).rejects.toThrow();
+  await expect(app.pushLogs(a,[second])).rejects.toThrow();
+  expect(await app.pullLogs(a,null)).toEqual([]);expect(await app.pullItems(a,null)).toEqual([]);
+  // Another member, not yet replaced, is unaffected.
+  await asUser(c);expect(await oldApp().pushItems(c,[item])).toHaveLength(1);
+});
+it('a 20,000 review dataset is replaced in one call and pushed in batches',async()=>{
+  const logs=Array.from({length:20000},(_,i)=>({...log,log_id:`30000000-0000-4000-8000-${String(i).padStart(12,'0')}`}));
+  const token=randomUUID();await replace(initial,token,[item],logs);
+  expect(await scalar('select count(*) from public.review_logs')).toBe(20000);
+  expect((await push(token,[],logs.slice(0,500))).logs).toHaveLength(500);
+},120000);

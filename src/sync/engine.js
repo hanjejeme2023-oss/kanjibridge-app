@@ -1,10 +1,14 @@
 // Local-first state machine. All network I/O goes through the injected backend.
-import { equal, itemKey, firstAction, mergeLog, mergeDaily, logHeads, rebuildCardResult, cursorAfter } from './merge.js';
+import { equal, itemKey, firstAction, mergeLog, mergeDaily, logHeads, headsIndex, rebuildCardResult, cursorAfter } from './merge.js';
 import { newCard } from '../srs/sm2.js';
 import { toArray } from '../app/srs/store.js';
 import { nextDayStart } from '../app/srs/day.js';
 import { createDebugLog } from '../app/debug.js';
-import { records, replaceRecords, rawStore, RECOVERY_KEY, BackupError, validateValues } from '../backup/records.js';
+import { records, completeRecords, rawStore, BackupError, validateValues } from '../backup/records.js';
+import { commitRecords, recoverRecords, interrupted } from '../backup/commit.js';
+import { createMemoryVault } from '../backup/safety.js';
+import { pack, unpack } from './pack.js';
+import { EPOCH_KEY } from '../app/storage.js';
 import { createLocal } from './local.js';
 import { syncedKey, logKey, fingerprint } from './local.js';
 
@@ -27,23 +31,29 @@ export function hasData(items, logs) {
 
 export function createEngine({ backend, local, options = () => ({}), listening = () => true,
   uuid = () => crypto.randomUUID(), now = Date.now, online = () => true,
-  onData = () => {}, timers = globalThis }) {
+  onData = () => {}, timers = globalThis, vault = createMemoryVault() }) {
   const storage = local.storage;
   const debug = createDebugLog(storage, now);
-  let state = storage.get(STATE_KEY, null);
   const record = value => !!value && typeof value === 'object' && !Array.isArray(value);
-  if (!record(state) || state.v !== 1 || !['items','logs','outbox','cursors'].every(k => record(state[k])) ||
-    !Number.isSafeInteger(state.seq) || state.seq < 0) state = fresh();
-  if (typeof state.lastSync !== 'string' || !Number.isFinite(Date.parse(state.lastSync))) state.lastSync = null;
-  if (!record(state.observed)) state.observed = Object.fromEntries(Object.values(state.items).filter(r => !r.deleted)
-    .map(r => [itemKey(r), { source:local.sourceKey(r), value:JSON.stringify(r.value) }]));
+  function load() {
+    let saved = unpack(storage.get(STATE_KEY, null));
+    if (!record(saved) || saved.v !== 1 || !['items','logs','outbox','cursors'].every(k => record(saved[k])) ||
+      !Number.isSafeInteger(saved.seq) || saved.seq < 0) saved = fresh();
+    if (typeof saved.lastSync !== 'string' || !Number.isFinite(Date.parse(saved.lastSync))) saved.lastSync = null;
+    if (!record(saved.observed)) saved.observed = Object.fromEntries(Object.values(saved.items).filter(r => !r.deleted)
+      .map(r => [itemKey(r), { source:local.sourceKey(r), value:JSON.stringify(r.value) }]));
+    return saved;
+  }
+  let state = load();
+  // A half-replaced or outdated copy of the records must never reach the server.
+  const unsafe = () => interrupted(storage) || !!storage.stale?.();
   const observeLocal = () => { state.observed = Object.fromEntries(local.items().map(r =>
     [itemKey(r), {source:local.sourceKey(r),value:JSON.stringify(r.value)}])); };
   let user = null, member = false, active = false, stopped = false, epoch = 0;
   let pruneOff = null;
-  let importing = false;
+  let importing = false, preparing = false;
   let running = null, connecting = null, retry = 0, timer = null, unsubscribe = null, authOff = null;
-  let status = { state: 'signed-out', user: null, pending: 0, lastSync: state.lastSync, choice: null, configured: !!backend, recovery:storage.keys().includes(RECOVERY_KEY) };
+  let status = { state: 'signed-out', user: null, pending: 0, lastSync: state.lastSync, choice: null, configured: !!backend, interrupted: false };
   const listeners = new Set();
   const emit = patch => {
     if (patch.state === 'error') debug('sync-error','sync');
@@ -52,7 +62,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     return status;
   };
   function save() {
-    if (!storage.silence(() => storage.set(STATE_KEY, state))) {
+    if (!storage.silence(() => storage.set(STATE_KEY, pack(state)))) {
       emit({ state: 'error' }); throw new Error('sync metadata storage unavailable');
     }
   }
@@ -64,7 +74,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     if (active && !stopped && !importing) timer = timers.setTimeout(() => { timer = null; void syncNow(); }, ms);
   }
   function capture(key, flags = {}) {
-    if (!active || stopped) return;
+    if (!active || stopped || unsafe()) return;
     if (flags.reset) {
       // Reset also invalidates retained server history that the local capacity guard had pruned.
       for (const row of Object.values(state.logs)) if (!row.deleted) queueLog({ ...row, deleted:true });
@@ -118,6 +128,22 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       if (!storage.keys().includes(key)) capture(key);
   }
   const guard = version => { if (version !== epoch || stopped || !user) throw new Error('session changed'); };
+  // Reviews the server or the sync history holds that this device's storage does not.
+  const missingLogs = (remote = []) => {
+    const held = log => log?.local && !log.pruned;
+    const all = new Map(Object.values(state.logs).map(log => [log.log_id, log]));
+    for (const log of remote) if (!held(all.get(log.log_id))) all.set(log.log_id, log);
+    return [...all.values()].filter(log => !log.deleted && !held(log));
+  };
+  const completeCopy = remote => completeRecords(records(storage), missingLogs(remote));
+  // D99 for the replacement done by the sync codec itself (choosing the server records).
+  const reloadOtherTabs = () => storage.transact([[EPOCH_KEY, JSON.stringify(uuid())]]);
+  // The records a server snapshot would materialize on this device.
+  function serverRecords(items, logs) {
+    const staged = rawStore(records(storage));
+    createLocal(staged,now).replace(items,logs);
+    return staged;
+  }
   async function fetchRows(all = false) {
     const version = epoch;
     const generation = await backend.generation(user.id); guard(version);
@@ -181,8 +207,9 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     if (settings.length) { state.pendingApply = true; save();
       applyLocal(settings,null);
     }
+    const heads = headsIndex(state.logs);
     if (!replace) for (const row of Object.values(state.items)) if (row.kind === 'card' &&
-      (conflicted.has(row.item_id) || !equal(row.heads ?? [], logHeads(state.logs, row.item_id)))) {
+      (conflicted.has(row.item_id) || !equal(row.heads ?? [], heads.get(row.item_id) ?? []))) {
       const { value, birthAt } = rebuildCardResult(row.item_id, state.logs, options(), !!row.value?.[8], listening(row.item_id.split(':')[1]));
       const next = { ...row, value: value ?? row.value, deleted: value === null, heads: logHeads(state.logs, row.item_id) };
       queueItem(next); apply.set(itemKey(next), next);
@@ -256,24 +283,21 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     next.generation = remote.generation; next.initialized = true; next.lastSync = state.lastSync;
     next.items = Object.fromEntries(remote.items.map(r => [itemKey(r),clone(r)]));
     next.logs = Object.fromEntries(remote.logs.map(r => [r.log_id,clone(r)]));
+    // Keep each displaced copy, including unsent reviews. If it cannot be saved and
+    // verified, this device keeps its records and stays fenced off from the server.
+    const current = records(storage);
+    await vault.add({ reason:'other-device', tag:`generation:${state.generation}`, values:completeCopy() }); guard(version);
     // Stage the codec away from physical storage. Preserve the opaque local archive.
-    const staged = rawStore(records(storage));
-    createLocal(staged,now).replace(remote.items,next.logs);
+    const staged = serverRecords(remote.items,next.logs);
     next.observed = Object.fromEntries(createLocal(staged,now).items().map(r =>
       [itemKey(r),{source:local.sourceKey(r),value:JSON.stringify(r.value)}]));
-    const extra = [[STATE_KEY,JSON.stringify(next)]];
-    // Keep each displaced copy, including unsent reviews. Never overwrite an
-    // earlier recovery copy; quota failure leaves this device and outbox intact.
-    const recoveries = storage.get(RECOVERY_KEY,[]);
-    if (!Array.isArray(recoveries)) throw new Error('invalid recovery store');
-    extra.unshift([RECOVERY_KEY,JSON.stringify([...recoveries,
-      {at:new Date(now()).toISOString(),generation:state.generation,values:records(storage)}])]);
-    replaceRecords(staged.snapshot(),extra,storage);
+    await commitRecords(staged.snapshot(), [[STATE_KEY,JSON.stringify(pack(next))]], { storage, vault, expected:current, uuid });
     state = next;
-    emit({ recovery:true }); onData({replace:true});
+    emit({}); onData({replace:true});
   }
   async function run(urgent = false) {
     const version = epoch;
+    if (unsafe()) return;
     if (!online()) { emit({ state: Object.keys(state.outbox).length || state.importJob ? 'offline' : 'synced' }); schedule(5000); return; }
     emit({ state: 'syncing' });
     debug('sync-start',urgent?'urgent':'sync');
@@ -284,7 +308,9 @@ export function createEngine({ backend, local, options = () => ({}), listening =
         const job = state.importJob;
         const current = await backend.generation(user.id); guard(version);
         if (current === job.expected || current === job.token) {
-          const generation = await backend.replaceDataset(user.id,job.expected,job.token,job.items,job.logs); guard(version);
+          // The rows are not stored twice: the sync history already holds the whole dataset.
+          const generation = await backend.replaceDataset(user.id,job.expected,job.token,
+            Object.values(state.items),Object.values(state.logs)); guard(version);
           if (generation !== job.token) throw new Error('replacement not acknowledged');
           state.generation = generation; state.importJob = null; save();
         } else {
@@ -296,7 +322,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       await checkGeneration();
       repairLocal();
       if (state.replacement?.direction === 'server') {
-        local.replace(Object.values(state.items), state.logs);
+        reloadOtherTabs(); local.replace(Object.values(state.items), state.logs);
         state.replacement = null; state.initialized = true; observeLocal(); save(); onData();
       }
       // Pull before pushing; then logs before cards; pull again to detect concurrent/offline histories.
@@ -348,6 +374,14 @@ export function createEngine({ backend, local, options = () => ({}), listening =
         }
         direction = action === 'empty' ? 'local' : action;
       }
+      // D102: whichever side is about to be replaced is copied first.
+      if (direction === 'server' && hasData(local.items(), local.logs()))
+        await vault.add({ reason:'choose-server', values:completeCopy() });
+      if (direction === 'local' && hasData(remote.items, remote.logs)) {
+        const logs = Object.fromEntries(remote.logs.map(r => [r.log_id, clone(r)]));
+        await vault.add({ reason:'choose-local', values:serverRecords(remote.items, logs).snapshot() });
+      }
+      guard(version);
       const uid = user.id, previousOwner = state.owner || state.previousOwner;
       const items = direction === 'local' ? local.items() : remote.items;
       const logs = direction === 'local' ? local.logs() : remote.logs;
@@ -365,53 +399,83 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       if (direction === 'local') observeLocal();
       state.replacement = { direction }; save();
       if (direction === 'server') {
-        local.replace(Object.values(state.items), state.logs); state.replacement = null;
+        reloadOtherTabs(); local.replace(Object.values(state.items), state.logs); state.replacement = null;
         state.initialized = true; observeLocal(); save(); onData();
       }
       active = true; emit({ state: 'syncing', choice: null }); await syncNow();
     } catch { if (version === epoch) emit({ state: 'error' }); }
   }
-  async function importRecords(values, beforeReplace = async () => {}) {
-    if (importing || stopped) throw new BackupError('busy');
-    validateValues(values);
-    importing = true; cancelTimer();
-    const wasActive = active, version = epoch;
+  // Everything, including reviews only the server or the sync history still has.
+  const exportRecords = () => completeCopy();
+  async function syncBeforeImport() {
+    if (!online()) throw new BackupError('online');
+    if (status.state === 'choice') throw new BackupError('choice');
+    if (!member || !active) await connect(user);
+    if (status.state === 'choice') throw new BackupError('choice');
+    if (status.state === 'not-member') return false;
+    if (!member || !active) throw new BackupError('unsynced');
+    for (let i = 0; i < 3; i++) {
+      await syncNow();
+      if (status.state === 'synced' && !state.importJob && !Object.keys(state.outbox).length) return true;
+    }
+    throw new BackupError('unsynced');
+  }
+  async function importRecords(values, beforeReplace = async () => {}, { trusted = false } = {}) {
+    if (preparing || importing || stopped || storage.stale?.()) throw new BackupError('busy');
+    const unreadable = validateValues(values, { lenient: trusted });
+    preparing = true;
     let importedGeneration = null;
+    const broken = interrupted(storage);
     try {
       if (connecting) await connecting;
       if (running) await running;
-      if (version !== epoch) throw new BackupError('busy');
-      if (user && (!member || !online())) throw new BackupError('online');
-      const expected = user ? await backend.generation(user.id) : null;
-      if (version !== epoch) throw new BackupError('busy');
-      // The caller downloads the *current* snapshot, after any in-flight sync.
-      await beforeReplace(records(storage));
-      if (version !== epoch) throw new BackupError('busy');
-      const next = fresh();
-      if (user) {
-        const token = importedGeneration = uuid(), decoded = createLocal(rawStore(values),now);
-        next.owner = user.id; next.previousOwner = state.previousOwner;
-        next.generation = token; next.initialized = true;
-        for (const row of decoded.logs()) {
-          const log = {...clone(row),log_id:uuid(),updated_at:null}; next.logs[log.log_id] = log;
+      // After an unrepairable interruption, a restore changes this device only.
+      const signed = !!user && !broken && status.state !== 'not-member' && await syncBeforeImport();
+      const wasActive = active, version = epoch, uid = user?.id;
+      importing = true; cancelTimer();
+      try {
+        const current = records(storage);
+        let remote = null;
+        if (signed) {
+          try { remote = await fetchRows(true); } catch { throw new BackupError('unsynced'); }
+          if (remote.generation !== state.generation) throw new BackupError('unsynced');
         }
-        for (const row of decoded.items()) {
-          const item = {...clone(row),updated_at:null,
-            ...(row.kind === 'card' ? {heads:logHeads(next.logs,row.item_id)} : {})};
-          next.items[itemKey(item)] = item;
+        const copy = completeRecords(current, missingLogs(remote?.logs));
+        // The file itself is kept too when some of it cannot be read or synced.
+        if (Object.values(unreadable).some(Boolean)) await vault.add({ reason:'file', values });
+        // B1: a browser cannot prove that a download was saved. This verified copy does not depend on it.
+        await vault.add({ reason:'import', values:copy });
+        await beforeReplace(copy);
+        if (stopped || user?.id !== uid || (signed && version !== epoch)) throw new BackupError('busy');
+        const next = fresh();
+        if (signed) {
+          const token = importedGeneration = uuid(), decoded = createLocal(rawStore(values),now);
+          next.owner = user.id; next.previousOwner = state.previousOwner;
+          next.generation = token; next.initialized = true;
+          for (const row of decoded.logs()) {
+            const log = {...clone(row),log_id:uuid(),updated_at:null}; next.logs[log.log_id] = log;
+          }
+          const heads = headsIndex(next.logs);
+          for (const row of decoded.items()) {
+            const item = {...clone(row),updated_at:null,
+              ...(row.kind === 'card' ? {heads:heads.get(row.item_id) ?? []} : {})};
+            next.items[itemKey(item)] = item;
+          }
+          next.observed = Object.fromEntries(decoded.items().map(r =>
+            [itemKey(r),{source:local.sourceKey(r),value:JSON.stringify(r.value)}]));
+          next.importJob = {expected:remote.generation,token};
         }
-        next.observed = Object.fromEntries(decoded.items().map(r =>
-          [itemKey(r),{source:local.sourceKey(r),value:JSON.stringify(r.value)}]));
-        next.importJob = {expected,token,items:Object.values(next.items),logs:Object.values(next.logs)};
-      }
-      // Data + ownership + durable replace intent commit or roll back together.
-      replaceRecords(values,[[STATE_KEY,user ? JSON.stringify(next) : null]],storage);
-      state = next; active = !!user; emit({state:user?'syncing':'signed-out',choice:null}); onData({replace:true});
-    } catch (error) { if(version === epoch) active = wasActive; throw error; }
-    finally { importing = false; if(active && Object.keys(state.outbox).length)schedule(); }
-    if (user) await syncNow();
-    else emit({state:'signed-out',choice:null});
-    return {...status, replacementPending:!!state.importJob,
+        // Data + ownership + durable replace intent are journaled as one replacement.
+        await commitRecords(values,[[STATE_KEY,signed ? JSON.stringify(pack(next)) : null]],
+          { storage, vault, expected:current, uuid });
+        state = next; active = signed; status = { ...status, interrupted:false };
+        emit({state:signed?'syncing':user?status.state:'signed-out',choice:null}); onData({replace:true});
+      } catch (error) { if(version === epoch) active = wasActive; throw error; }
+    } finally { preparing = false; importing = false; if(active && Object.keys(state.outbox).length)schedule(); }
+    if (active) await syncNow();
+    else if (broken && user) await connect(user);
+    else if (!user) emit({state:'signed-out',choice:null});
+    return {...status, unreadable, replacementPending:!!state.importJob,
       importSuperseded:!!importedGeneration && state.generation !== importedGeneration};
   }
   async function connect(nextUser) {
@@ -420,6 +484,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       user = nextUser; emit({}); return;
     }
     const version = ++epoch; cancelTimer(); active = false; member = false; user = nextUser;
+    if (interrupted(storage)) { emit({ state: user ? 'error' : 'signed-out', interrupted: true }); return; }
     if (!user) {
       if (state.owner) { state.previousOwner = state.owner; state.owner = null; save(); }
       emit({ state: 'signed-out', choice: null }); return;
@@ -454,6 +519,11 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     } catch { if (version === epoch) emit({ state: online() ? 'error' : 'offline' }); }
   }
   async function start() {
+    if (interrupted(storage)) {
+      const result = await recoverRecords({ storage, vault });
+      if (result === 'blocked') status = { ...status, interrupted: true };
+      else { state = load(); onData({ replace: true }); }
+    }
     pruneOff = local.protectPruning?.(key => {
       if (!active) return true;
       const affected = Object.values(state.logs).filter(r => r.local?.key === key);
@@ -493,7 +563,8 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       if (user && !active && !status.choice && status.state !== 'not-member') await connect(user);
       return syncNow(urgent);
     },
-    choose, importRecords,
+    choose, importRecords, exportRecords,
+    safety: { list: () => vault.list(), get: id => vault.get(id), remove: id => vault.remove(id) },
     cancelChoice() { emit({ state: 'choice' }); },
     stop() { stopped = true; ++epoch; active = false; cancelTimer(); unsubscribe?.(); pruneOff?.(); authOff?.(); listeners.clear(); },
   };

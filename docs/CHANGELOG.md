@@ -2,6 +2,13 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-23 — Claude Code (builder) — PR #10 gate fixes (D96–D103)
+
+- B1: a verified safety copy in IndexedDB before any replacement; new menu item 「置きかえ前の控え」 to export, restore and delete copies (D96, D102). The download is offered but no longer relied on.
+- S1: other open tabs reload and cannot write (D99). S2: journaled replacement, repaired at next start, never pushed half-done (D98). S3: signed-in import syncs first or does not start (D97). S4: compact sync metadata, 20,000 reviews work signed in (D101). S5: unreadable cards are reported and kept (D100).
+- SQL: keep direct writes until the first full import, then refuse them by trigger; no period without pushing (D103).
+- The confirm button and texts changed accordingly; all Japanese only.
+
 ## 2026-12-23 — Claude Code — PR #10 handover
 
 - Renumber the backup decisions to D93–D95 and label the backup parity normalisation N15, because PR #9 already uses D89–D92 and N14. No behaviour change.

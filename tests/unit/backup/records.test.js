@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createBackup, readBackup, records, replaceRecords, filename, BACKUP_KEYS, RECOVERY_KEY } from '../../../src/backup/records.js';
+import { createBackup, readBackup, records, replaceRecords, filename, validateValues, BACKUP_KEYS, RECOVERY_KEY } from '../../../src/backup/records.js';
 import { S } from '../../../src/app/storage.js';
 import { installStorage } from '../srs/fake-storage.js';
 import { createScheduler } from '../../../src/srs/sm2.js';
@@ -46,7 +46,7 @@ it('export → reset → import preserves every raw value and the exact next SM-
   for(const rating of [1,2,3,4])expect(createScheduler().answerCard(restored,'w0001:vi:r',rating,at+86400000)).toEqual(
     createScheduler().answerCard(card,'w0001:vi:r',rating,at+86400000));
 });
-it.each(['json','format','checksum','corrupt','old-version','future-version','extra-field','excluded-key','bad-card','bad-log','unversioned'])('rejects %s without changing a byte',async(kind)=>{
+it.each(['json','format','checksum','corrupt','old-version','future-version','extra-field','excluded-key','unversioned'])('rejects %s without changing a byte',async(kind)=>{
   seed();const before=S.snapshot(),file=await createBackup();let text;
   if(kind==='json')text='{truncated';
   else {
@@ -57,15 +57,18 @@ it.each(['json','format','checksum','corrupt','old-version','future-version','ex
     if(kind==='future-version')file.version=2;
     if(kind==='extra-field')file.surprise=true;
     if(kind==='excluded-key')file.values.kb_sync_state='{}';
-    if(kind==='bad-card')file.values.kb_fsrs_vi='{"w0001:r":[0,-1,0,0,0,0,0,0]}';
-    if(kind==='bad-log')file.values['kb_revlog_2026-12']='[[0,99,3,0,0,0,0,0]]';
     if(kind==='unversioned')delete file.values.kb_sm2_version;
-    // Valid checksums cannot legitimize unsupported keys or malformed records.
-    if(['excluded-key','bad-card','bad-log','unversioned'].includes(kind))Object.assign(file,await createBackup(file.values));
+    // Valid checksums cannot legitimize unsupported keys or missing version markers.
+    if(['excluded-key','unversioned'].includes(kind))Object.assign(file,await createBackup(file.values));
     text=JSON.stringify(file);
   }
   await expect(readBackup(text).then(v=>replaceRecords(v))).rejects.toThrow();
   expect(S.snapshot()).toEqual(before);
+});
+it.each([['card','kb_fsrs_vi','{"w0001:r":["broken"]}',{cards:1}],['log','kb_revlog_2026-12','[[0,99,3,0,0,0,0,0]]',{reviews:1}]])(
+  'D100: an unreadable %s is reported and restored byte for byte',async(_kind,key,raw,counts)=>{
+  seed();const file=await createBackup({...records(),[key]:raw}),values=await readBackup(JSON.stringify(file));
+  expect(validateValues(values)).toMatchObject(counts);replaceRecords(values);expect(store.getItem(key)).toBe(raw);
 });
 it.each(['kb_read','kb_sm2_version','kb_sync_state'])('verified write failure at %s restores exact raw storage and auth',async(key)=>{
   seed();store.setItem('kb_srs_undo','old raw undo');store.setItem('kb_sync_state','old raw metadata');store.setItem('sb-test-auth-token','session');

@@ -9,7 +9,7 @@ Branch: `stage4` from `main` **after Stage 3.3 (SM-2) is merged**.
 
 The owner signs in with Google on his Mac and his iPhone and sees **the same progress on both**, including reviews done offline. Nothing is ever lost. Without signing in, the app behaves exactly as before.
 
-Backup export/import is now authorized by D93–D95; see `docs/BACKUP.md`.
+Backup export/import is now authorized by D93–D103; see `docs/BACKUP.md`.
 
 Out of scope (Stage 5): privacy policy, account deletion, security headers, open sign-up, other languages.
 
@@ -201,7 +201,11 @@ back toward 3,500,000. Sync metadata needs separate quota/error handling.
 | `kb_archive_fsrs` | D87 timestamped archive of exact raw FSRS-era values, including corrupt/partial data; O(old study data) | device-only; never read or synced | — | — |
 | `kb_fsrs_archive_version` | D87 completion marker, one number | device-only | — | — |
 | `kb_debug_log` | Last 200 diagnostic events (timestamp + bounded event/reason codes only), roughly 15 KB; no answers, account data, URLs or error messages; best-effort writes | device-only; never synced or sent anywhere | — | — |
-| `kb_backup_recovery` | D95 local array of `{at,generation,values}` snapshots displaced by other-device imports; O(total retained copies), each `values` uses the backup allowlist; excluded from normal exports and live-log pruning; selectable manual recovery downloads only | device-only; never synced | — | — |
+| `kb_backup_recovery` | Unused. Written only by the unreleased first version of PR #10; still excluded from export | device-only; never synced | — | — |
+| `kb_records_epoch` | D99 random ID, changed by every whole-record replacement; other open tabs reload instead of writing | device-only | — | — |
+| `kb_import_journal` | D98 marker: a replacement is in progress; removed when complete | device-only | — | — |
+| `kb_sync_state` | Sync cursor, outbox, ownership and history; D101 compact form above 1,000 reviews, roughly 80 chars/review | device-only | — | — |
+| IndexedDB `kanjibridge-safety` | D96 verified safety copies (at most 10) and the D98 journal; not localStorage | device-only; never synced or exported | — | — |
 | `kb_srs_undo` | D78 device snapshots, O(today's actions) | device-only | — | — |
 | `kb_custom` | Reading-added word IDs, O(n) | yes | `custom` | word ID, boolean membership |
 | `kb_unknown` | Unknown word IDs, O(n) | yes | `unknown` | word ID, boolean membership |
@@ -223,7 +227,7 @@ back toward 3,500,000. Sync metadata needs separate quota/error handling.
 
 Stage 4 adds device-only `kb_sync_state` (owner / previous owner, per-table
 cursors, baseline, durable outbox, UUID-to-local-log mapping, last sync and
-replacement/apply journals, dataset generation, durable backup import job and observed-local fingerprints). Supabase persists its session under its library-managed
+replacement/apply journals, dataset generation, pending backup import ids (D101) and observed-local fingerprints). Supabase persists its session under its library-managed
 `sb-*-auth-token` key (device-only). Neither enters the sync inventory.
 
 Implementation choice (invisible): normalized membership rows avoid replacing
@@ -238,7 +242,8 @@ explicit live-key allowlist and never reads or uploads either archive key.
 D93 backup coverage: all Appendix A persisted study/settings keys and their
 migration/version/UI markers are included as exact raw strings, including
 `kb_lang` (still ignored by D71) and the opaque `kb_archive_fsrs`. The only
-excluded Appendix A keys are `kb_srs_undo`, `kb_debug_log`, and
-`kb_backup_recovery`; sessions and `kb_sync_state` are also excluded. The
-in-memory Sound pairs round has no persisted value. See `src/backup/records.js`
-and `docs/BACKUP.md` for the versioned format and restore protocol.
+excluded Appendix A keys are `kb_srs_undo`, `kb_debug_log`, `kb_backup_recovery`,
+`kb_records_epoch`, `kb_import_journal` and `kb_sync_state`; sessions and the
+IndexedDB safety copies (D96) are also excluded. The in-memory Sound pairs round
+has no persisted value. See `src/backup/records.js` and `docs/BACKUP.md` for the
+versioned format and restore protocol.

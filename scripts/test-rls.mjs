@@ -73,8 +73,10 @@ try {
       else {
         const response = await push(table === 'items' ? [row] : [],table === 'review_logs' ? [row] : []);
         own = {error:response.error,data:response.data?.[table === 'items' ? 'items' : 'logs']};
-        check((await a.from(table).insert(row)).error, `${table}: old client insert denied`);
-        check((await a.from(table).update({deleted:true}).eq('user_id',aid)).error, `${table}: old client update denied`);
+        if (gen.data === '00000000-0000-0000-0000-000000000000') {
+          const old = table === 'items' ? {...row, item_id:randomUUID()} : {...row, log_id:randomUUID()};
+          check(!(await a.from(table).insert(old)).error, `${table}: current app can still write before any replacement`);
+        }
       }
       check(!own.error && own.data.length === 1, `${table}: A can write own row`);
       check((await a.from(table).insert({ ...row, user_id: bid })).error, `${table}: A cannot write B`);
@@ -117,6 +119,10 @@ try {
     check((await a.from('items').select('*')).data?.length === 0,'replace removes old items');
     check((await a.from('review_logs').select('*')).data?.length === 0,'replace removes old reviews');
     check((await push()).error,'stale generation cannot push');
+    for (const table of ['items','review_logs']) {
+      const row = table === 'items' ? {...rows.items, item_id:randomUUID()} : {...rows.review_logs, log_id:randomUUID()};
+      check((await a.from(table).insert(row)).error, `${table}: old client insert denied after replacement`);
+    }
     check((await push([rows.items],[rows.review_logs],replacement)).data?.logs?.length === 1,'current generation can push');
     const retry = await a.rpc('sync_replace',replaceArgs);
     check(!retry.error && retry.data === replacement,'lost acknowledgement retry is idempotent');

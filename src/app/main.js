@@ -22,12 +22,22 @@ import { loadData } from './data/load.js';
 import { t } from '../i18n/index.js';
 import { debugLog } from './debug.js';
 import { upgrade } from './srs/upgrade.js';
+import { S, EPOCH_KEY } from './storage.js';
+import { recoverRecords, interrupted } from '../backup/commit.js';
+import { createIndexedDbVault } from '../backup/safety.js';
 
 window.addEventListener('error', () => debugLog('error','runtime'));
 window.addEventListener('unhandledrejection', () => debugLog('error','runtime'));
 
 async function start() {
   applyStatic(document.body);
+  // D98/D99: finish or undo an interrupted replacement before anything reads the records,
+  // and reload this tab when another tab replaces them.
+  const vault = createIndexedDbVault();
+  if (interrupted()) await recoverRecords({ vault });
+  S.watchEpoch(() => location.reload());
+  window.addEventListener('storage', event => { if (event.key === EPOCH_KEY) S.stale(); });
+  window.addEventListener('pageshow', () => S.stale());
   if (!upgrade()) {
     const alert = document.createElement('p');
     alert.id = 'storage-update-error';
@@ -55,7 +65,7 @@ async function start() {
   if (['cards','rules','ff','read','glyph'].includes(view)) {
     switchView(view); url.searchParams.delete('sync_view'); history.replaceState(null,'',url);
   }
-  const sync = await initSync({ onData: refreshSyncedState, returnTo: () => {
+  const sync = await initSync({ vault, onData: refreshSyncedState, returnTo: () => {
     const target = new URL(location.href); target.searchParams.set('sync_view',state.view); return target.href;
   } });
   initSyncUI(sync);

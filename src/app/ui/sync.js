@@ -1,7 +1,6 @@
 // D74–D76 / Stage 4 §6. All visible strings come from the Japanese catalog.
-import { records, readBackup, RECOVERY_KEY, BackupError } from '../../backup/records.js';
+import { readBackup, summarize, BackupError } from '../../backup/records.js';
 import { downloadBackup } from '../../backup/download.js';
-import { S } from '../storage.js';
 import { t } from '../../i18n/index.js';
 import { keepSelectedTabVisible } from '../nav.js';
 
@@ -39,57 +38,100 @@ export function initSyncUI(sync) {
   // The hidden attribute needs an inline override because the panel uses display:flex.
   const hideMenu=()=>{menu.hidden=true;menu.style.display='none';account.setAttribute('aria-expanded','false');};
   const showMenu=()=>{menu.hidden=false;menu.style.display='flex';account.setAttribute('aria-expanded','true');[...menu.querySelectorAll('button')].find(b=>!b.hidden)?.focus();};
-  account.onclick=()=>menu.hidden?showMenu():hideMenu();
+  account.onclick=()=>{if(menu.hidden){showMenu();void refreshNote();}else hideMenu();};
   const email=element('div',{style:'overflow-wrap:anywhere;font-size:13px;'});
   const last=element('div',{class:'sub small'});
   menu.append(email,button(t('sync.now'),'sync-now',()=>{hideMenu();if(sync.status().choice)openChoice();else void sync.syncNow();}),last,
     button(t('sync.logout'),'sync-logout',()=>{hideMenu();signout.showModal();}));
   const exportButton=button(t('backup.export'),'backup-export',async()=>{
-    hideMenu();try { await downloadBackup(records()); } catch { showResult('error'); }
+    hideMenu();try { await downloadBackup(sync.exportRecords()); } catch { showResult('error'); }
   });
   const importButton=button(t('backup.import'),'backup-import',()=>{hideMenu();picker.value='';picker.click();});
-  const recoveryButton=button(t('backup.recovery_export'),'backup-recovery-export',async()=>{
-    hideMenu();try { const values=S.get(RECOVERY_KEY,[])[Number(recoverySelect.value)]?.values;if(!values)throw new Error('missing recovery');await downloadBackup(values); } catch { showResult('error'); }
-  });
+  const copiesButton=button(t('backup.copies'),'backup-copies',()=>{hideMenu();void showCopies();});
   const picker=element('input',{id:'backup-file',type:'file',accept:'.json,application/json',hidden:''});
-  const recoverySelect=element('select',{id:'backup-recovery-select','aria-label':t('backup.recovery_select'),style:'max-width:100%;'});
-  const recoveryNote=element('p',{text:t('backup.recovery'),class:'small',style:'margin:0;'});
-  menu.insertBefore(exportButton,menu.querySelector('#sync-logout'));
-  menu.insertBefore(importButton,menu.querySelector('#sync-logout'));
-  menu.insertBefore(recoveryNote,menu.querySelector('#sync-logout'));
-  menu.insertBefore(recoverySelect,menu.querySelector('#sync-logout'));
-  menu.insertBefore(recoveryButton,menu.querySelector('#sync-logout'));
+  // Shown only while a copy made because of another device exists.
+  const otherNote=element('p',{text:t('backup.recovery'),class:'small',style:'margin:0;',hidden:''});
+  for(const node of [exportButton,importButton,otherNote,copiesButton])menu.insertBefore(node,menu.querySelector('#sync-logout'));
   menu.append(picker);
+  async function refreshNote() {
+    try { otherNote.hidden=!(await sync.safety.list()).some(copy=>copy.reason==='other-device'); } catch { otherNote.hidden=true; }
+  }
   const backupDialog=dialog('backup-dialog',t('backup.import'));
-  const backupMessage=element('p',{'aria-live':'polite'}), backupActions=element('div',{style:'display:flex;flex-wrap:wrap;gap:10px;'});
+  const title=backupDialog.querySelector('h2');
+  const backupMessage=element('p',{'aria-live':'polite'}), details=element('div'),
+    backupActions=element('div',{style:'display:flex;flex-wrap:wrap;gap:10px;'});
+  let pending=null,busy=false,deleting=null;
+  const line=(text,style='')=>element('p',{text,class:'small',style:'margin:0 0 8px;'+style});
+  // One dialog for confirmation, results and the list of safety copies.
+  function view(heading,message,{confirm=false,remove=false}={}) {
+    title.textContent=heading;backupMessage.textContent=message;details.replaceChildren();
+    confirmImport.hidden=!confirm;deleteCopy.hidden=!remove;
+    cancelBackup.textContent=confirm||remove?t('sync.cancel'):t('backup.close');
+    if(!backupDialog.open)backupDialog.showModal();
+  }
+  function confirmValues(values,{trusted=false,at}={}) {
+    pending={values,trusted};
+    view(t('backup.import'),t('backup.confirm'),{confirm:true});
+    details.append(line(t('backup.contents',{time:time(at),...summarize(values)})));
+    confirmImport.focus();
+  }
   const confirmImport=button(t('backup.replace'),'backup-confirm',async()=>{
-    if(!pendingValues)return;
-    const values=pendingValues;pendingValues=null;busy=true;
+    if(!pending)return;
+    const {values,trusted}=pending;pending=null;busy=true;
     confirmImport.disabled=true;cancelBackup.disabled=true;backupMessage.textContent=t('backup.working');
     try {
-      const result=await sync.importRecords(values,current=>downloadBackup(current));
-      showResult(result.importSuperseded?'superseded':result.replacementPending?'pending':'success');
+      const result=await sync.importRecords(values,current=>downloadBackup(current),{trusted});
+      showResult(result.importSuperseded?'superseded':result.replacementPending?'pending':'success',result.unreadable);
     } catch(error) { showResult(error instanceof BackupError?error.code:'error'); }
-    finally { busy=false;confirmImport.disabled=false;cancelBackup.disabled=false; }
+    finally { busy=false;confirmImport.disabled=false;cancelBackup.disabled=false;void refreshNote(); }
   });
-  const cancelBackup=button(t('sync.cancel'),'backup-cancel',()=>{pendingValues=null;backupDialog.close();account.focus();});
-  backupActions.append(confirmImport,cancelBackup);backupDialog.append(backupMessage,backupActions);
-  let pendingValues=null,busy=false;
-  backupDialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();else pendingValues=null;});
+  const deleteCopy=button(t('backup.delete'),'backup-delete',async()=>{
+    const id=deleting;deleting=null;
+    try { await sync.safety.remove(id);await showCopies();await refreshNote(); } catch { showResult('safety_read'); }
+  });
+  const cancelBackup=button(t('sync.cancel'),'backup-cancel',()=>{pending=null;deleting=null;backupDialog.close();account.focus();});
+  backupActions.append(confirmImport,deleteCopy,cancelBackup);backupDialog.append(backupMessage,details,backupActions);
+  backupDialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();else{pending=null;deleting=null;}});
+  async function showCopies() {
+    let copies;
+    try { copies=await sync.safety.list(); } catch { showResult('safety_read'); return; }
+    view(t('backup.copies'),copies.length?t('backup.copies_note'):t('backup.copies_none'));
+    for(const copy of copies) {
+      const row=element('div',{class:'backup-copy',style:'border-top:1px solid var(--line);padding:10px 0;'});
+      const open=async action=>{
+        try { await action(await sync.safety.get(copy.id)); } catch { showResult('safety_read'); }
+      };
+      const actions=element('div',{style:'display:flex;flex-wrap:wrap;gap:8px;'});
+      actions.append(button(t('backup.copy_export'),undefined,()=>open(found=>downloadBackup(found.values))),
+        button(t('backup.copy_restore'),undefined,()=>open(found=>confirmValues(found.values,{trusted:true,at:found.at}))),
+        button(t('backup.delete'),undefined,()=>{
+          deleting=copy.id;view(t('backup.copies'),t('backup.delete_confirm'),{remove:true});
+          details.append(line(describe(copy)));cancelBackup.focus();
+        }));
+      row.append(line(describe(copy)),actions);details.append(row);
+    }
+  }
+  const reasons={import:()=>t('backup.reason_import'),file:()=>t('backup.reason_file'),
+    'other-device':()=>t('backup.reason_other'),'choose-local':()=>t('backup.reason_server'),
+    'choose-server':()=>t('backup.reason_local')};
+  const describe=copy=>t('backup.copy',{time:time(copy.at),reason:(reasons[copy.reason]??reasons.import)(),
+    cards:copy.cards,reviews:copy.reviews});
   const messages={invalid:()=>t('backup.invalid'),version:()=>t('backup.version'),checksum:()=>t('backup.checksum'),
     storage:()=>t('backup.storage'),online:()=>t('backup.online'),busy:()=>t('backup.busy'),error:()=>t('backup.error'),
+    safety:()=>t('backup.safety'),safety_read:()=>t('backup.safety_read'),unsynced:()=>t('backup.unsynced'),
+    choice:()=>t('backup.choice'),
     superseded:()=>t('backup.superseded'),pending:()=>t('backup.pending'),success:()=>t('backup.success')};
-  function showResult(code) {
-    pendingValues=null;confirmImport.hidden=true;backupMessage.textContent=(messages[code]??messages.error)();
-    if(!backupDialog.open)backupDialog.showModal();
+  function showResult(code,unreadable) {
+    pending=null;view(t('backup.import'),(messages[code]??messages.error)());
+    if(unreadable&&Object.values(unreadable).some(Boolean))details.append(line(t('backup.unreadable',unreadable)));
   }
   picker.onchange=async()=>{
     const file=picker.files?.[0];if(!file)return;
     try {
       // Bound memory use before parsing an untrusted file (raw storage fits well below this).
       if(file.size>50*1024*1024)throw new BackupError('invalid');
-      pendingValues=await readBackup(await file.text());
-      confirmImport.hidden=false;backupMessage.textContent=t('backup.confirm');backupDialog.showModal();confirmImport.focus();
+      const text=await file.text(),values=await readBackup(text);
+      confirmValues(values,{at:JSON.parse(text).createdAt});
     } catch(error) { showResult(error instanceof BackupError?error.code:'error'); }
   };
   hideMenu(); controls.append(statusButton,login,account,menu); bar.append(controls);
@@ -115,8 +157,9 @@ export function initSyncUI(sync) {
     button(t('sync.cancel'),'sync-cancel-logout',()=>signout.close()));signout.append(signoutActions);
 
   const notice=element('div',{id:'sync-notice',style:'max-width:760px;margin:auto;padding:12px 16px;font-size:13px;'});
-  notice.setAttribute('role','status');notice.append(element('span',{text:t('sync.not_member')}),
-    button(t('sync.logout'),'sync-notice-logout',()=>signout.showModal()));
+  const noticeText=element('span',{text:t('sync.not_member')}),
+    noticeLogout=button(t('sync.logout'),'sync-notice-logout',()=>signout.showModal());
+  notice.setAttribute('role','status');notice.append(noticeText,noticeLogout);
   document.querySelector('header').after(notice);
   let shownChoice=null;
   function openChoice() {
@@ -130,15 +173,10 @@ export function initSyncUI(sync) {
     offline:()=>t('sync.offline'),error:()=>t('sync.error'),choice:()=>t('sync.choose_status')};
   const off=sync.subscribe(st=>{
     controls.style.maxWidth=st.user?'min(26vw,180px)':'min(40vw,180px)';
-    login.hidden=!!st.user;account.hidden=false;notice.hidden=st.state!=='not-member';
+    login.hidden=!!st.user;account.hidden=false;notice.hidden=st.state!=='not-member'&&!st.interrupted;
+    noticeText.textContent=st.interrupted?t('backup.interrupted'):t('sync.not_member');noticeLogout.hidden=!!st.interrupted;
     email.hidden=!st.user;last.hidden=!st.user;
     menu.querySelector('#sync-now').hidden=!st.user;menu.querySelector('#sync-logout').hidden=!st.user;
-    recoveryNote.hidden=!st.recovery;recoveryButton.hidden=!st.recovery;recoverySelect.hidden=!st.recovery;
-    const copies=S.get(RECOVERY_KEY,[]);
-    if(Array.isArray(copies)&&recoverySelect.options.length!==copies.length) {
-      recoverySelect.replaceChildren(...copies.map((copy,i)=>element('option',{value:String(i),text:time(copy.at)})));
-      recoverySelect.value=String(copies.length-1);
-    }
     email.textContent=st.user?.email??'';last.textContent=t('sync.last',{time:time(st.lastSync)});
     const label=st.choice?()=>t('sync.choose_status'):labels[st.state];
     statusButton.hidden=!label||(!st.user&&st.state!=='error');statusButton.textContent=label?label():'';

@@ -2,8 +2,9 @@ import { createEngine } from './engine.js';
 import { createLocal } from './local.js';
 import { createSupabaseBackend } from './client.js';
 import { deck, listeningOn } from '../app/srs/config.js';
+import { createIndexedDbVault } from '../backup/safety.js';
 
-export async function initSync({ onData = () => {}, returnTo = () => location.href } = {}) {
+export async function initSync({ onData = () => {}, returnTo = () => location.href, vault = createIndexedDbVault() } = {}) {
   let backend = null;
   if (import.meta.env.MODE === 'sync-test') {
     const { browserBackend } = await import('../../tests/browser/lib/sync-runtime.js');
@@ -17,7 +18,7 @@ export async function initSync({ onData = () => {}, returnTo = () => location.hr
             new TextEncoder().encode(init.body).length < 48000 }) } }), returnTo);
   }
   const sync = createEngine({ backend, local: createLocal(), options: deck, listening: listeningOn,
-    online: () => navigator.onLine, onData });
+    online: () => navigator.onLine, onData, vault });
   const run = () => { void sync.syncNow(); };
   const leave = () => { void sync.syncNow({ urgent: true }); };
   const visibility = () => document.visibilityState === 'hidden' ? leave() : run();

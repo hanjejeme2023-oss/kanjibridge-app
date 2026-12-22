@@ -1,6 +1,6 @@
 # Stage 4：オーナーの設定（完了）
 
-**バックアップ追加（D93–D95）：** Stage 4 の設定は下の記録どおり完了済みです。今回の追加 SQL はまだ適用していません。新しい `test:rls` には `supabase/migrations/202612220001_backup_generation.sql` も必要です。既存の Stage 4 migration は再実行しません。適用順と旧タブの再読みこみは [BACKUP.md](BACKUP.md) を見てください。エージェントは今回、外部サービスを操作していません。
+**バックアップ追加（D93–D103）：** Stage 4 の設定は下の記録どおり完了済みです。今回の追加 SQL はまだ適用していません。新しい `test:rls` には `supabase/migrations/202612220001_backup_generation.sql` も必要です。既存の Stage 4 migration は再実行しません。適用順と旧タブの再読みこみは [BACKUP.md](BACKUP.md) を見てください。エージェントは今回、外部サービスを操作していません。
 
 
 **2026-12-22：設定は完了しました（オーナーの報告）。** Stage 3.3（PR #6）と Stage 4（PR #7）は本番で動いています。本番の migration は適用済み、members はオーナーだけ、新規登録は OFF です。Cloudflare Production は prod、Preview は dev の値です。dev のテスト利用者も片付け済みです。
