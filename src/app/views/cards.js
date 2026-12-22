@@ -5,6 +5,7 @@ import { judge } from '../lib/judge.js';
 import { bestDiff } from '../lib/diff.js';
 import { toneHint } from '../lib/tone.js';
 import { S } from '../storage.js';
+import { debugLog } from '../debug.js';
 import { state } from '../state.js';
 import { model } from '../data/instance.js';
 import { jr, kr } from '../lib/word.js';
@@ -296,19 +297,22 @@ function practiceKeys(lang){const start=dayStart(now()),known=new Set(knownList(
   const rest=rows.filter(r=>r.last<start).sort((a,b)=>a.due-b.due||a.key.localeCompare(b.key));
   return today.concat(rest).slice(0,PRACTICE_SIZE).map(r=>r.key)}
 
-function startPractice(lang){const keys=practiceKeys(lang);if(!keys.length)return;state.practice={lang,keys};state.screen='practice';showItem(practiceItem())}
+function startPractice(lang){const keys=practiceKeys(lang);if(!keys.length)return;state.practice={lang,keys};state.screen='practice';showItem(practiceItem(),'practice')}
 
 function practiceItem(){const key=state.practice?.keys[0];if(!key)return null;const k=parseKey(key);return {key,wordId:k.wordId,lang:k.lang,type:k.type,kind:'practice'}}
 
 // ---------- the current card ----------
 
-function showItem(item){state.cur=item;state.undone=null;state.flipped=false;state.guess='';state.previews=null;state.hardNote=false;state.played=false;state.shownAt=now();state.revealAt=null;
+function showItem(item,reason='queue'){debugLog('render-reset',reason);state.cur=item;state.undone=null;state.flipped=false;state.guess='';state.previews=null;state.hardNote=false;state.played=false;state.shownAt=now();state.revealAt=null;
   if(item&&item.kind==='new'&&state.screen==='cards')introduce(item.lang,item.wordId,now())}
 
-function checkDay(){pruneHistory(now());const day=dayKey(now());if(state.day!==day){state.day=day;state.doneToday=0;if(state.screen==='practice'){state.screen='cards';state.practice=null}state.cur=null;state.flipped=false}}
+function checkDay(){pruneHistory(now());const day=dayKey(now());if(state.day!==day){state.day=day;state.doneToday=0;
+  // A changed day boundary (including synced deck options) must not close an active card.
+  if(!state.cur){debugLog('render-reset','day');if(state.screen==='practice'){state.screen='cards';state.practice=null}state.flipped=false}}}
 
 function renderCards(preserve=false){
   checkDay();
+  if(!state.cur&&state.screen==='cards'){state.targetRaw=S.get('kb_target','vi');state.target=TARGETS.includes(state.targetRaw)?state.targetRaw:'vi'}
   const q=currentQueue();
   renderToolbar(q);
   if(state.screen==='lists'){renderLists();return}
@@ -319,6 +323,13 @@ function renderCards(preserve=false){
 
 function renderCard(){const item=state.cur,w=word(item.wordId);if(!w){state.cur=null;renderDone();return}
   state.flipped?renderBack(item,w):renderFront(item,w)}
+
+// Incoming data updates chrome only while a card is active. A grade reads the
+// latest stored state, then chooses the next card from the new queue.
+function refreshSyncedCards(){
+  if(state.cur)renderToolbar(currentQueue());else renderCards();
+  topStat();updateCounts();
+}
 
 function refreshCards(){renderCards();topStat();updateCounts()}
 
@@ -337,8 +348,8 @@ function rate(index){if(!state.cur||!state.flipped)return;stopSpeech();const ite
   if(state.screen==='practice'){if(index!==0&&index!==2)return;
     const rest=state.practice.keys.slice(1);state.practice.keys=index===0?rest.concat(item.key):rest;
     if(!state.practice.keys.length){state.screen='cards';state.practice=null;state.cur=null;refreshCards();return}
-    showItem(practiceItem());renderCards();return}
-  const clicked=now();
+    showItem(practiceItem(),'practice');renderCards();return}
+  const clicked=now();checkDay();
   gradeWithHistory(item.key,index+1,{now:new Date(state.revealAt??clicked),clickedAt:new Date(clicked),duration:(clicked-state.shownAt)/1000});
   if(index!==0)state.doneToday++;
   state.lastLang=item.lang;state.cur=null;state.flipped=false;state.undone=null;
@@ -371,7 +382,7 @@ function performUndo(){
     render(true);return true}
   if(state.target!=='both'&&state.target!==k.lang){state.target=state.targetRaw=k.lang;S.set('kb_target',state.target)}
   state.screen='cards';state.practice=null;
-  showItem({key:done.key,wordId:k.wordId,lang:k.lang,type:k.type,kind:'undone'});
+  showItem({key:done.key,wordId:k.wordId,lang:k.lang,type:k.type,kind:'undone'},'undo');
   if(k.type==='r'){const arr=cardsOf(k.lang)[`${k.wordId}:r`];if(!arr||arr[3]===0)introduce(k.lang,k.wordId,at)}
   state.undone=done.key;state.played=true;
   if(done.type==='grade'){
@@ -395,6 +406,7 @@ configure({order:model.SRS_ORDER,has:hasReading,custom:()=>state.custom,hasVoice
 setDayStart(deckOptions().dayStart);
 runMigration(new Date());
 onVoicesChange(voicesChanged);
+debugLog('render-reset','startup');
 state.cur=null;
 state.flipped=false;
 state.guess='';
@@ -409,8 +421,8 @@ $('#undo-cards').onclick=performUndo;
 const toolbar=$('#v-cards .toolbar');
 const link=document.createElement('button');link.type='button';link.id='srslink';link.style.cssText=ST.link;link.style.display='none';link.onclick=openLists;toolbar.appendChild(link);
 const settings=document.createElement('div');settings.id='srssettings';settings.style.cssText=ST.settings;toolbar.appendChild(settings);
-$$('#target button').forEach(b=>{b.onclick=()=>{state.target=state.targetRaw=b.dataset.t;S.set('kb_target',state.target);state.flipped=false;state.cur=null;if(state.screen==='practice'){state.screen='cards';state.practice=null}refreshCards()}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.view==='cards'&&dayKey(now())!==state.day)refreshCards()});
+$$('#target button').forEach(b=>{b.onclick=()=>{debugLog('render-reset','target');state.target=state.targetRaw=b.dataset.t;S.set('kb_target',state.target);state.flipped=false;state.cur=null;if(state.screen==='practice'){state.screen='cards';state.practice=null}refreshCards()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.view==='cards'&&dayKey(now())!==state.day){if(state.cur)refreshSyncedCards();else refreshCards()}});
 }
 
-export { diffHtml, performUndo, undoAvailable, DAY, localDay, customWords, deck, topStat, markedTarget, cardExample, cardExamples, renderCards, ivLabel, intervalLabel, doFlip, rate, initCards, cardsCount, refreshCards };
+export { diffHtml, performUndo, undoAvailable, DAY, localDay, customWords, deck, topStat, markedTarget, cardExample, cardExamples, renderCards, ivLabel, intervalLabel, doFlip, rate, initCards, cardsCount, refreshCards, refreshSyncedCards };

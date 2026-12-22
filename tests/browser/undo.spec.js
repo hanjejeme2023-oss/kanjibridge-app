@@ -10,10 +10,10 @@ const fill = (text, params = {}) => text.replace(/\{(\w+)\}/g, (_, name) => Stri
 
 const cardKey = (page) => page.locator('#cardbox .stage').getAttribute('data-card');
 const stored = (page, key) => page.evaluate((key) => { const v = localStorage.getItem(key); return v === null ? null : JSON.parse(v); }, key);
-// Every stored key except the history itself and kb_revkeys; an empty list or object counts as absent (spec §3.1).
+// Every stored key except D88 device diagnostics, the history itself and kb_revkeys; an empty list or object counts as absent (spec §3.1).
 // A card is introduced when it is shown, not graded, so the lists of introduced cards (kb_srs_day zh.new / vi.new) are left out (§4.2 row 6).
 const snapshot = (page) => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort()
-  .filter((key) => key !== 'kb_srs_undo' && key !== 'kb_revkeys' && localStorage.getItem(key) !== '[]' && localStorage.getItem(key) !== '{}')
+  .filter((key) => key !== 'kb_debug_log' && key !== 'kb_srs_undo' && key !== 'kb_revkeys' && localStorage.getItem(key) !== '[]' && localStorage.getItem(key) !== '{}')
   .map((key) => {
     if (key !== 'kb_srs_day') return [key, localStorage.getItem(key)];
     const day = JSON.parse(localStorage.getItem(key));

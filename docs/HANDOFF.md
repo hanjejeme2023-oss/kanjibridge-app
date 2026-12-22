@@ -1,5 +1,29 @@
 # HANDOFF
 
+## Card reset fix — 2026-12-22 (Codex, builder; D88)
+
+- **Cause / reproduction:** `refreshSyncedState()` unconditionally cleared `cur`, `flipped`, typed-answer state, undo markers and the False friends batch, then rendered the whole current view whenever the engine materialized incoming rows. A real remote review/daily/setting caused the reset; empty sync and an ordinary own push acknowledgement did not. Before the application fix, the new unit suite had **3 failed / 1 passed**, and the first Chromium regression failed because `#cardbox .reveal` disappeared after B reviewed A's revealed card. Tests were written and run before the fix. The later same-card unit case extends this evidence.
+- **Fix:** incoming data refreshes storage-backed model values and Cards toolbar/counts/header without replacing active card DOM. It keeps the current key, input/focus, answer, preview intervals, timestamps, practice/undo state and per-showing audio state. Remote target changes wait for the next card boundary. A synced dayStart change or visibility event cannot close an active card. A local grade uses the latest stored SM-2 state and the existing D77 union/replay; then the next card is selected from the current queue. Active False friends Learn also keeps its face/batch. Mute only cancels speech when it changes to On.
+- **Prevention:** `tests/browser/sync-stability.spec.js` covers same-card reviews, daily/settings, own push/ack, repeated pulls during four questions/answers and undo, target/dayStart, 2-second debounce, 5-minute timer, focus/visibility/pagehide, signed-out study, listening Off, practice and False friends Learn. It asserts actual DOM identity and unchanged answer markup, focus/input, audio counts and final history convergence. Fake backend only; no external service was touched.
+- **Boundary follow-up:** the extended dayStart regression switches the boundary again after reveal. It failed with progress width 0 before the follow-up: `doneToday` was incremented before the delayed day check reset it. Normal grading now checks the day before incrementing the session count, preserving both the open answer and the completed answer count. The trigger case also exercises the actual hidden-visibility branch.
+- **Device diagnostics:** `kb_debug_log` is a best-effort silent ring of at most 200 `{at,event,reason}` entries. Only bounded codes are allowed; no card IDs, answers, email, URL, keys, raw errors or stacks. It records render-reset reasons, sync start/end/errors, incoming application and runtime errors. Appendix A classifies it as device-only; it is outside the sync allowlist and survives replacement. Unit tests cover bounds, sanitization, unavailable storage, subscription silence and no upload. D87 failure still leaves exact original storage unchanged; diagnostics do not write on that path.
+- **Validation:** `npm run test:unit`: **453 passed / 36 files**. `npm run build` and `npm run test:build`: build succeeded, **6 passed**. The requested sync/cards/undo/sm2 specs plus the new stability spec: **70 passed / 10 existing D71 skips / 0 failed** (1.6 minutes; 7 new stability cases). No full local `npm test`. One worker; ports 4401–4404. The two practice and undo storage snapshots exclude only the newly authorized `kb_debug_log`; all original study-data comparisons remain. The original D87 failed-archive assertion remains unchanged.
+- **Run:** `KB_PREVIEW_PORT=4401 KB_BASELINE_PORT=4402 KB_SYNC_TEST_PORT=4403 KB_PARITY_PORT=4404 npx playwright test tests/browser/sync-stability.spec.js tests/browser/sync.spec.js tests/browser/cards.spec.js tests/browser/undo.spec.js tests/browser/sm2.spec.js`.
+- **CI follow-up:** run `51051784765` on `34acbde` had 134 browser passes / 67 D71 skips / 22 parity failures. Every failing diff was solely the newly authorized `kb_debug_log` key; all 7 stability cases passed. The unchanged P6 rules case reproduced the same diff locally before the follow-up. Add exactly this new §3.2 device-only key to the existing N10 storage list; keep every existing learning-data comparison, markup/style assertion, checkpoint and pixel tolerance intact. Dedicated diagnostic tests still verify its real contents and no upload. After the exact-key list update, the full parity spec passed **23/23** locally (3.8 minutes); the targeted unit checks for diagnostics, inventory and public files passed **8/8**. Local browser coverage is now **93 unique passes**, plus the existing 10 D71 skips. The interrupted earlier parity attempt produced no completion result; its identified orphan test servers were stopped before the successful clean rerun. All started servers/browsers are stopped.
+- **Review / CI:** push `fix/card-reset`, open a draft PR to `main`, and check the latest head with `gh pr checks`. The final session report records the actual CI outcome. An earlier revised-code Chromium run had a one-off page-navigation timeout before the assertions; the unchanged case passed in the next run. The subsequent practice/undo snapshot differences and an early diagnostic write on D87 failure were corrected as described above.
+- **Builder choices (invisible):** a dedicated Cards chrome refresh, deferred target/day transition, bounded-code silent diagnostics, and a controllable fake clock for sync-trigger tests. No dependency, scheduler, sync merge rule, UI string, CI job or timeout was changed. The owner's requested behavior is recorded as D88.
+- **Next review:** fresh-session gate of this bug fix, then owner preview test/merge. After that: backup export, then example-sentence translation highlighting (separate assignments).
+
+## Current status — 2026-12-22 (owner confirmed)
+
+Stage 3.3 and Stage 4 are merged in PR #6 and PR #7 and live on kanjibridge.app since 2026-12-22 (`main` merge `7fa5c6a`). Production migration is applied; production `members` contains only the owner; production sign-ups are OFF. Cloudflare Pages Production uses prod connection values and Preview uses dev values. Dev test users have been cleaned up. Stage 4 owner setup is done. No service was accessed to make this documentation update; these facts come from the owner's assignment.
+
+Current assignment: `fix/card-reset`, in the primary checkout. Reproduce incoming-sync card resets with the fake backend, preserve the active card/answer, add repeated-pull regression coverage and a device-only diagnostic ring buffer. Local ports 4401–4409; never run the full `npm test` locally. Do not use the former Stage 4 checkout or deleted remote stage branches.
+
+Work order: this card-reset bug fix → backup export → example-sentence translation highlighting. Export and highlighting need their own later assignments.
+
+The entries below are historical build/gate records, not current pending deployment or setup instructions. Existing future-stage notes and safety rules remain valid.
+
 ## Where we are (2026-12-22)
 
 ### Stage 4：gate 指摘の修正（Codex、builder）
@@ -596,3 +620,7 @@ Still open from Stage 3 (no record here that they are done):
 
 
 Next: fresh-session re-gate #2 — independently verify the Stage 4 gate fixes on stage4; keep PR #7 draft until the owner accepts the re-gate. Dev RLS evidence is already recorded; test-user cleanup and prod acceptance remain owner tasks.
+
+Next: Codex — reproduce and fix card resets during incoming sync; then backup export, then example-sentence translation highlighting
+
+Next: Claude Code — gate fix/card-reset with failed-before evidence and latest-head CI; then owner preview/merge, backup export, example-sentence translation highlighting

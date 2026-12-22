@@ -7,8 +7,10 @@ import { syncMute, syncAuto, stopSpeech } from './ui/speech.js';
 import { clearEstimateCache } from './srs/estimate.js';
 import { setDayStart } from './srs/day.js';
 import { deck } from './srs/config.js';
-import { render } from './nav.js';
+import { render, updateCounts } from './nav.js';
 import { $$ } from './dom.js';
+import { refreshSyncedCards, topStat } from './views/cards.js';
+import { debugLog } from './debug.js';
 
 export function refreshSyncedState() {
   const list = key => { const v = S.get(key,[]); return Array.isArray(v) ? v : []; };
@@ -18,12 +20,20 @@ export function refreshSyncedState() {
   state.ruleResults = cleanTestResults(S.get('kb_ruletest',{}));
   state.gresults = cleanTestResults(S.get('kb_glyphquiz',{}),model.GLYPH_IDS);
   state.ffstats = cleanFFStats(S.get('kb_ffcard',{}));
-  state.targetRaw = S.get('kb_target','vi');
-  state.target = ['vi','zh','both'].includes(state.targetRaw) ? state.targetRaw : 'vi';
+  // A synced target takes effect at the next card boundary, never halfway through an answer.
+  if (!state.cur && !state.ffcur) {
+    state.targetRaw = S.get('kb_target','vi');
+    state.target = ['vi','zh','both'].includes(state.targetRaw) ? state.targetRaw : 'vi';
+  }
   $$('#target button').forEach(b => b.classList.toggle('on',b.dataset.t===state.target));
+  const wasMuted = state.mute;
   state.mute = S.get('kb_mute',false); state.autoplay = S.get('kb_auto',true);
-  syncMute(); syncAuto(); stopSpeech(); setDayStart(deck().dayStart); clearEstimateCache();
-  state.cur = null; state.flipped = false; state.guess = ''; state.undone = null; state.ffUndone = null;
-  state.ffbatch = null; state.ffcur = null; state.ffprev = null; state.ffflipped = false;
-  render();
+  syncMute(); syncAuto(); if (state.mute && !wasMuted) stopSpeech();
+  setDayStart(deck().dayStart); clearEstimateCache();
+  debugLog('sync-apply','apply');
+  // The storage/cache is already current. Keep the card DOM, typed input, preview,
+  // timestamps, audio showing and undo marker until the learner takes an action.
+  if (state.view === 'cards') refreshSyncedCards();
+  else if (state.view === 'ff' && state.ffcur) { topStat(); updateCounts(); }
+  else render();
 }

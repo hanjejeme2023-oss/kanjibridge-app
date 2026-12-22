@@ -3,6 +3,7 @@ import { equal, itemKey, firstAction, mergeLog, mergeDaily, logHeads, rebuildCar
 import { newCard } from '../srs/sm2.js';
 import { toArray } from '../app/srs/store.js';
 import { nextDayStart } from '../app/srs/day.js';
+import { createDebugLog } from '../app/debug.js';
 import { syncedKey, logKey, fingerprint } from './local.js';
 
 export const STATE_KEY = 'kb_sync_state';
@@ -25,6 +26,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
   uuid = () => crypto.randomUUID(), now = Date.now, online = () => true,
   onData = () => {}, timers = globalThis }) {
   const storage = local.storage;
+  const debug = createDebugLog(storage, now);
   let state = storage.get(STATE_KEY, null);
   const record = value => !!value && typeof value === 'object' && !Array.isArray(value);
   if (!record(state) || state.v !== 1 || !['items','logs','outbox','cursors'].every(k => record(state[k])) ||
@@ -40,6 +42,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
   let status = { state: 'signed-out', user: null, pending: 0, lastSync: state.lastSync, choice: null, configured: !!backend };
   const listeners = new Set();
   const emit = patch => {
+    if (patch.state === 'error') debug('sync-error','sync');
     status = { ...status, ...patch, user, pending: Object.keys(state.outbox).length, lastSync: state.lastSync };
     for (const fn of listeners) fn(status);
     return status;
@@ -238,6 +241,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     const version = epoch;
     if (!online()) { emit({ state: Object.keys(state.outbox).length ? 'offline' : 'synced' }); schedule(5000); return; }
     emit({ state: 'syncing' });
+    debug('sync-start',urgent?'urgent':'sync');
     try {
       const allowed = urgent ? member : await backend.member(user.id); guard(version);
       if (!allowed) { active = false; member = false; emit({ state: 'not-member' }); return; }
@@ -260,7 +264,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       if (version !== epoch || stopped) return;
       emit({ state: online() ? 'error' : 'offline' });
       schedule(Math.min(300000, 2000 * 2 ** Math.min(retry++, 8)));
-    }
+    } finally { debug('sync-end',urgent?'urgent':'sync'); }
   }
   function syncNow(urgent = false) {
     cancelTimer();

@@ -20,7 +20,11 @@ import { initOwner } from './owner/panel.js';
 import { applyStatic } from '../i18n/static.js';
 import { loadData } from './data/load.js';
 import { t } from '../i18n/index.js';
+import { debugLog } from './debug.js';
 import { upgrade } from './srs/upgrade.js';
+
+window.addEventListener('error', () => debugLog('error','runtime'));
+window.addEventListener('unhandledrejection', () => debugLog('error','runtime'));
 
 async function start() {
   applyStatic(document.body);
