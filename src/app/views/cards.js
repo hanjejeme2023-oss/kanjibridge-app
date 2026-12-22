@@ -349,7 +349,7 @@ function rate(index){if(!state.cur||!state.flipped)return;stopSpeech();const ite
     const rest=state.practice.keys.slice(1);state.practice.keys=index===0?rest.concat(item.key):rest;
     if(!state.practice.keys.length){state.screen='cards';state.practice=null;state.cur=null;refreshCards();return}
     showItem(practiceItem(),'practice');renderCards();return}
-  const clicked=now();
+  const clicked=now();checkDay();
   gradeWithHistory(item.key,index+1,{now:new Date(state.revealAt??clicked),clickedAt:new Date(clicked),duration:(clicked-state.shownAt)/1000});
   if(index!==0)state.doneToday++;
   state.lastLang=item.lang;state.cur=null;state.flipped=false;state.undone=null;

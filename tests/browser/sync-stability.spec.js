@@ -71,11 +71,14 @@ test('synced target and dayStart defer transitions until the learner finishes',a
   ]);
   await a.sync();await unchanged(a.page);await expect(a.page.locator('#target [data-t="vi"]')).toHaveClass('on');
   await a.page.locator('#flip').click();await expect(a.page.locator('#cardbox .reveal')).toBeVisible();await remember(a.page);
+  await remote.pushItems('a',[{kind:'setting',item_id:'srs_cfg',value:{v:1,deck:{...defaults,dayStart:4}},deleted:false}]);
+  await a.sync();await unchanged(a.page);
   await a.page.evaluate(()=>{window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));});
   await a.sync();await unchanged(a.page);
   await a.page.locator('#cardbox [data-r="3"]').click();
   await expect(a.page.locator('#cardbox .stage')).toHaveAttribute('data-card',/:zh:r$/);
   await expect(a.page.locator('#target [data-t="zh"]')).toHaveClass('on');
+  expect(await a.page.locator('#prog').evaluate(el=>parseFloat(el.style.width))).toBeGreaterThan(0);
 });
 
 test('debounce, five-minute, focus, visibility and pagehide pulls preserve a revealed card',async({browser})=>{
@@ -91,10 +94,14 @@ test('debounce, five-minute, focus, visibility and pagehide pulls preserve a rev
   await expect.poll(()=>a.value('kb_ex_open')).toBe(remoteValue);await unchanged(a.page);
   await incoming();await a.page.clock.fastForward(300000);
   await expect.poll(()=>a.value('kb_ex_open')).toBe(remoteValue);await unchanged(a.page);
-  for(const event of ['focus','visibilitychange','pagehide']){
+  for(const event of ['focus','visibilitychange','pagehide','hidden']){
     await incoming();
-    await a.page.evaluate(event=>(event==='visibilitychange'?document:window).dispatchEvent(new Event(event)),event);
+    await a.page.evaluate(event=>{
+      if(event==='hidden'){Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));}
+      else (event==='visibilitychange'?document:window).dispatchEvent(new Event(event));
+    },event);
     await expect.poll(()=>a.value('kb_ex_open')).toBe(remoteValue);await unchanged(a.page);
+    if(event==='hidden')await a.page.evaluate(()=>{delete document.visibilityState;});
   }
   const events=await a.value('kb_debug_log');
   expect(events.some(r=>r.event==='sync-start'&&r.reason==='urgent')).toBe(true);
