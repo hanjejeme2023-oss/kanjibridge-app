@@ -9,6 +9,41 @@ export const S = {
   protectPruning(fn) { pruneGuards.add(fn); return () => pruneGuards.delete(fn); },
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   silence(fn) { silent++; try { return fn(); } finally { silent--; } },
+  // Strict raw snapshot: migration must distinguish unreadable storage from empty storage.
+  snapshot(skipValues = []) {
+    const out = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key !== null) out[key] = skipValues.includes(key) ? null : localStorage.getItem(key);
+    }
+    return out;
+  },
+  // Ordered, verified writes. The archive is the first entry, before any reset.
+  // Keep exact raw text for rollback (including malformed JSON).
+  transact(entries) {
+    const before = new Map();
+    try {
+      for (const [key, value] of entries) {
+        before.set(key, localStorage.getItem(key));
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+        if (localStorage.getItem(key) !== value) throw new Error('storage verification failed');
+      }
+      return true;
+    } catch {
+      // Restore deletions before removing the archive. If storage itself stops
+      // accepting rollback, keep the verified archive as the recovery copy.
+      for (const [key, value] of [...before].reverse()) {
+        try {
+          if (localStorage.getItem(key) === value) continue;
+          if (value === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, value);
+          if (localStorage.getItem(key) !== value) return false;
+        } catch { return false; }
+      }
+      return false;
+    }
+  },
   get(key, fallback) {
     try {
       const value = localStorage.getItem(key);

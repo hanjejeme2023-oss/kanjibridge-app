@@ -16,7 +16,7 @@ export const jsonStorage = values => Object.fromEntries(Object.entries(values).m
 
 // Same clock, random algorithm, speech stub and offline font routing as parity.
 // voicesAfter: the voices arrive that many ms after the load, with (default) or without the voiceschanged event.
-export function init({ storage, storageUnavailable, noVoices, voicesAfter, voicesEvent }) {
+export function init({ storage, storageUnavailable, failArchive, noVoices, voicesAfter, voicesEvent }) {
   let randomState = 20261124;
   window.__randomCalls = 0;
   Math.random = () => {
@@ -45,6 +45,13 @@ export function init({ storage, storageUnavailable, noVoices, voicesAfter, voice
     for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
     sessionStorage.setItem('__seeded', '1');
   }
+  if (failArchive && !sessionStorage.getItem('__allowStorage')) {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === 'kb_archive_fsrs') throw new DOMException('full', 'QuotaExceededError');
+      return set.call(this, key, value);
+    };
+  }
 }
 
 export async function quiet(page) {
@@ -58,11 +65,11 @@ export async function quiet(page) {
   }));
 }
 
-export async function openApp(browser, { locale = 'ja-JP', code, storage = {}, storageUnavailable = false, viewport = { width: 1280, height: 800 }, network = false, query, noVoices = false, voicesAfter = 0, voicesEvent = true } = {}) {
+export async function openApp(browser, { locale = 'ja-JP', code, storage = {}, storageUnavailable = false, failArchive = false, viewport = { width: 1280, height: 800 }, network = false, query, noVoices = false, voicesAfter = 0, voicesEvent = true } = {}) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, locale, timezoneId: 'Asia/Tokyo', reducedMotion: 'reduce' });
   const record = { errors: [], pageErrors: [], requests: [], aborted: [] };
   try {
-    await context.addInitScript(init, { storage, storageUnavailable, noVoices, voicesAfter, voicesEvent });
+    await context.addInitScript(init, { storage, storageUnavailable, failArchive, noVoices, voicesAfter, voicesEvent });
     await context.route('**/*', async route => {
       const url = new URL(route.request().url());
       record.requests.push(url.href);
@@ -74,7 +81,7 @@ export async function openApp(browser, { locale = 'ja-JP', code, storage = {}, s
     page.on('console', message => { if (message.type() === 'error' && !isAbortedFontError(message, record.aborted)) record.errors.push({ text: message.text(), url: message.location().url }); });
     await page.clock.setFixedTime(new Date('2026-11-24T10:00:00+09:00'));
     await page.goto(`${PREVIEW_ORIGIN}/app/${query ?? (code ? `?lang=${code}` : '')}`, { waitUntil: 'load' });
-    await page.locator('#cardbox .stage, #cardbox .done').waitFor();
+    await page.locator('#cardbox .stage, #cardbox .done, #storage-update-error').waitFor();
     await page.evaluate(() => document.fonts.ready);
     await quiet(page);
     return { page, record, async close() { try {
@@ -160,6 +167,13 @@ export async function assertLanguage(page, code) {
   if (code === 'ja') await expect(page.locator('.content-note')).toHaveCount(0);
   else await expect(page.locator('main > :first-child.content-note')).toHaveText(messages['notice.content_ja']);
   const counts = await page.locator('.tabcount').allTextContents();
+  if (await page.locator('#storage-update-error').count()) {
+    // D87 leaves only the Japanese static shell: no card reads or runtime counts.
+    await expect(page.locator('#storage-update-error')).toHaveText(messages['storage.update_failed']);
+    expect(counts.every(count => count === '')).toBe(true);
+    await expect(page.locator('#flip, .rate button')).toHaveCount(0);
+    return;
+  }
   for (const count of counts) expect(count).toBe(Number(count.replaceAll(',', '')).toLocaleString(messages['meta.number_locale']));
 }
 

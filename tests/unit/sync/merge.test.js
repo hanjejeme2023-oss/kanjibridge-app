@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { firstAction, mergeDaily, mergeLog, rebuildCard, cursorAfter } from '../../../src/sync/merge.js';
+import { replaySm2, replayCard } from '../../../src/srs/replay.js';
 import { createScheduler } from '../../../src/srs/sm2.js';
 import { toArray } from '../../../src/app/srs/store.js';
 import { emptyDay, newPlacesLeft } from '../../../src/app/srs/today.js';
@@ -49,4 +50,11 @@ it('ties sort by UUID and a deleted review is excluded', () => {
 it('cursors use latest server time, never device review time, and do not go backwards', () => {
   expect(cursorAfter('2026-01-02',[{updated_at:'2026-01-01'}])).toBe('2026-01-02');
   expect(cursorAfter(null,[{updated_at:'2026-01-03'},{updated_at:'2026-01-01'}])).toBe('2026-01-03');
+});
+
+it('the D87 row API and sync event API share identical pure SM-2 replay', () => {
+  const key='w0001:vi:r',at=Date.UTC(2026,11,21),rows=[3,3,4,1,3].map((rating,i)=>[at+i*86400000,0,rating,1,0,0,0,0]);
+  const events=rows.map((r,i)=>({id:String(i),at:r[0],rating:r[2]}));
+  expect(replaySm2(key,rows.toReversed())).toEqual(replayCard(key,events.toReversed()).card);
+  expect(replaySm2(key,[])).toMatchObject({reps:0,state:0});
 });

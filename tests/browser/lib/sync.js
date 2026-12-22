@@ -10,7 +10,7 @@ export async function openSyncApp(browser, server, { user = 'a', storage = {}, w
       if (!['session','signIn','signOut','member','ensureProfile','pullItems','pullLogs','pushItems','pushLogs'].includes(method)) throw new Error('unknown test method');
       return backend[method](...args);
     });
-    await context.addInitScript(init,{storage:jsonStorage(storage),storageUnavailable:false,noVoices:false,voicesAfter:0,voicesEvent:true});
+    await context.addInitScript(init,{storage:jsonStorage({kb_sm2_version:1,...storage}),storageUnavailable:false,noVoices:false,voicesAfter:0,voicesEvent:true});
     await context.route('**/*',route => {
       const url = new URL(route.request().url());
       if (url.hostname==='127.0.0.1') return route.continue();

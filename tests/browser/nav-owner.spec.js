@@ -9,9 +9,9 @@ const VIEWS = ['cards', 'rules', 'ff', 'read', 'glyph'];
 
 // The worst-case header of §2.7: Together with 5-digit totals ("Mastered 10,820/10,820").
 function worstCaseStorage() {
-  const record = [Math.round((NOW + 40 * 86400000) / 60000), 40, 5, 2, 5, 0, 0, Math.round((NOW - 86400000) / 60000)];
+  const record = [Math.round((NOW + 40 * 86400000) / 60000), 40, 2500, 2, 5, 0, 0, Math.round((NOW - 86400000) / 60000)];
   const cards = (ids) => Object.fromEntries(ids.map((id) => [`${id}:r`, record]));
-  return jsonStorage({ kb_target: 'both', kb_fsrs_zh: cards(model.SRS_ORDER.zh), kb_fsrs_vi: cards(model.SRS_ORDER.vi), kb_srs_meta: { v: 1, migratedFrom: 'kb_srs' }, kb_srs: {} });
+  return jsonStorage({ kb_sm2_version: 1, kb_target: 'both', kb_fsrs_zh: cards(model.SRS_ORDER.zh), kb_fsrs_vi: cards(model.SRS_ORDER.vi), kb_srs_meta: { v: 1, migratedFrom: 'kb_srs' }, kb_srs: {} });
 }
 
 const clickTab = (page, view) => page.evaluate((view) => document.querySelector(`#nav button[data-v="${view}"]`).click(), view);

@@ -173,3 +173,22 @@ test('account buttons and modal dialogs keep native keyboard actions without gra
   await app.page.locator('#sync-confirm-logout').focus();await app.page.keyboard.press('Enter');
   await expect(app.page.locator('#sync-login')).toBeVisible();expect(await reviewRows(app)).toHaveLength(0);
 });
+
+test('D87 raw archive stays device-only through sign-in, study and reload',async({browser})=>{
+  const server=fakeServer(),app=await open(browser,server,{storage:{kb_sm2_version:0,
+    kb_fsrs_vi:'{broken',kb_read:['fsrs-only-passage']}});
+  const archive=await app.value('kb_archive_fsrs');
+  expect(archive.values.kb_fsrs_vi).toBe(JSON.stringify('{broken'));
+  expect(archive.values.kb_read).toBe(JSON.stringify(['fsrs-only-passage']));
+  expect(await app.value('kb_read')).toBeNull();
+  await grade(app.page);await app.sync();expect(server.rows().logs).toHaveLength(1);
+  expect(JSON.stringify(server.rows())).not.toContain('fsrs-only-passage');
+  expect(JSON.stringify(server.rows())).not.toContain('kb_archive_fsrs');
+  await app.page.addInitScript(()=>{
+    window.__archiveReads=0;const get=Storage.prototype.getItem;
+    Storage.prototype.getItem=function(key){if(key==='kb_archive_fsrs'){window.__archiveReads++;throw new Error('archive read');}return get.call(this,key);};
+  });
+  await app.page.reload();await expect(app.page.locator('#sync-account')).toBeVisible();await app.sync();
+  await grade(app.page);await app.sync();expect(server.rows().logs).toHaveLength(2);
+  expect(await app.page.evaluate(()=>window.__archiveReads)).toBe(0);
+});

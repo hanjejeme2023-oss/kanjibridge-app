@@ -14,7 +14,7 @@ export const KEYS = {
   cfg: 'kb_srs_cfg',
   ui: 'kb_srs_ui',
   meta: 'kb_srs_meta',
-  undo: 'kb_srs_undo', version: 'kb_sm2_version', legacyFsrs: 'kb_legacyFsrs',
+  undo: 'kb_srs_undo', version: 'kb_sm2_version',
 };
 
 // §3.7 storage guard thresholds (characters of all kb_ keys, names included).
@@ -205,14 +205,6 @@ export function revRow(id, index, grade, seconds, result = {}) {
   return [id, index, grade, duration, result.ivl ?? 0, result.lastIvl ?? 0, result.ease ?? 0, result.type ?? 0];
 }
 
-export function convertRow(month, row, result, used) {
-  const [offset, index, grade, seconds] = row;
-  let id = row.length === 4 ? Date.parse(month + '-01T00:00:00Z') + offset * 1000 : offset;
-  while (used.has(id)) id++;
-  used.add(id);
-  return row.length === 4 ? revRow(id, index, grade, seconds, result) : [id, ...row.slice(1)];
-}
-
 export function readChunk(month) {
   const raw = S.get(chunkKey(month), []);
   return Array.isArray(raw) ? raw.filter(isEntry) : [];
@@ -303,7 +295,7 @@ export function appendLogBatch(items, atMs) {
 export function readLog() {
   const months = {};
   for (const month of logMonths()) months[month] = readChunk(month);
-  return { revkeys: revkeyList(), months, legacyFsrs: S.get(KEYS.legacyFsrs, null) };
+  return { revkeys: revkeyList(), months };
 }
 
 // Time (ms) of the newest entry with grade >= 1 in the newest chunk that has one (§3.4); null if none.
@@ -321,7 +313,10 @@ export function lastStudied() {
 // ---------- storage guard (§3.7) ----------
 
 export function kbSize() {
-  return S.keys().filter((key) => key.startsWith('kb_')).reduce((sum, key) => sum + key.length + S.size(key), 0);
+  // D87 archive is device-only and never read by the running app. Its size must
+  // not make the live-log guard repeatedly prune unrelated SM-2 history.
+  return S.keys().filter((key) => key.startsWith('kb_') && key !== 'kb_archive_fsrs')
+    .reduce((sum, key) => sum + key.length + S.size(key), 0);
 }
 
 function protectedMonths(nowMs) {

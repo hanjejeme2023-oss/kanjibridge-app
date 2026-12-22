@@ -2,12 +2,32 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-22 — Codex — Stage 4 merges main / D87
+
+- Merged the completed Stage 3.3 main branch without rebasing. Preserved D87 archive-and-restart, verified raw rollback and the R1 corrupt/partial-store fix.
+- Kept shared pure SM-2 replay and sync notifications. Removed the obsolete live legacy-copy inventory entry; the raw FSRS archive and its completion marker stay device-only.
+- Added archive exclusion and shared replay regression checks. Updated the Stage 4 fixtures to explicitly identify live SM-2 data.
+
 ## 2026-12-21 — Codex — Stage 4
 
 - Added optional Google sign-in, invite-only sync, account status/menu and first-use record selection in Japanese (D72–D78). Signed-out study stays local.
 - Added the storage inventory, migration/RLS files and an owner-run dev RLS test. No database or service settings were changed.
 - Added a durable outbox, offline retries, undo tombstones, inclusive cursors, daily counter merging and shared deterministic SM-2 replay (D77, D79–D86).
 - Verified the fake backend in two browser contexts and the responsive screens. Added the remaining owner setup steps. Real dev RLS, OAuth and owner production acceptance remain pending.
+## 2026-12-21 — Codex — Stage 3.3 re-gate R1
+
+- Detect unversioned FSRS-era study values by key existence, including corrupt JSON, empty cards and practice-only progress. Archive exact raw strings and verify before resetting or setting completion flags (D87).
+- Preserve fresh-store, v2-only migration, versioned SM-2, settings and failure/retry behavior. Add unit regressions for gate inputs A/B/C, fresh stores and each study key, plus a browser regression covering raw archive preservation through grading and reload without duplicate reviews. The requested regressions failed on the old code; validation results are in HANDOFF.
+- Explicitly mark the populated/empty P2 glyph and P4-null parity fixtures as SM-2 so their intended live practice values remain available for the existing comparisons; an unversioned practice-only fixture is now an archive/restart input.
+
+## 2026-12-21 — Codex — Stage 3.3 post-gate fixes
+
+- D87 replaces FSRS conversion with verified device-only archive and empty SM-2 restart. Preserve all settings, existing SM-2 progress and live storage key names. Roll back failed updates and block grading/undo until reload succeeds, with the approved Japanese message.
+- Remove active legacy FSRS export/conversion; retain SM-2 scheduling, deterministic fuzz, D85 revlogs and pure replay for Stage 4.
+- Remove absolute home paths from the reference spec and extend the public-repository guard to every tracked text file, including Markdown and the guard itself. The reference is the gift-edition repository (sibling folder ../kanjibridge-vi-prep).
+- Add archive, format, settings, rollback, retry and replay unit coverage and browser fixtures. Refresh old scheduler fixtures to explicit SM-2 format. Validation results are recorded in HANDOFF and PR #6.
+
+- CI follow-up: narrow the Reset test to the live language card keys and explicitly keep both format/completion flags. The initial CI caught the older broad prefix assertion; all other 131 browser cases passed. The 7-case gate browser spec passes locally after the assertion update.
 
 ## 2026-12-21 — Codex — Stage 3.3
 

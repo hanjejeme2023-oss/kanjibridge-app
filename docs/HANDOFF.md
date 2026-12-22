@@ -1,5 +1,20 @@
 # HANDOFF
 
+## Where we are (2026-12-22)
+
+### Stage 4：main の D87 を merge（Codex）
+
+オーナーの新しい指示により、Stage 3.3 のマージ済み `origin/main` (`6ecd957`) を `stage4` に通常の merge で取り込みました。rebase・履歴の書き換えは行っていません。以下の 2026-12-21 の記録は当時の履歴です。
+
+- D87 の raw 退避・検証・失敗時の復元と起動停止を、そのまま採用しました。旧 FSRS の変換と active legacyFsrs はありません。
+- 共通の純粋な SM-2 再生を保ち、main の `replaySm2` と同期の `replayCard` は同じ処理を使います。同期での同時刻は UUID 順です。
+- `kb_archive_fsrs` と `kb_fsrs_archive_version` は端末専用です。Appendix A を更新し、同期が読まない・送らない・置換でも消さないことを確認しました。
+- 競合した 7 ファイルは、D87 と Stage 4 の機能を両方残して解決しました。文書・履歴も両側を保ちました。
+- ローカル検証：単体 430 成功、build 成功、build チェック 6 成功。sync / parity / SM-2 設定 / cards / D87 起動の browser は 71 成功、既存 D71 の 6 スキップ（5.0分）。ポート 4410/4411/4412、1 worker。全 npm test は実行していません。
+- 禁止された絶対ホームパスは追跡ファイルから見つかりません。公開ファイル検査も成功しました。
+- PR #7 は push 後に base を main へ変更し、draft のまま CI を確認します。実 RLS と実機確認は引き続きオーナーの作業です。
+
+
 ## Where we are (2026-12-21)
 
 ### Stage 4：実装済み、gate 待ち（Codex、stacked assignment）
@@ -28,6 +43,27 @@ PR は draft、base は `stage3-3` です。#6 が終わるまでマージしま
 ### Stage 3.3 status before the stacked assignment
 
 Stage 3.2 merged in PR #5 (`f1a1304`). Stage 3.3 is on `stage3-3` in [PR #6](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/6). Read D79–D86 and `STAGE3_3_SPEC.md` before the gate. D71 still freezes English and Korean. Stage 4 waits for the owner merge.
+Stage 3.2 merged in PR #5 (`f1a1304`). Stage 3.3 is on `stage3-3` in [PR #6](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/6). Read D79–D87 and `STAGE3_3_SPEC.md` before the gate. D71 still freezes English and Korean. Stage 4 is being built in a separate checkout stacked on stage3-3; it must be rebased on the fixed branch after the fresh gate.
+
+### Stage 3.3 re-gate R1 fix (Codex, 2026-12-21)
+
+- Unversioned partial stores are detected by the presence of any archive-list key, independent of JSON parsing or content. Corrupt cards, empty cards and practice-only stores are archived as exact raw strings before reset. The existing verified transaction still reads back the archive before deleting live values or setting either completion flag. Fresh stores create no archive; versioned SM-2, settings, the D87 failure message and stop/retry path remain unchanged. No migration for preview stores already marked complete.
+- Invisible builder choice: keep the v2-only exception when `kb_srs` exists and every study key belongs to the v2 key set; any later SRS key, even corrupt or empty, requires archiving the whole old study store. Key existence is the only evidence used for this distinction.
+- Regression evidence on the old application code: A/B/C unit cases failed (3 failed, 32 passed), and the new A browser case failed because `kb_archive_fsrs` was absent. The fresh/settings-only and v2-only unit cases passed. Added per-key checks for empty string, empty object/list, JSON null/number and malformed JSON; also a mixed v2/corrupt-card case. The A browser case checks raw archive text after grading and reload and exactly one saved review.
+- Local validation: 372 unit checks passed (28 files); build and 5 build checks passed. `upgrade`, `cards`, `sm2`, `undo` and the additional `odd-storage` browser specs: 56 passed, 10 existing D71 skips, no failures (1.7 minutes). No full local `npm test`; ports 4401/4402, one worker; Playwright closed its servers and browsers. PR #6 runs the full CI suite; verify the final commit with `gh pr checks 6` before re-gate #2. Gate report and Stage 4 checkout were not edited.
+- Fixture follow-up: the P2 seeded glyph and P4-null parity tests used practice-only data without a format version, which D87 now correctly archives. Local runs reproduced the P2-05 and P4-null-rules failures. Their live-practice fixtures now explicitly declare `kb_sm2_version = 1`. No application code, comparison, tolerance or checkpoint changed in this follow-up. The full parity spec passed 22 cases and exposed P4-null; the final focused P2/P4-null rerun passed both (23 unique parity cases passed, 79 unique browser cases passed overall, plus 10 D71 skips).
+
+### Stage 3.3 post-gate fixes (Codex, 2026-12-21; D87)
+
+- D87 supersedes D86 and the conversion notes below: FSRS-era values are archived and reset, with no FSRS-to-SM-2 conversion. The previous gate report remains historical FAIL until a fresh independent gate.
+- Format is determined by `kb_sm2_version = 1`, not the names of the language keys. Live names stay `kb_fsrs_zh`, `kb_fsrs_vi`, `kb_revkeys`, `kb_revlog_*`, `kb_srs_day`, `kb_srs_known`, `kb_srs_undo`, `kb_srs_cfg`, `kb_srs_ui`, `kb_srs_meta`. Legacy app-v2 `kb_srs` migration remains available for v2-only stores.
+- `kb_archive_fsrs` contains `{ format, version, createdAt, values }`; `values` maps each old study key to its exact raw string. It includes every old study value, including custom added words, practice results and `kb_legacyFsrs`. It is device-only, excluded from live reads, JSON log export, storage-guard pruning, reset and future sync. Stage 4 must never include it in a blanket `kb_` sync. `kb_fsrs_archive_version = 1` records D87 completion; the live SM-2 format version remains 1.
+- Startup now archives/verifies before removing any old study value and commits flags last. Failed writes, removals or read-back verification restore exact raw values and stop initialization, grading and undo; reload retries. Daily/review limits, listening, autoplay, mute and other settings remain. Already-versioned SM-2 data is retained; only an existing legacy copy is archived in that case.
+- Pure SM-2 replay is exported as `replaySm2(key, rows, options)` from `src/srs/replay.js`. Stage 4 supplies rows for one resolved card key after filtering tombstones; rows are sorted by ms ID. The D85 8-value row and D84 deterministic seed are retained. This helper does not read archives or FSRS state.
+- Invisible builder choices: raw verified storage transaction with rollback; a separate D87 completion flag keeps the existing SM-2 version compatible; browser scheduler fixtures declare the SM-2 version explicitly; live-log guard excludes the archive. No new dependency or CI job.
+- Local validation: 348 unit checks passed (28 files); build and 5 build checks passed. Six related browser specs: 74 passed, 16 D71 skips; final focused rerun (SM-2, language resolution and parity): 17 passed, including 4 already counted SM-2 cases (87 unique passed browser cases in total). Ports 4401/4402, one worker. No full local `npm test`. CI for the pushed fix must be checked with `gh pr checks 6`; the next gate verifies the final commit.
+
+- First CI for `e1b517a`: unit/build passed; browser 131 passed, 67 skipped, 1 failure. The old Reset assertion matched every `kb_fsrs_` prefix and misclassified `kb_fsrs_archive_version` as card data. The follow-up test names the two live language keys precisely and asserts both version/completion flags survive Reset. No application code changed in this follow-up. Local `gate.spec.js`: 7 passed; 348 unit and 5 build checks passed again (94 unique local browser cases passed across this assignment, plus 16 D71 skips). The next CI run must pass before the fresh independent gate.
 
 ### Stage 3.3 build notes
 
@@ -542,4 +578,5 @@ Still open from Stage 3 (no record here that they are done):
 5. **Claude:** Stage 3 §14 item 13 (production equals a local build of the merge commit `95c640f`; CI and "Cloudflare Pages" green).
 6. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
-Next: Owner — request Stage 4 rebase when the Stage 3.3 gate fixes are ready; Codex rebases only after that instruction, then Claude Code runs the Stage 4 gate with the owner's dev RLS evidence.
+
+Next: Claude Code — Stage 4 gate on stage4 against main; owner prepares dev migration and RLS evidence.

@@ -85,10 +85,10 @@ it('choosing local replaces remote records and old logs completely', async () =>
 });
 it('choosing server removes all local synced categories but keeps device backups', async () => {
   const s=fakeServer(), a=await make(s,{kb_custom:['remote']});
-  const b=await make(s,{kb_read:['local'],kb_legacyFsrs:{keep:true},kb_srs_undo:{steps:[1]}});
+  const b=await make(s,{kb_read:['local'],kb_archive_fsrs:{keep:true},kb_srs_undo:{steps:[1]}});
   await b.engine.choose('server');
   expect(b.storage.get('kb_custom')).toEqual(['remote']); expect(b.storage.get('kb_read',null)).toBeNull();
-  expect(b.storage.get('kb_legacyFsrs')).toEqual({keep:true}); expect(b.storage.get('kb_srs_undo',null)).toBeNull();
+  expect(b.storage.get('kb_archive_fsrs')).toEqual({keep:true}); expect(b.storage.get('kb_srs_undo',null)).toBeNull();
 });
 it('sign-out keeps study data, marks it unowned, and another user must choose even if server is empty', async () => {
   const s=fakeServer(), a=await make(s,{kb_read:['private-a']}); await a.engine.signOut();
@@ -268,4 +268,17 @@ it('partial physical writes refresh cached views before the learner can change t
   b.storage.set('kb_read',[...visible,'local']);await b.engine.syncNow();
   expect(b.storage.get('kb_read').sort()).toEqual(['local','remote']);
   expect(s.rows().items.filter(r=>r.kind==='read'&&!r.deleted)).toHaveLength(2);
+});
+
+it('D87 archive and completion marker are never read or uploaded, and survive server replacement', async () => {
+  const s=fakeServer(),archive={format:'kanjibridge-fsrs-archive',values:{old:'private archive bytes'}};
+  const storage=memory({kb_archive_fsrs:archive,kb_fsrs_archive_version:1,kb_read:['local']});
+  const original=storage.get.bind(storage);let reads=0;
+  storage.get=(key,fallback)=>{if(key==='kb_archive_fsrs'||key==='kb_fsrs_archive_version'){reads++;throw new Error('archive read');}return original(key,fallback);};
+  const local=createLocal(storage),backend=s.client('a'),engine=createEngine({backend,local});devices.push({engine});
+  await engine.start();await engine.syncNow();expect(reads).toBe(0);
+  expect(JSON.stringify(s.rows())).not.toContain('private archive bytes');
+  expect(s.rows().items.map(r=>r.kind)).toEqual(['read']);
+  await engine.choose('server');expect(reads).toBe(0);expect(original('kb_archive_fsrs')).toEqual(archive);
+  expect(original('kb_fsrs_archive_version')).toBe(1);
 });

@@ -1,8 +1,8 @@
 # Stage 4 — Sign-in and sync for the owner (spec v2, 2026-12-21)
 
-v2: the learning engine is now Anki's v3 scheduler (SM-2, D79–D86, Stage 3.3). Card replay (§4.2) uses SM-2 with deterministic fuzz (D84). Owner setup (§2) is mostly done.
+v2: the learning engine is now Anki's v3 scheduler (SM-2, D79–D87, Stage 3.3). Card replay (§4.2) uses SM-2 with deterministic fuzz (D84). Owner setup (§2) is mostly done. D87 supersedes D86: archive FSRS-era raw values locally and restart; do not convert or sync them.
 
-Decisions: D3, D4, D70–D86. Rules: `AGENTS.md`. Builder: Codex. Gate: Claude Code.
+Decisions: D3, D4, D70–D87. Rules: `AGENTS.md`. Builder: Codex. Gate: Claude Code.
 Branch: `stage4` from `main` **after Stage 3.3 (SM-2) is merged**.
 
 ## 1. Goal
@@ -82,7 +82,7 @@ A trigger sets `updated_at = now()` on every insert and update of `items` and `r
 ## 4. What is synced
 
 ### 4.1 Inventory first
-Before writing sync code, list **every** `localStorage` key the app writes today (search the source for all keys, including SM-2 cards, review logs, deck options, daily counters, settings, Stage 3.1 data). Put the table in this spec as **Appendix A** (key, what it holds, size, synced or device-only, `kind` name, `item_id` rule) and commit it before the sync code. Rules:
+Before writing sync code, list **every** `localStorage` key the app writes today (search the source for all live keys and D87 bookkeeping, including SM-2 cards, review logs, deck options, daily counters, settings, Stage 3.1 data). Put the table in this spec as **Appendix A** (key, what it holds, size, synced or device-only, `kind` name, `item_id` rule) and commit it before the sync code. Rules:
 
 | Kind of data | Sync? | How |
 |---|---|---|
@@ -90,7 +90,7 @@ Before writing sync code, list **every** `localStorage` key the app writes today
 | Review logs | yes | `review_logs`, union; undo = tombstone |
 | Other study progress (glyph quiz, rule tests, false-friend learning, "already know", read passages, daily new-card counters) | yes | `items`, one kind each; newer server write wins |
 | User settings (deck options of D80, auto-play, mute, …) | yes | `items`, kind `setting`, `item_id` = setting name |
-| Legacy FSRS copy (D86) | no | device-only (kept in export/backup) |
+| FSRS archive (D87) | no | `kb_archive_fsrs`, device-only; never read for study, replay, export or sync |
 | Undo history (↶) | **no** | device-only (D78) |
 | Sound pairs round state | no | memory only (Stage 3.1) |
 | UI language | no | Japanese only (D71) |
@@ -98,7 +98,7 @@ Before writing sync code, list **every** `localStorage` key the app writes today
 
 ### 4.2 Merge rules (D77)
 - **Review logs**: union by `log_id`. A tombstone (`deleted = true`) wins over a live row and is never revived.
-- **Cards**: if only one side changed since the last sync, take that side. If **both** changed, rebuild the card: take all non-deleted logs for that `card_key` from both sides, sort by `reviewed_at` (then log id), replay them from a new card with the app's SM-2 scheduler, the current deck options and deterministic fuzz (D84). The result is written locally and pushed. Use the same replay function as the Stage 3.3 migration, with unit tests (include a case where it must equal the stored state when nothing conflicts). Note: replay uses the current deck options, like Anki; this is accepted.
+- **Cards**: if only one side changed since the last sync, take that side. If **both** changed, rebuild the card: take all non-deleted logs for that `card_key` from both sides, sort by `reviewed_at` (then log id), replay them from a new card with the app's SM-2 scheduler, the current deck options and deterministic fuzz (D84). The result is written locally and pushed. Keep the shared pure SM-2 replay function from Stage 3.3 (D87); it does not convert FSRS or read the archive. Add unit tests (include a case where it must equal the stored state when nothing conflicts). Note: replay uses the current deck options, like Anki; this is accepted.
 - **Everything else**: the newer `updated_at` (server time) wins.
 - Same-day counters (new cards today) are merged so that the higher count wins for the same study day; never let a merge allow more new cards than the limit.
 
@@ -176,7 +176,7 @@ Style: existing header style, inline styles or existing classes, no new CSS file
 6. `docs/STAGE4_OWNER_SETUP.md`, HANDOFF, CHANGELOG, PR from `stage4`.
 
 
-## Appendix A — localStorage inventory (Stage 4, 2026-12-21)
+## Appendix A — localStorage inventory (Stage 4, updated 2026-12-22)
 
 Source audit: all reads/writes in `src/app/`, including dynamic keys in
 `srs/store.js`, reset-only legacy writes in `footer.js`, and the frozen language
@@ -196,7 +196,8 @@ back toward 3,500,000. Sync metadata needs separate quota/error handling.
 | `kb_srs_ui` | Device notices: dropped logs / storage guard, small object | device-only | — | — |
 | `kb_srs_meta` | V2 migration marker, small object | device-only | — | — |
 | `kb_sm2_version` | SM-2 migration flag, one number | device-only | — | — |
-| `kb_legacyFsrs` | D86 original language maps, O(n), retained in export/backup | device-only | — | — |
+| `kb_archive_fsrs` | D87 timestamped archive of exact raw FSRS-era values, including corrupt/partial data; O(old study data) | device-only; never read or synced | — | — |
+| `kb_fsrs_archive_version` | D87 completion marker, one number | device-only | — | — |
 | `kb_srs_undo` | D78 device snapshots, O(today's actions) | device-only | — | — |
 | `kb_custom` | Reading-added word IDs, O(n) | yes | `custom` | word ID, boolean membership |
 | `kb_unknown` | Unknown word IDs, O(n) | yes | `unknown` | word ID, boolean membership |
@@ -224,3 +225,7 @@ replacement/apply journals and observed-local fingerprints). Supabase persists i
 Implementation choice (invisible): normalized membership rows avoid replacing
 unrelated word/passages when only one item changes. The daily record is one row
 per study day; only the current day is materialized back into `kb_srs_day`.
+
+D87 note: obsolete legacy copies are inputs only to the verified archive/reset
+transaction in `src/app/srs/upgrade.js`; they are not live stores. Sync uses the
+explicit live-key allowlist and never reads or uploads either archive key.

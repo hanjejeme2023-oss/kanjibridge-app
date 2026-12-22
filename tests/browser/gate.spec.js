@@ -303,6 +303,8 @@ test('gate: mute, tile replacement, About and reset', async ({ gate: { page } })
   // Stage 3: kb_newtoday is written empty; today's introduced cards live in kb_srs_day, the records are removed (§9).
   expect((await stored(page, 'kb_newtoday')).ids, 'everything reset (storage): kb_newtoday emptied').toHaveLength(0);
   expect((await stored(page, 'kb_srs_day')).vi.new, 'everything reset (storage): only the newly displayed card introduced').toHaveLength(1);
-  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => /^kb_(fsrs_|revlog_|revkeys|srs_known|srs_meta)/.test(key))), 'everything reset (storage): FSRS records removed').toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => /^kb_(fsrs_(?:zh|vi)$|revlog_|revkeys$|srs_known$|srs_meta$)/.test(key))), 'everything reset (storage): live SM-2 records removed').toEqual([]);
+  expect(await stored(page, 'kb_sm2_version'), 'Reset keeps the SM-2 format').toBe(1);
+  expect(await stored(page, 'kb_fsrs_archive_version'), 'Reset keeps D87 completion').toBe(1);
   await expect(page.locator('#reset'), 'everything reset (storage): disarmed').toHaveText('記録をリセット');
 });

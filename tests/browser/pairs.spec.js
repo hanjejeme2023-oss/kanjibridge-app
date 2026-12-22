@@ -226,7 +226,7 @@ test('Sound pairs: a whole round writes only kb_pairs_dir', async ({ browser }) 
 
 test('Sound pairs: studied words come first; the round survives a tab switch and is lost on reload', async ({ browser }) => {
   const studiedId = model.WORDS[40].id;
-  const app = await openPairs(browser, { storage: jsonStorage({ kb_srs_known: [`${studiedId}:vi:r`] }) });
+  const app = await openPairs(browser, { storage: jsonStorage({ kb_sm2_version: 1, kb_srs_known: [`${studiedId}:vi:r`] }) });
   const { page } = app;
   try {
     await setDir(page, 'vi-zh');
@@ -254,7 +254,7 @@ test('Sound pairs: studied words come first; the round survives a tab switch and
 test('Sound pairs: a four-character word with long readings does not overflow at 390px', async ({ browser }) => {
   const words = model.WORDS.filter((word) => word.p && word.v && [...word.j].length === 4);
   const longest = words.reduce((a, b) => (a.p.length + a.v.length >= b.p.length + b.v.length ? a : b));
-  const app = await openPairs(browser, { viewport: { width: 390, height: 800 }, storage: jsonStorage({ kb_srs_known: [`${longest.id}:vi:r`] }) });
+  const app = await openPairs(browser, { viewport: { width: 390, height: 800 }, storage: jsonStorage({ kb_sm2_version: 1, kb_srs_known: [`${longest.id}:vi:r`] }) });
   const { page } = app;
   try {
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
@@ -277,7 +277,7 @@ test('Cards: D67 typed answer for a word like 北歐 (běiōu) marks every sylla
   expect(word.p.normalize('NFC')).toBe('běiōu');
   const NOW = new Date('2026-11-24T10:00:00+09:00').getTime();
   const due = Math.round((NOW - 60000) / 60000), last = Math.round((NOW - 3 * 86400000) / 60000);
-  const app = await openApp(browser, { storage: jsonStorage({ kb_target: 'zh', kb_fsrs_zh: { [`${id}:r`]: [due, 3, 5, 2, 3, 0, 0, last] }, kb_srs_meta: { v: 1, migratedFrom: 'kb_srs' }, kb_srs: {} }) });
+  const app = await openApp(browser, { storage: jsonStorage({ kb_sm2_version: 1, kb_target: 'zh', kb_fsrs_zh: { [`${id}:r`]: [due, 3, 2500, 2, 3, 0, 0, last] }, kb_srs_meta: { v: 1, migratedFrom: 'kb_srs' }, kb_srs: {} }) });
   const { page } = app;
   try {
     expect(await page.locator('#cardbox .stage').getAttribute('data-card')).toBe(`${id}:zh:r`);
@@ -299,7 +299,7 @@ test('Cards: D69 "beiou" and "xian" typed as one string are judged Correct and n
   const cases = [['w11289', 'beiou'], ['w00916', 'pingan'], ['w00819', 'keai']];
   for (const [id] of cases) expect(typedWithout(model.WORD_BY_ID.get(id).p)).toBe(cases.find((row) => row[0] === id)[1]);
   for (const [id, typed] of cases) {
-    const app = await openApp(browser, { storage: jsonStorage({ kb_target: 'zh', kb_fsrs_zh: { [`${id}:r`]: [due, 3, 5, 2, 3, 0, 0, last] }, kb_srs_meta: { v: 1, migratedFrom: 'kb_srs' }, kb_srs: {} }) });
+    const app = await openApp(browser, { storage: jsonStorage({ kb_sm2_version: 1, kb_target: 'zh', kb_fsrs_zh: { [`${id}:r`]: [due, 3, 2500, 2, 3, 0, 0, last] }, kb_srs_meta: { v: 1, migratedFrom: 'kb_srs' }, kb_srs: {} }) });
     const { page } = app;
     try {
       expect(await page.locator('#cardbox .stage').getAttribute('data-card')).toBe(`${id}:zh:r`);
