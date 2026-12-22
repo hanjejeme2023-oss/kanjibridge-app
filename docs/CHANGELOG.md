@@ -2,6 +2,11 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-23 — Claude Code — PR #9 gate fix: highlight spans and N14 (D91/D92)
+
+- Re-annotated all 10,367 Japanese highlight positions and corrected 798 entries under the written span rules; exceptions are now 55 (was 23).
+- Parity N14 now removes only the highlight mark and restores the original DOM exactly; new negative-control spec `tests/browser/parity-n14.spec.js`.
+
 ## 2026-12-22 — Claude Code — Japanese highlight and example-first new cards (D89–D92)
 
 - New cards: words without their own card example are introduced last (vi 142, zh 986). Order inside both groups, introduced cards and schedules are unchanged.

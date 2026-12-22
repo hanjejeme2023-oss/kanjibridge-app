@@ -1,5 +1,12 @@
 # HANDOFF
 
+## PR #9 gate fix — 2026-12-23 (Claude Code, builder; D91/D92 span rules)
+
+- **Spans:** every one of the 10,367 examples was annotated a second time without the existing span shown, and all 1,142 disagreements were decided one by one. Then all exceptions, all spans longer than 8 characters, all false-friend (`ff`) items and every gate-listed key were read again. 798 entries differ from the gated version: 10,312 spans, 55 reasons (merged 40, other 6, particle 5, classifier 3, affix 1, dropped 0; was 23). All gate proposals were followed (`w00135:vi:ff` 返, `w02183:zh:ff` 間).
+- **Limits:** the second pass was not fully blind (the gate document and format checks showed some existing spans). Where both passes agreed, `card` spans of 8 characters or fewer were not read a third time, and the third reading still found errors elsewhere, so some errors probably remain. CI does not check linguistic correctness.
+- **N14 (G2):** the old setup flattened the whole translation and restored by matching text. It now unwraps only `mark[data-ja]` and puts the same mark back around the same nodes. Negative controls: `tests/browser/parity-n14.spec.js` (2 of 3 failed on the old code).
+- **Next:** a fresh Codex session gates this branch again with a new random sample, then the owner checks the preview and merges.
+
 ## Japanese highlight and example-first new cards — 2026-12-22 (Claude Code, builder; D89–D92)
 
 - **D89:** `newCardOrder(lang)` (`src/app/srs/context.js`) moves words without a `:card` example behind all other new words; `queue.js` uses it. Vietnamese 142 and Chinese 986 deck words move. `fullOrder` (deck sizes, Sound pairs) is unchanged.
