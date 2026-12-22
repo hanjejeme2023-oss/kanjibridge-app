@@ -2,6 +2,25 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-22 — Codex — Stage 4 gate fixes
+
+- Apply synced settings before daily rows and select the study day from validated persisted deck options. Restore cached daily rows after a settings-only pull so counts and base survive a dayStart change in either direction (D77/D80).
+- Resume the completed last owner's baseline after sign-out and same-user sign-in. Union signed-out reviews with other-device reviews; keep first-use and different-user selection guards (D76/D77).
+- Give parity a separate signed-out build with empty connection values, independent of local auth environment; comparisons and tolerances stay unchanged. Update the completed dev RLS and PR base status in the owner guide.
+- New regressions failed before the fixes: 13 unit cases and 2 browser cases. Validation and re-gate instructions are in HANDOFF. The independent FAIL gate remains unchanged for a fresh-session re-gate #2.
+
+## 2026-12-22 — Codex — Stage 4 merges main / D87
+
+- Merged the completed Stage 3.3 main branch without rebasing. Preserved D87 archive-and-restart, verified raw rollback and the R1 corrupt/partial-store fix.
+- Kept shared pure SM-2 replay and sync notifications. Removed the obsolete live legacy-copy inventory entry; the raw FSRS archive and its completion marker stay device-only.
+- Added archive exclusion and shared replay regression checks. Updated the Stage 4 fixtures to explicitly identify live SM-2 data.
+
+## 2026-12-21 — Codex — Stage 4
+
+- Added optional Google sign-in, invite-only sync, account status/menu and first-use record selection in Japanese (D72–D78). Signed-out study stays local.
+- Added the storage inventory, migration/RLS files and an owner-run dev RLS test. No database or service settings were changed.
+- Added a durable outbox, offline retries, undo tombstones, inclusive cursors, daily counter merging and shared deterministic SM-2 replay (D77, D79–D86).
+- Verified the fake backend in two browser contexts and the responsive screens. Added the remaining owner setup steps. Real dev RLS, OAuth and owner production acceptance remain pending.
 ## 2026-12-21 — Codex — Stage 3.3 re-gate R1
 
 - Detect unversioned FSRS-era study values by key existence, including corrupt JSON, empty cards and practice-only progress. Archive exact raw strings and verify before resetting or setting completion flags (D87).

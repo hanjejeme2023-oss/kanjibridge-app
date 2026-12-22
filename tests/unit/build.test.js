@@ -4,6 +4,15 @@ import path from 'node:path';
 import { readLocales } from '../../vite/i18n-html.js';
 import { describe, expect, it } from 'vitest';
 
+// The SDK validates the secret-key *prefix* as a literal. Any nonempty key still fails the scan.
+const secretText = text => text.replace(/startsWith\((["'`])sb_secret_\1\)/g, 'startsWith(prefix)');
+const secrets = /service_role|sb_secret_|-----BEGIN/;
+
+it('secret scan permits only the SDK prefix comparison, and still rejects a nonempty key', () => {
+  expect(secretText('key.startsWith(`sb_secret_`)')).not.toMatch(secrets);
+  expect(secretText('const key="sb_secret_example"')).toMatch(secrets);
+});
+
 const hash = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 
 function buildFiles(directory = 'dist') {
@@ -55,6 +64,8 @@ describe('production build', () => {
     const buffers = files.map(file => readFileSync(file));
     const script = Buffer.concat(buffers);
     const source = script.toString('utf8');
+    expect(source).not.toContain('__KB_SYNC_TEST__');
+    expect(source).not.toContain('__KB_BACKEND_CALL__');
     for (const messages of Object.values(readLocales())) {
       expect(source).toContain(messages['meta.native_name']);
     }
@@ -66,7 +77,7 @@ describe('production build', () => {
     expect(hash('dist/app/data.js')).toBe('3eb99e245782a1aae7e76144bd656be9648c7b075441b70f2e1a6f7f0eb84af9');
     expect(readdirSync('dist/app/licenses', { withFileTypes: true }).filter((entry) => entry.isFile())).toHaveLength(11);
     for (const file of buildFiles()) {
-      expect(readFileSync(file, 'utf8'), `${file}: secret scan`).not.toMatch(/service_role|sb_secret_|-----BEGIN/);
+      expect(secretText(readFileSync(file, 'utf8')), `${file}: secret scan`).not.toMatch(secrets);
     }
   });
 });

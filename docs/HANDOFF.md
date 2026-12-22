@@ -1,7 +1,64 @@
 # HANDOFF
 
+## Where we are (2026-12-22)
+
+### Stage 4：gate 指摘の修正（Codex、builder）
+
+対象の独立 gate は `c955df6` の `docs/STAGE4_GATE.md` です。この FAIL 記録は変更せず、今回の修正を新しいセッションの再 gate #2 に渡します。
+
+- **G4-F1：** `createLocal` は設定を先に保存し、その端末の有効な deck 設定から学習日を計算します。UI が持つ古い開始時刻を daily の選別に使いません。初回ダウンロード、両方向の明示置換、通常 pull、書き込み途中の再適用で共通の順序です。設定だけの変更でも、cursor より前にある当日の cached row を再び反映します。日ごとの ID と base を保ちます。
+- **G4-F2：** ログアウト中も完了した baseline と最後の所有者を保持します。owner 自体は null のままです。同じ利用者だけが baseline を再開し、ログアウト中の復習を scan して、他の端末のログと D77 の union にします。前の版で initialized が消えた端末も、成功した lastSync から再開できます。別利用者には引き続き選択が必要です。
+- **G4-F3：** `npm run build:parity-test` と専用ポート 4413 を追加しました。子プロセスの接続値を空に固定し、通常 build と fake backend の build とは分けます。parity の変更は接続先だけで、比較・許容値・checkpoint は変更していません。
+- **G4-N1：** `STAGE4_OWNER_SETUP.md` は、dev の migration / prepare SQL / RLS 44 成功（2026-12-22）と、PR #7 の base がすでに main である状態へ更新しました。今回、RLS の再実行や外部サービスの操作はしていません。テスト利用者 A/B と KB_RLS_ 行の片付けはオーナーの作業です。
+- **修正前の失敗：** 実装が c955df6 のままの状態で、新しい単体 13 件がすべて失敗しました。G4-F1 は daily がない / 前の日のまま、G4-F2 は synced の期待に対して choice でした。新しい browser 2 件も失敗し、F1 は `base=0` と ID 1 件（期待 base=2 / ID 2 件）、F2 は choice でした。F3 を直す前にも、dev 設定ありの P1-08 の「識 / 讀」の不一致を再現しました。
+- **回帰の範囲：** F1 は 4→12 と 12→4、auto download、local/server の置換、通常 pull、cached day の 9 単体ケースです。F2 は同じ利用者の再ログイン、ログアウト中の学習と別端末の学習の union、再読み込み、auth のログアウト通知、旧 metadata の 4 ケースです。ブラウザーでも両 blocker と A→B のガードを確認します。
+- **カード表示の既存仕様：** bare daily にある導入済み・未回答の 2 枚は §5.1 により回答を続けられます。queue の仕様は変えていません。browser は gate と同じ日時・開始時刻・ID / base / 上限を確認し、既存 2 枚だけを回答できて、3 枚目を導入せず終了することを検査します。その後、両方向の開始時刻変更でも新規カードを増やしません。
+- **ローカル検証：** 単体 443 成功（34 ファイル）、build 成功、build 検査 6 成功。sync / parity / sm2 / upgrade の browser は 44 成功、スキップ 0（4.4 分、parity 23/23）。接続値を空にした別条件の parity も 23/23 成功（3.9 分）です。最終サーバー設定でも、同じ parity helper を使う既存 gate 7 件と新しい回帰 2 件が成功しました（追加 7 種類、browser 合計 51 種類成功）。公開ファイル guard 2 件も成功しました。ポート 4410–4413、1 worker。起動したサーバーとブラウザーは終了しました。全 npm test は実行していません。
+- **確認コマンド：** 通常条件は `KB_PREVIEW_PORT=4410 KB_BASELINE_PORT=4411 KB_SYNC_TEST_PORT=4412 KB_PARITY_PORT=4413 npx playwright test tests/browser/sync.spec.js tests/browser/parity.spec.js tests/browser/sm2.spec.js tests/browser/upgrade.spec.js`。別条件は接続の環境変数を空にし、同じポートで `npx playwright test tests/browser/parity.spec.js`。`.env.local` の値や内容は表示・変更していません。
+- **実装上の選択：** 学習日の明示引数、設定→daily の順序、既存 baseline の再利用、接続なしの専用 parity build。新しい製品判断や UI 文言はありません。D84 の seed と D87 の raw archive / 起動停止は変更していません。
+- **CI：** この修正を push した後、`gh pr checks 7` で修正 head の完了を待ち、終了報告に実結果を記録します。PR #7 は draft / base main のままです。
+
+### Stage 4：main の D87 を merge（Codex）
+
+オーナーの新しい指示により、Stage 3.3 のマージ済み `origin/main` (`6ecd957`) を `stage4` に通常の merge で取り込みました。rebase・履歴の書き換えは行っていません。以下の 2026-12-21 の記録は当時の履歴です。
+
+- D87 の raw 退避・検証・失敗時の復元と起動停止を、そのまま採用しました。旧 FSRS の変換と active legacyFsrs はありません。
+- 共通の純粋な SM-2 再生を保ち、main の `replaySm2` と同期の `replayCard` は同じ処理を使います。同期での同時刻は UUID 順です。
+- `kb_archive_fsrs` と `kb_fsrs_archive_version` は端末専用です。Appendix A を更新し、同期が読まない・送らない・置換でも消さないことを確認しました。
+- 競合した 7 ファイルは、D87 と Stage 4 の機能を両方残して解決しました。文書・履歴も両側を保ちました。
+- ローカル検証：単体 430 成功、build 成功、build チェック 6 成功。sync / parity / SM-2 設定 / cards / D87 起動の browser は 71 成功、既存 D71 の 6 スキップ（5.0分）。ポート 4410/4411/4412、1 worker。全 npm test は実行していません。
+- 禁止された絶対ホームパスは追跡ファイルから見つかりません。公開ファイル検査も成功しました。
+- PR #7 は push 後に base を main へ変更し、draft のまま CI を確認します。実 RLS と実機確認は引き続きオーナーの作業です。
+
+
 ## Where we are (2026-12-21)
 
+### Stage 4：実装済み、gate 待ち（Codex、stacked assignment）
+
+**終了時の確認：** PR #7 は draft、base `stage3-3`。実装コミット `e8612e6` の CI は成功（16分17秒）：単体 375、build 6、browser 143 成功 / D71 の 67 スキップ。Cloudflare Pages も成功しました。
+並行中の Stage 3.3 gate の追加更新により、PR は `CONFLICTING` / `DIRTY` です。最終確認時の GitHub base は `00b9d83`、共有ローカルの追跡 ref には `e1b517a` も見えています。
+オーナーの指示どおり、今回は rebase していません。次の rebase 指示を待ちます。CI の成功は更新前の base に対する実装の結果であり、更新後の base に取り込めた証拠ではありません。
+CI: https://github.com/hanjejeme2023-oss/kanjibridge-app/actions/runs/50773991906
+PR: https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/7
+
+オーナーの今回の指示で、`origin/stage3-3` の `a689074` から `stage4` を作りました。
+Stage 3.3 の gate と並行するため、専用 worktree だけで作業しました。自分では rebase していません。
+PR は draft、base は `stage3-3` です。#6 が終わるまでマージしません。
+
+- Appendix A：全保存キー、SM-2、月ごとのログ、D80 設定、旧 FSRS の控え、戻す履歴を分類しました。
+- SQL：`supabase/migrations/202612210001_stage4_sync.sql`。4 テーブル、RLS、サーバー時刻、ログの変更制限です。まだ DB に適用していません。
+- 同期：端末へ先に保存し、確認が来るまで送信待ちを残します。競合は共通 SM-2 再生で作り直します。取り消しは tombstone です。ログの番号は端末ごとに変換します。
+- 初回選択・別利用者・招待外・ログアウト、Google redirect と元のタブへの復帰を追加しました。日本語だけです。CSS ファイルは追加していません。
+- `src/srs/replay.js` は Stage 3.3 移行と同期で共通です。カードの wire value は `{ state, logs }`（SM-2 配列と元ログ UUID）。同時送信の古いスナップショットを検出します。
+- 端末専用 `kb_sync_state` は outbox、カーソル、所有者、ログ対応表、置きかえ途中と受信の書き込み途中の記録を持ちます。容量不足ではエラーにし、ローカルの記録を残します。容量整理は「戻す」と区別します。
+- fake backend は `--mode sync-test` の別ビルドだけです。本番ビルドにはテスト用の入口がありません。`KB_SYNC_TEST_PORT` で専用テストサーバーのポートを変えられます。
+- ローカル：対象の単体・build テスト 340 件を実施。既存 browser は 59 成功 / D71 の 16 スキップ、parity は 23 成功、新しい同期・画面は 13 成功。全 `npm test` は実行していません。ポートは 4410/4411/4412。起動したサーバーとブラウザーはテスト終了時に停止しました。
+- CI は PR で確認します。dev の接続情報がないため、実 RLS は未実行です。本物の Google ログインと Mac/iPhone の本番確認もオーナーの作業です。手順と正確な SQL：`docs/STAGE4_OWNER_SETUP.md`。
+- gate の重点：同じカードのオフライン競合、同期済み復習の戻す操作、日ごとの上限、再読み込み後の再送、他の利用者への切り替え、初回の置きかえ、RLS の実出力。画面の文言はオーナーが Preview で確認します。
+
+### Stage 3.3 status before the stacked assignment
+
+Stage 3.2 merged in PR #5 (`f1a1304`). Stage 3.3 is on `stage3-3` in [PR #6](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/6). Read D79–D86 and `STAGE3_3_SPEC.md` before the gate. D71 still freezes English and Korean. Stage 4 waits for the owner merge.
 Stage 3.2 merged in PR #5 (`f1a1304`). Stage 3.3 is on `stage3-3` in [PR #6](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/6). Read D79–D87 and `STAGE3_3_SPEC.md` before the gate. D71 still freezes English and Korean. Stage 4 is being built in a separate checkout stacked on stage3-3; it must be rebased on the fixed branch after the fresh gate.
 
 ### Stage 3.3 re-gate R1 fix (Codex, 2026-12-21)
@@ -537,4 +594,5 @@ Still open from Stage 3 (no record here that they are done):
 5. **Claude:** Stage 3 §14 item 13 (production equals a local build of the merge commit `95c640f`; CI and "Cloudflare Pages" green).
 6. **Owner, later:** decide about the user-folder path in older commits (G3-F10).
 
-Next: fresh-session re-gate #2 — independently verify Stage 3.3 R1; then rebase Stage 4 on the fixed stage3-3
+
+Next: fresh-session re-gate #2 — independently verify the Stage 4 gate fixes on stage4; keep PR #7 draft until the owner accepts the re-gate. Dev RLS evidence is already recorded; test-user cleanup and prod acceptance remain owner tasks.

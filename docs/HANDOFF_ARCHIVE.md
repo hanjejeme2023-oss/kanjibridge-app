@@ -739,6 +739,15 @@ Stage 3.1 merged in PR #4 (`84ac685`). Stage 3.2 on `stage3-2` is ready for owne
 
 Next: owner checks the stage3-2 preview and merges; then Codex starts Stage 4 per docs/STAGE4_SPEC.md (branch stage4 from main).
 
+
+## 2026-12-21 — Codex — taken from a689074 (Stage 4 stacked assignment)
+
+Next: Claude Code runs the Stage 3.3 gate; then owner checks the preview and merges; then Codex starts Stage 4 per docs/STAGE4_SPEC.md v2
+
+
+## 2026-12-21 — Codex — taken from e8612e6 (upstream gate updates)
+
+Next: Claude Code — Stage 4 gate on stage4; owner prepares dev migration and RLS evidence; keep the PR draft and stacked on stage3-3 until #6 merges.
 ## 2026-12-21 — Codex — final next-step line from 00b9d83
 
 Next: Claude Code runs the Stage 3.3 gate; then owner checks the preview and merges; then Codex starts Stage 4 per docs/STAGE4_SPEC.md v2
@@ -746,3 +755,9 @@ Next: Claude Code runs the Stage 3.3 gate; then owner checks the preview and mer
 ### Opening status paragraph from 00b9d83 (verbatim)
 
 Stage 3.2 merged in PR #5 (`f1a1304`). Stage 3.3 is on `stage3-3` in [PR #6](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/6). Read D79–D86 and `STAGE3_3_SPEC.md` before the gate. D71 still freezes English and Korean. Stage 4 waits for the owner merge.
+
+
+## 2026-12-22 — Codex — Next lines before merging main into stage4 (0a4423e / 6ecd957)
+
+Next: Owner — request Stage 4 rebase when the Stage 3.3 gate fixes are ready; Codex rebases only after that instruction, then Claude Code runs the Stage 4 gate with the owner's dev RLS evidence.
+Next: fresh-session re-gate #2 — independently verify Stage 3.3 R1; then rebase Stage 4 on the fixed stage3-3

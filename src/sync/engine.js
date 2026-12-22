@@ -1,0 +1,404 @@
+// Local-first state machine. All network I/O goes through the injected backend.
+import { equal, itemKey, firstAction, mergeLog, mergeDaily, logHeads, rebuildCardResult, cursorAfter } from './merge.js';
+import { newCard } from '../srs/sm2.js';
+import { toArray } from '../app/srs/store.js';
+import { nextDayStart } from '../app/srs/day.js';
+import { syncedKey, logKey, fingerprint } from './local.js';
+
+export const STATE_KEY = 'kb_sync_state';
+const clone = v => structuredClone(v);
+const fresh = () => ({ v: 1, owner: null, previousOwner: null, initialized: false,
+  cursors: { items: null, logs: null }, items: {}, logs: {}, outbox: {}, seq: 0, lastSync: null, replacement: null, pendingApply: false, observed: {} });
+const logSlot = id => `l:${id}`;
+const itemSlot = row => `i:${itemKey(row)}`;
+const summary = (items, logs) => ({ cards: items.filter(r => r.kind === 'card' && !r.deleted).length,
+  lastReview: logs.filter(r => !r.deleted && r.payload[2] > 0).map(r => r.reviewed_at).sort().at(-1) ?? null });
+export function hasData(items, logs) {
+  // Showing the initial card automatically introduces its ID. That alone is not a first-sign-in conflict.
+  return logs.some(r => !r.deleted) || items.some(r => !r.deleted && (r.kind === 'daily'
+    ? ['zh','vi'].some(l => r.value?.[l]?.skipped?.length || r.value?.[l]?.extra) ||
+      r.value?.ff?.batches || r.value?.ff?.items?.length || r.value?.ff?.new?.length
+    : true));
+}
+
+export function createEngine({ backend, local, options = () => ({}), listening = () => true,
+  uuid = () => crypto.randomUUID(), now = Date.now, online = () => true,
+  onData = () => {}, timers = globalThis }) {
+  const storage = local.storage;
+  let state = storage.get(STATE_KEY, null);
+  const record = value => !!value && typeof value === 'object' && !Array.isArray(value);
+  if (!record(state) || state.v !== 1 || !['items','logs','outbox','cursors'].every(k => record(state[k])) ||
+    !Number.isSafeInteger(state.seq) || state.seq < 0) state = fresh();
+  if (typeof state.lastSync !== 'string' || !Number.isFinite(Date.parse(state.lastSync))) state.lastSync = null;
+  if (!record(state.observed)) state.observed = Object.fromEntries(Object.values(state.items).filter(r => !r.deleted)
+    .map(r => [itemKey(r), { source:local.sourceKey(r), value:JSON.stringify(r.value) }]));
+  const observeLocal = () => { state.observed = Object.fromEntries(local.items().map(r =>
+    [itemKey(r), {source:local.sourceKey(r),value:JSON.stringify(r.value)}])); };
+  let user = null, member = false, active = false, stopped = false, epoch = 0;
+  let pruneOff = null;
+  let running = null, connecting = null, retry = 0, timer = null, unsubscribe = null, authOff = null;
+  let status = { state: 'signed-out', user: null, pending: 0, lastSync: state.lastSync, choice: null, configured: !!backend };
+  const listeners = new Set();
+  const emit = patch => {
+    status = { ...status, ...patch, user, pending: Object.keys(state.outbox).length, lastSync: state.lastSync };
+    for (const fn of listeners) fn(status);
+    return status;
+  };
+  function save() {
+    if (!storage.silence(() => storage.set(STATE_KEY, state))) {
+      emit({ state: 'error' }); throw new Error('sync metadata storage unavailable');
+    }
+  }
+  const queueItem = row => { state.items[itemKey(row)] = row; state.outbox[itemSlot(row)] = { seq: ++state.seq, row: clone(row) }; };
+  const queueLog = row => { state.logs[row.log_id] = row; state.outbox[logSlot(row.log_id)] = { seq: ++state.seq, row: clone(row) }; };
+  const cancelTimer = () => { if (timer !== null) timers.clearTimeout(timer); timer = null; };
+  function schedule(ms = 2000) {
+    cancelTimer();
+    if (active && !stopped) timer = timers.setTimeout(() => { timer = null; void syncNow(); }, ms);
+  }
+  function capture(key, flags = {}) {
+    if (!active || stopped) return;
+    if (flags.reset) {
+      // Reset also invalidates retained server history that the local capacity guard had pruned.
+      for (const row of Object.values(state.logs)) if (!row.deleted) queueLog({ ...row, deleted:true });
+      for (const row of Object.values(state.items)) if (row.kind === 'card') queueItem({ ...row, heads:[] });
+      save();emit({state:online()?'pending':'offline'});schedule();return;
+    }
+    if (typeof key !== 'string') return;
+    if (syncedKey(key)) {
+      const current = local.readItems(key), seen = new Set(current.map(itemKey));
+      for (const row of current) {
+        const id = itemKey(row), before = state.items[id], value = JSON.stringify(row.value);
+        // Compare with the last physical local snapshot, not an incoming value awaiting a retry.
+        if (state.observed[id]?.value !== value && (!before || before.deleted || !equal(before.value,row.value)))
+          queueItem({ ...row, updated_at: before?.updated_at ?? null, heads: before?.heads ?? [] });
+        state.observed[id] = {source:key,value};
+      }
+      for (const [id, observed] of Object.entries(state.observed)) if (observed.source === key && !seen.has(id)) {
+        const row = state.items[id];
+        if (row && !row.deleted && row.kind !== 'daily') queueItem({ ...row, deleted:true });
+        delete state.observed[id];
+      }
+    } else if (key && logKey(key)) {
+      const current = local.readLogs(key), byFingerprint = new Map(Object.values(state.logs)
+        .filter(r => r.local?.key === key).map(r => [fingerprint(r.card_key, r.local.row), r]));
+      const seen = new Set(), touched = new Set();
+      for (const row of current) {
+        const fp = fingerprint(row.card_key, row.payload), before = byFingerprint.get(fp);
+        if (before) { before.pendingLocal = false; seen.add(before.log_id); continue; }
+        const next = { ...clone(row), log_id: uuid(), updated_at: null };
+        queueLog(next); seen.add(next.log_id); touched.add(next.card_key);
+      }
+      for (const row of Object.values(state.logs)) if (!row.deleted && !row.pendingLocal && row.local?.key === key && !seen.has(row.log_id)) {
+        if (flags.prune) { row.pruned = true; row.local = null; }
+        else { queueLog({ ...row, deleted: true }); touched.add(row.card_key); }
+      }
+      // A local grade/undo writes the card first, the log second; bind that snapshot to its log set.
+      for (const row of Object.values(state.items)) if (row.kind === 'card' && touched.has(row.item_id) && state.outbox[itemSlot(row)])
+        queueItem({ ...row, heads: logHeads(state.logs, row.item_id) });
+    } else return;
+    save();
+    if (Object.keys(state.outbox).length) {
+      emit({ state: online() ? 'pending' : 'offline' }); schedule();
+    }
+  }
+  function scan() {
+    for (const key of storage.keys().filter(k => syncedKey(k) || logKey(k))) capture(key);
+    // Recover deletions made between the local write and metadata persistence, including a tab crash.
+    for (const key of new Set(Object.values(state.items).map(row=>local.sourceKey(row))))
+      if (!storage.keys().includes(key)) capture(key);
+    for (const key of new Set(Object.values(state.logs).filter(r => r.local).map(r => r.local.key)))
+      if (!storage.keys().includes(key)) capture(key);
+  }
+  const guard = version => { if (version !== epoch || stopped || !user) throw new Error('session changed'); };
+  async function fetchRows(all = false) {
+    const version = epoch;
+    const [items, logs] = await Promise.all([
+      backend.pullItems(user.id, all ? null : state.cursors.items),
+      backend.pullLogs(user.id, all ? null : state.cursors.logs),
+    ]);
+    guard(version); return { items, logs };
+  }
+  function applyLocal(items,logs) {
+    try { local.apply(items,logs); }
+    catch (error) {
+      // Keep cached views consistent with any physical writes that did succeed.
+      observeLocal(); onData(); throw error;
+    }
+    observeLocal();
+  }
+  function completeApply() {
+    const pending = state.pendingApply; state.pendingApply = false;
+    try { save(); } catch (error) { state.pendingApply = pending; throw error; }
+  }
+  function repairLocal() {
+    if (!state.pendingApply) return;
+    save();
+    // Map UUIDs before item writes, so a partial retry cannot re-import a foreign log as a new local review.
+    applyLocal([],state.logs);
+    applyLocal(Object.values(state.items),null);
+    completeApply(); onData();
+  }
+  function ingest(remote, { replace = false } = {}) {
+    const apply = new Map(), changedLogs = new Set(), conflicted = new Set();
+    for (const incoming of remote.logs) {
+      const old = state.logs[incoming.log_id], next = mergeLog(old, incoming);
+      if (!old || old.deleted !== next.deleted) changedLogs.add(next.card_key);
+      state.logs[next.log_id] = next;
+      const pending = state.outbox[logSlot(next.log_id)];
+      if (pending && next.deleted && !pending.row.deleted) queueLog(next);
+    }
+    for (const incoming of remote.items) {
+      const id = itemKey(incoming), old = state.items[id], pending = state.outbox[itemSlot(incoming)];
+      if (pending && !replace) {
+        if (incoming.kind === 'card' && incoming.updated_at !== old?.updated_at && !equal(incoming.value, old?.value)) conflicted.add(incoming.item_id);
+        if (incoming.kind === 'daily' && !incoming.deleted && !old.deleted) {
+          const value = mergeDaily(incoming.value, old.value);
+          if (!equal(value, old.value)) {
+            const row = { ...old, value }; queueItem(row); apply.set(id, row);
+          }
+        }
+        continue; // An unsent edit gets its server timestamp when it is accepted.
+      }
+      if (old?.updated_at && incoming.updated_at < old.updated_at) continue;
+      state.items[id] = clone(incoming);
+      if (!old || old.deleted !== incoming.deleted || !equal(old.value, incoming.value)) apply.set(id, incoming);
+    }
+    // Apply incoming deck options before replaying a conflict with the current options.
+    const settings = [...apply.values()].filter(r => r.kind === 'setting');
+    if (settings.length) { state.pendingApply = true; save();
+      applyLocal(settings,null);
+    }
+    if (!replace) for (const row of Object.values(state.items)) if (row.kind === 'card' &&
+      (conflicted.has(row.item_id) || !equal(row.heads ?? [], logHeads(state.logs, row.item_id)))) {
+      const { value, birthAt } = rebuildCardResult(row.item_id, state.logs, options(), !!row.value?.[8], listening(row.item_id.split(':')[1]));
+      const next = { ...row, value: value ?? row.value, deleted: value === null, heads: logHeads(state.logs, row.item_id) };
+      queueItem(next); apply.set(itemKey(next), next);
+      // A merged history can cross D83's birth threshold even if neither offline branch did.
+      const listenKey = row.item_id.slice(0,-1)+'l';
+      if (row.item_id.endsWith(':r') && !row.value?.[8] && value?.[8] && birthAt !== null &&
+        (!state.items[itemKey({kind:'card',item_id:listenKey})] || state.items[itemKey({kind:'card',item_id:listenKey})].deleted)) {
+        const born = { kind:'card', item_id:listenKey, value:toArray(newCard(nextDayStart(birthAt,options().dayStart))),
+          heads:logHeads(state.logs,listenKey), deleted:false, updated_at:null };
+        queueItem(born); apply.set(itemKey(born),born);
+      }
+    }
+    // Daily maxima also apply when a remote-only row replaces a previously synced daily snapshot.
+    for (const incoming of remote.items.filter(r => r.kind === 'daily' && !r.deleted)) {
+      const localRow = local.readItems('kb_srs_day').find(r => r.item_id === incoming.item_id);
+      const current = state.items[itemKey(incoming)];
+      if (localRow && !current.deleted) {
+        const value = mergeDaily(localRow.value, current.value);
+        if (!equal(value, current.value)) { const next = { ...current, value }; queueItem(next); apply.set(itemKey(next), next); }
+      }
+    }
+    // A settings-only change can make an already-cached day current. Its row
+    // may be behind the cursor, so materialize it using the new stored settings.
+    const today = state.items[itemKey({ kind:'daily', item_id:local.studyDay() })];
+    if (today && !today.deleted) {
+      const current = local.readItems('kb_srs_day').find(r => r.item_id === today.item_id);
+      const value = current ? mergeDaily(current.value, today.value) : today.value;
+      let next = today;
+      if (!equal(value, today.value)) { next = { ...today, value }; queueItem(next); }
+      if (!current || !equal(current.value, value)) apply.set(itemKey(next), next);
+    }
+    const changed = apply.size || changedLogs.size;
+    if (changed) {
+      state.pendingApply = true; save();
+      applyLocal([...apply.values()], changedLogs.size ? state.logs : null);
+    }
+    state.cursors.items = cursorAfter(state.cursors.items, remote.items);
+    state.cursors.logs = cursorAfter(state.cursors.logs, remote.logs);
+    completeApply();
+    if (changed) onData();
+  }
+  async function push(type, urgent = false) {
+    const version = epoch, prefix = type === 'logs' ? 'l:' : 'i:';
+    let batch = Object.entries(state.outbox).filter(([key]) => key.startsWith(prefix)).slice(0, 500);
+    if (urgent) {
+      let bytes = 0; batch = batch.filter(([,entry],index) => { bytes += new TextEncoder().encode(JSON.stringify(entry.row)).length; return index === 0 || bytes < 32000; });
+    }
+    if (!batch.length) return false;
+    const sent = batch.map(([, entry]) => clone(entry.row));
+    const accepted = type === 'logs' ? await backend.pushLogs(user.id, sent) : await backend.pushItems(user.id, sent);
+    guard(version);
+    // Only acknowledge the precise revision that was sent. New local edits remain queued.
+    for (const [key, entry] of batch) {
+      const ack = accepted.find(r => type === 'logs' ? r.log_id === entry.row.log_id : itemKey(r) === itemKey(entry.row));
+      if (!ack || (type === 'logs' && entry.row.deleted && !ack.deleted)) throw new Error('incomplete server acknowledgement');
+      if (state.outbox[key]?.seq === entry.seq) {
+        delete state.outbox[key];
+        if (type === 'logs') state.logs[ack.log_id] = { ...state.logs[ack.log_id], ...ack };
+        else state.items[itemKey(ack)] = { ...state.items[itemKey(ack)], ...ack };
+      }
+    }
+    save(); return true;
+  }
+  async function run(urgent = false) {
+    const version = epoch;
+    if (!online()) { emit({ state: Object.keys(state.outbox).length ? 'offline' : 'synced' }); schedule(5000); return; }
+    emit({ state: 'syncing' });
+    try {
+      const allowed = urgent ? member : await backend.member(user.id); guard(version);
+      if (!allowed) { active = false; member = false; emit({ state: 'not-member' }); return; }
+      repairLocal();
+      if (state.replacement?.direction === 'server') {
+        local.replace(Object.values(state.items), state.logs);
+        state.replacement = null; state.initialized = true; observeLocal(); save(); onData();
+      }
+      // Pull before pushing; then logs before cards; pull again to detect concurrent/offline histories.
+      if (!urgent && !state.replacement) ingest(await fetchRows());
+      while (await push('logs', urgent)) { /* <=500 rows per request */ }
+      if (!urgent && !state.replacement) ingest(await fetchRows());
+      while (await push('items', urgent)) { /* <=500 rows per request */ }
+      if (state.replacement) { state.replacement = null; state.initialized = true; save(); }
+      ingest(await fetchRows());
+      state.lastSync = new Date(now()).toISOString(); save(); retry = 0;
+      emit({ state: Object.keys(state.outbox).length ? 'pending' : 'synced', choice: null });
+      if (Object.keys(state.outbox).length) schedule();
+    } catch {
+      if (version !== epoch || stopped) return;
+      emit({ state: online() ? 'error' : 'offline' });
+      schedule(Math.min(300000, 2000 * 2 ** Math.min(retry++, 8)));
+    }
+  }
+  function syncNow(urgent = false) {
+    cancelTimer();
+    if (!active || !user || !member || stopped) return Promise.resolve(status);
+    if (running) return running;
+    running = run(urgent).finally(() => { running = null; });
+    return running;
+  }
+  async function prepareChoice() {
+    const remote = await fetchRows(true);
+    const items = local.items(), logs = local.logs();
+    const action = firstAction({ local: hasData(items, logs), remote: hasData(remote.items, remote.logs),
+      switched: !!(state.owner || state.previousOwner) && (state.owner || state.previousOwner) !== user.id });
+    if (action === 'choose') emit({ state: 'choice', choice: {
+      local: summary(items, logs), server: summary(remote.items, remote.logs) } });
+    else await choose(action === 'empty' ? 'local' : action, { automatic: true });
+  }
+  async function choose(direction, { automatic = false } = {}) {
+    if (!user || !member || stopped || !['local', 'server'].includes(direction)) return;
+    if (running) await running;
+    active = false; const version = epoch;
+    try {
+      // Refresh both sides at the moment of the explicit choice; cancellation never writes remotely.
+      const remote = await fetchRows(true); guard(version);
+      if (automatic) {
+        const items = local.items(), logs = local.logs();
+        const action = firstAction({ local:hasData(items,logs), remote:hasData(remote.items,remote.logs),
+          switched:!!(state.owner || state.previousOwner) && (state.owner || state.previousOwner) !== user.id });
+        if (action === 'choose') {
+          emit({ state:'choice', choice:{ local:summary(items,logs), server:summary(remote.items,remote.logs) } });
+          return;
+        }
+        direction = action === 'empty' ? 'local' : action;
+      }
+      const uid = user.id, previousOwner = state.owner || state.previousOwner;
+      const items = direction === 'local' ? local.items() : remote.items;
+      const logs = direction === 'local' ? local.logs() : remote.logs;
+      state = fresh(); state.owner = uid; state.previousOwner = previousOwner;
+      if (direction === 'local') {
+        for (const row of remote.items) queueItem({ ...row, deleted: true });
+        for (const row of remote.logs) queueLog({ ...row, deleted: true });
+        for (const row of logs) queueLog({ ...clone(row), log_id: uuid(), updated_at: null });
+        for (const row of items) queueItem({ ...clone(row), updated_at: null,
+          ...(row.kind === 'card' ? { heads: logHeads(state.logs, row.item_id) } : {}) });
+      } else {
+        state.items = Object.fromEntries(items.map(r => [itemKey(r), clone(r)]));
+        state.logs = Object.fromEntries(logs.map(r => [r.log_id, clone(r)]));
+      }
+      if (direction === 'local') observeLocal();
+      state.replacement = { direction }; save();
+      if (direction === 'server') {
+        local.replace(Object.values(state.items), state.logs); state.replacement = null;
+        state.initialized = true; observeLocal(); save(); onData();
+      }
+      active = true; emit({ state: 'syncing', choice: null }); await syncNow();
+    } catch { if (version === epoch) emit({ state: 'error' }); }
+  }
+  async function connect(nextUser) {
+    if (stopped) return;
+    if (user?.id === nextUser?.id && (active || status.state === 'choice' || status.state === 'not-member')) {
+      user = nextUser; emit({}); return;
+    }
+    const version = ++epoch; cancelTimer(); active = false; member = false; user = nextUser;
+    if (!user) {
+      if (state.owner) { state.previousOwner = state.owner; state.owner = null; save(); }
+      emit({ state: 'signed-out', choice: null }); return;
+    }
+    emit({ state: 'syncing', choice: null });
+    try {
+      // Sign-out unowns the physical copy but retains its completed baseline.
+      // lastSync also recognizes pre-fix metadata that cleared initialized.
+      if (!state.owner && state.previousOwner === user.id &&
+        (state.initialized || state.replacement || state.lastSync)) {
+        state.owner = user.id;
+        if (!state.replacement) state.initialized = true;
+        save();
+      }
+      if (state.owner === user.id && (state.initialized || state.replacement)) {
+        // A cached membership permits durable local capture while offline; every online run rechecks RLS membership.
+        member = true; active = true;
+        if (!state.replacement) {
+          if (state.pendingApply) local.prepareLogs(state.logs);
+          scan(); repairLocal();
+        }
+        await syncNow(); return;
+      }
+      const allowed = await backend.member(user.id); guard(version); member = allowed;
+      if (!member) { emit({ state: 'not-member' }); return; }
+      await backend.ensureProfile(user.id); guard(version);
+      if (state.owner === user.id && (state.initialized || state.replacement)) {
+        active = true;
+        if (!state.replacement) scan();
+        await syncNow();
+      } else await prepareChoice();
+    } catch { if (version === epoch) emit({ state: online() ? 'error' : 'offline' }); }
+  }
+  async function start() {
+    pruneOff = local.protectPruning?.(key => {
+      if (!active) return true;
+      const affected = Object.values(state.logs).filter(r => r.local?.key === key);
+      const previous = affected.map(r => [r, r.local, r.pruned]);
+      for (const row of affected) { row.pruned = true; row.local = null; }
+      try { save(); return true; } catch {
+        for (const [row, old, pruned] of previous) { row.local = old; row.pruned = pruned; }
+        return false;
+      }
+    });
+    unsubscribe = local.subscribe((key, flags) => {
+      try { capture(key, flags); } catch { emit({ state: 'error' }); schedule(5000); }
+    });
+    if (!backend) return emit({ state: 'signed-out' });
+    authOff = backend.onAuth(next => {
+      // Supabase auth callbacks must not await another auth call while its lock is held.
+      timers.setTimeout(() => { connecting = connect(next); }, 0);
+    });
+    try { await connect(await backend.session()); } catch { emit({ state: 'error' }); }
+    return status;
+  }
+  return {
+    start, status: () => status,
+    subscribe(fn) { listeners.add(fn); fn(status); return () => listeners.delete(fn); },
+    async signIn() {
+      try { if (!backend) throw new Error('not configured'); await backend.signIn(); }
+      catch { emit({ state: 'error' }); }
+    },
+    async signOut() {
+      ++epoch; active = false; member = false; cancelTimer();
+      state.previousOwner = state.owner || state.previousOwner; state.owner = null;
+      save(); user = null; emit({ state: 'signed-out', choice: null });
+      try { await backend?.signOut(); } catch { emit({ state: 'error' }); }
+    },
+    syncNow: async ({ urgent = false } = {}) => {
+      if (connecting) await connecting;
+      if (user && !active && !status.choice && status.state !== 'not-member') await connect(user);
+      return syncNow(urgent);
+    },
+    choose,
+    cancelChoice() { emit({ state: 'choice' }); },
+    stop() { stopped = true; ++epoch; active = false; cancelTimer(); unsubscribe?.(); pruneOff?.(); authOff?.(); listeners.clear(); },
+  };
+}

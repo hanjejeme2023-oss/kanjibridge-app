@@ -24,6 +24,7 @@ function undoShortcut(e){
 
 function initKeyboard(){
 document.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]')||e.target.closest?.('#sync-controls, #sync-notice'))return;
   if(undoShortcut(e))return;
   if(e.target.tagName==='SELECT')return;
   if(e.target.tagName==='INPUT'&&e.target.type!=='checkbox')return;

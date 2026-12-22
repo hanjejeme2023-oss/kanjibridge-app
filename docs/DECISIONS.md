@@ -141,3 +141,28 @@ Also for the owner (wording, not proposals): the rows marked ★ in `docs/STAGE2
 | P17 | The review cap (200) and the "> 20 new" warning count per language. |
 | P18 | The minutes-estimate constants of `docs/STAGE3_SPEC.md` §6.8. |
 | P19 | The owner panel at `/app/#owner`, English only, not linked. |
+
+
+## Stage 4 builder implementation notes (2026-12-21, Codex; invisible)
+
+- Sync normalizes membership lists to one row per item; same-day introduced IDs use union and numeric counters use maxima (§4.2).
+- Card wire values wrap the SM-2 array with the UUIDs of its source logs; this detects a stale snapshot after concurrent pushes without changing the scheduler.
+- Migration and sync share `src/srs/replay.js`; server pulls use inclusive timestamp cursors and keyset pagination in pages of 500.
+- The durable local replacement journal and outbox are acknowledged by revision, so a newer local edit cannot be removed by an older network response.
+- Storage-guard pruning is distinguished from learner undo; pruning never emits a server tombstone.
+- D75 parity test method: hide only the Stage 4 account controls and dialogs, restore the pre-Stage-4 header inline layout, and exclude those new subtrees from v2 markup/style comparisons; dedicated tests check the live header at phone width.
+- The automatic introduction of the first ungraded card alone does not trigger D76; explicit settings and all learner progress still do.
+- Visibility/page-hide flushing begins with bounded pushes (before reads) and uses fetch keepalive for small hidden-page requests; unacknowledged revisions remain durable for the next load.
+- Server timestamps use `clock_timestamp()` so each write is stamped at execution; cursor boundaries remain inclusive for timestamp ties.
+- The build secret scan excludes only the SDK's exact `startsWith` comparison against a bare key prefix; a nonempty credential still fails the original scan.
+- Explicit Reset signals the sync engine to tombstone retained historical reviews too, including months pruned for device capacity; ordinary capacity pruning still never deletes server history.
+- Malformed device-only sync metadata and dates fall back safely so signed-out study keeps working; the RLS runner stores only the public dev project ref as its guard and reads the URL from `.env.local`.
+- Study keyboard shortcuts ignore active modal dialogs and account controls; Enter activates the focused account/dialog button and cannot grade a card behind it.
+- Automatic first-use choices recheck the decision table after the fresh server read; concurrent first sign-ins prompt instead of silently replacing newly arrived records.
+- Pulls persist an apply journal before local writes and advance cursors only after materialization; a separate observed-local baseline prevents retry failures from turning absent incoming rows into user deletions.
+
+- Stage 4 merge (2026-12-22, invisible): keep main's D87 verified archive transaction unchanged; replaySm2 and sync's UUID-event replay share one pure SM-2 core, with no archive or FSRS conversion access.
+
+- Stage 4 gate fixes (2026-12-22, invisible): apply settings first and derive the materialized study day from this device's validated stored deck options; reconsider cached daily rows after settings-only pulls, including rows behind the cursor.
+- Stage 4 gate fixes (2026-12-22, invisible): retain the completed baseline while signed out, resume it only for the last confirmed owner, and recognize older signed-out metadata by its successful lastSync; different users still require D76 selection.
+- Stage 4 parity verification (2026-12-22, invisible): use a dedicated Vite parity-test build with empty connection environment values on its own test port; keep all existing comparisons and pixel tolerances unchanged. Introduced-but-ungraded cards retain §5.1 behavior; the limit regression checks that no third fresh card is introduced and that finishing the two existing cards ends the queue.

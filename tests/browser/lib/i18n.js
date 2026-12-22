@@ -16,7 +16,7 @@ export const jsonStorage = values => Object.fromEntries(Object.entries(values).m
 
 // Same clock, random algorithm, speech stub and offline font routing as parity.
 // voicesAfter: the voices arrive that many ms after the load, with (default) or without the voiceschanged event.
-function init({ storage, storageUnavailable, failArchive, noVoices, voicesAfter, voicesEvent }) {
+export function init({ storage, storageUnavailable, failArchive, noVoices, voicesAfter, voicesEvent }) {
   let randomState = 20261124;
   window.__randomCalls = 0;
   Math.random = () => {

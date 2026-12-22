@@ -21,7 +21,7 @@ $('#reset').onclick=()=>{
   if(!state.armed){state.armed=true;$('#reset').textContent=t('footer.reset_confirm');setTimeout(()=>{state.armed=false;$('#reset').textContent=t('footer.reset')},3000);return}
   state.srs={};state.custom=[];state.rprog={};state.ruleResults={};state.gresults={};state.glyphOpened.clear();state.ffstats={};state.ffbatch=null;state.ffcur=null;state.ffprev=null;state.ffflipped=false;state.readIds.clear();state.doneToday=0;state.newToday={date:localDay(),ids:[]};
   S.set('kb_srs',{});S.set('kb_custom',[]);S.set('kb_newtoday',state.newToday);S.set('kb_rules',{});S.set('kb_glyph',{});S.set('kb_ruletest',{});S.set('kb_glyphquiz',{});S.set('kb_unknown',[]);S.set('kb_read',[]);S.set('kb_ffcard',{});
-  resetSrs(new Date());dropPairsRound();state.screen='cards';state.practice=null;state.guess='';
+  resetSrs(new Date());S.signal({ reset: true });dropPairsRound();state.screen='cards';state.practice=null;state.guess='';
   state.cur=null;state.flipped=false;state.armed=false;$('#reset').textContent=t('footer.reset');render();
 };
 }
