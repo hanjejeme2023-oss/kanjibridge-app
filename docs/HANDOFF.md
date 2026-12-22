@@ -8,7 +8,9 @@
 - **検証（ローカル、ポート 4401–4404、全 `npm test` は実行していません）：** 単体 512 / 40 ファイル、build、build 検査 6 成功。Chromium：parity・cards・undo・sm2・upgrade・odd-storage・i18n・nav-owner・backup・sync・stability 成功（D71 の既存 skip あり）。iPhone WebKit backup 13 成功。
 - **一度だけの失敗：** `sync-stability.spec.js:84` が1回失敗し、その後は単独1回・8回くり返し・backup/sync と一緒に2回くり返し、すべて成功しました。失敗の内容は残っていません。原因は未確認です。
 - **未確認：** 実機 iPhone Safari と Mac Chrome の保存画面、実際の Supabase（`test:rls`）、2接続同時の行ロック、20,000件の置きかえの実サーバーでの時間制限。
-- **次：** 別のセッションの Claude Code がゲートをやり直します。prod への SQL は、ゲート合格までは適用しないでください。
+- **CI は `2919d89` 以降で動いていません。** 作業中に PR #9 が `main`（`0ee8d40`）にマージされ、CHANGELOG・DECISIONS・HANDOFF の3つが衝突しています（コードは衝突なし）。衝突した PR では GitHub Actions が始まりません。「merge 禁止」の指示があるので、取りこんでいません。
+- **取りこんだ場合の確認（一時フォルダ、commit なし）：** 単体 523、build、build 検査 6 成功。backup・sync・stability・cards・parity・parity-n14・ja-highlight・i18n の Chromium 122 成功、41 は既存の skip。
+- **次：** オーナーの許可後に `origin/main` を `feat/backup` に取りこみ（通常の merge commit）、CI を確認してから、別のセッションの Claude Code がゲートをやり直します。prod への SQL は、ゲート合格までは適用しないでください。
 
 ### 公開の順番（すべてオーナーの作業。下の 2026-12-23 handover の順番は、これで置きかえます）
 
