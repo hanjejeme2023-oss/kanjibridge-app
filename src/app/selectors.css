@@ -1,0 +1,9 @@
+/* D112. Parity N17 (tests/browser/lib/parity.js) takes exactly these rules out; keep its selector list in step. */
+/* A selector that wraps: fixed corner radius and equal padding, so every item lies inside the grey area. */
+#v-read #psel{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:4px;padding:6px;border-radius:18px;width:100%}
+#v-read #psel button{padding:6px 4px;white-space:nowrap}
+.seg.glyph-filters{gap:4px;padding:6px;border-radius:18px}
+.seg.glyph-filters button{white-space:nowrap}
+header #mute{flex:none;white-space:nowrap}
+/* The room ミュート needs comes from the gaps, so the nav can still show a whole tab on a narrow desktop. */
+@media(min-width:761px) and (max-width:1023px){header .bar{gap:10px}}

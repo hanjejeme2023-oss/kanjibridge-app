@@ -404,7 +404,17 @@ export async function createParity(browser, options = {}) {
     // steps click and hover), so that its 62px never moves the clicked controls away from the pointer. Same effect as app v2.
     if (index === 1) {
       await context.addInitScript(() => {
+        // N17 (D112): the layout rules of src/app/selectors.css, and only those, are taken out of the new page, so that
+        // wrapped selectors and ミュート are compared as before. selectors.spec.js tests the new layout.
+        const N17 = ['#v-read #psel', '#v-read #psel button', '.seg.glyph-filters', '.seg.glyph-filters button', 'header #mute', 'header .bar'];
+        // A @media rule goes only when everything inside it is listed.
+        const listed = rule => N17.includes(rule.selectorText) || (!rule.selectorText && !!rule.cssRules?.length && [...rule.cssRules].every(listed));
+        window.__n17 = 0;
         const hide = () => {
+          for (const sheet of document.styleSheets) {
+            if (sheet.href && new URL(sheet.href).origin !== location.origin) continue;
+            for (let i = sheet.cssRules.length - 1; i >= 0; i--) if (listed(sheet.cssRules[i])) { sheet.deleteRule(i); window.__n17++; }
+          }
           const bar = document.querySelector('#pairsmode'); if (bar && bar.style.display !== 'none') bar.style.display = 'none';
           // D75: remove only Stage 4 controls and their two-row mobile header layout from v2 comparison.
           const sync=document.querySelector('#sync-controls');
@@ -446,6 +456,7 @@ export async function createParity(browser, options = {}) {
   await pages[1].goto(NEW_URL, { waitUntil: 'load' });
   await pages[1].waitForFunction(() => document.documentElement.lang === 'ja');
   await Promise.all(pages.map(quiet));
+  expect(await pages[1].evaluate(() => window.__n17), 'N17 removes exactly the six D112 rules').toBe(6);
 
   const api = {
     baseline: pages[0],
