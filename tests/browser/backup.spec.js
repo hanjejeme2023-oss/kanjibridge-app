@@ -21,6 +21,9 @@ async function pick(app,text) {
   await (await choosing).setFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(text)});
   await expect(app.page.locator('#backup-dialog')).toBeVisible();
 }
+async function resetByMenu(app) {
+  await app.page.locator('#sync-account').click();await app.page.locator('#reset').click();await app.page.locator('#reset-confirm').click();
+}
 async function confirm(app) {
   const download=app.page.waitForEvent('download');await app.page.locator('#backup-confirm').click();
   const file=await download,text=await readFile(await file.path(),'utf8');
@@ -35,7 +38,7 @@ test('signed-out download → reset → picker → full replace restores logs, s
   const before=await app.value('kb_fsrs_vi'),logs=await reviewRows(app),file=await exportFile(app),decoded=await readBackup(file);
   expect(decoded.kb_sm2_version).toBe('1');expect(decoded.kb_fsrs_archive_version).toBe('1');
   expect(file).not.toContain('kb_sync_state');expect(file).not.toContain('kb_srs_undo');expect(file).not.toContain('kb_debug_log');
-  await app.page.locator('#reset').click();await app.page.locator('#reset').click();await app.page.locator('#reset-confirm').click();
+  await resetByMenu(app);
   await expect(app.page.locator('#reset-dialog')).toHaveCount(0);
   expect(await reviewRows(app)).toHaveLength(0);
   await pick(app,file);await expect(app.page.locator('#backup-dialog')).toContainText('今の記録は、このファイルの記録で置きかわります。');
@@ -207,7 +210,7 @@ test('S4: 20,000 reviews, signed in: first upload, import and safety copy work w
   expect(await app.page.evaluate(()=>Object.entries(localStorage).reduce((n,[k,v])=>n+k.length+v.length,0))).toBeLessThan(4_000_000);
 });
 
-const resetButtons=async app=>{await app.page.locator('#reset').click();await app.page.locator('#reset').click();};
+const resetButtons=async app=>{await app.page.locator('#sync-account').click();await app.page.locator('#reset').click();};
 const active=app=>app.page.evaluate(()=>document.activeElement.id);
 for(const user of [null,'a'])test(`D104 ${user?'signed-in':'signed-out'} reset: says a copy is kept, Enter/Escape cancel, and the copy restores`,async({browser})=>{
   const server=fakeServer(),app=await open(browser,server,{user,width:375});
@@ -243,13 +246,10 @@ test('D105: the confirmation of a picked file and the first sign-in choice start
   await expect(app.page.locator('#sync-choice')).toBeHidden();expect(server.rows()).toEqual(before);
 });
 
-const resetByFooter=async app=>{
-  await app.page.locator('#reset').click();await app.page.locator('#reset').click();await app.page.locator('#reset-confirm').click();
-};
 test('H1: after A resets, B signed in on the same browser sees none of A’s copies; A sees them again',async({browser})=>{
   const server=fakeServer(),app=await open(browser,server);
   await grade(app.page,4);await app.sync();
-  await resetByFooter(app);await expect(app.page.locator('#reset-dialog')).toHaveCount(0);
+  await resetByMenu(app);await expect(app.page.locator('#reset-dialog')).toHaveCount(0);
   await openCopies(app);await expect(app.page.locator('.backup-copy')).toHaveCount(1);
   const as=async id=>{
     await app.page.evaluate(()=>window.__KB_SYNC_TEST__.signOut());
@@ -276,7 +276,7 @@ test('H2: a signed-in reset that stops halfway through its writes is finished by
     Storage.prototype.removeItem=function(key){if(dead)throw new Error('dead');remove.call(this,key);if(key==='kb_fsrs_vi')dead=true;};
     IDBObjectStore.prototype.put=function(...args){if(dead)throw new Error('dead');return put.apply(this,args);};
   });
-  await resetByFooter(app);
+  await resetByMenu(app);
   await expect(app.page.locator('#reset-dialog')).toContainText('リセットできませんでした');
   expect(await app.value('kb_import_journal')).not.toBeNull();
   expect(server.rows().logs.filter(r=>!r.deleted)).toHaveLength(1);
@@ -301,4 +301,25 @@ test('H3: a file too large to restore is refused with its own message; nothing c
   expect(await app.value('kb_read')).toEqual(['old']);expect(await app.value('kb_import_journal')).toBeNull();
   expect(Object.keys(await app.page.evaluate(()=>Object.fromEntries(Object.entries(localStorage)))).sort()).toEqual(Object.keys(before).sort());
   expect(server.rows().logs.filter(r=>!r.deleted)).toHaveLength(1);
+});
+
+for(const width of [375,390,768,1280])for(const user of [null,'a'])
+test(`D111 ${width}px ${user?'signed in':'signed out'}: Reset is in the account menu, not in the footer; one press opens the dialog on Cancel; keyboard works`,async({browser})=>{
+  const server=fakeServer(),app=await open(browser,server,{width,user});
+  await grade(app.page,4);if(user)await app.sync();
+  await expect(app.page.locator('footer button')).toHaveCount(1);await expect(app.page.locator('footer #about')).toBeVisible();
+  const account=app.page.locator('#sync-account'),reset=app.page.locator('#reset'),dialog=app.page.locator('#reset-dialog');
+  await account.focus();await app.page.keyboard.press('Enter');
+  await expect(reset).toBeVisible();await expect(app.page.locator('#reset-divider')).toBeVisible();
+  // Below the everyday items.
+  expect((await reset.boundingBox()).y).toBeGreaterThan((await app.page.locator('#backup-copies').boundingBox()).y);
+  const box=await reset.boundingBox();expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);
+  for(let i=0;i<10&&!await reset.evaluate(el=>el===document.activeElement);i++)await app.page.keyboard.press('Tab');
+  await expect(reset).toBeFocused();await app.page.keyboard.press('Enter');
+  await expect(app.page.locator('#reset-cancel')).toBeFocused();
+  await app.page.keyboard.press('Enter');await expect(dialog).toHaveCount(0);await expect(account).toBeFocused();
+  await account.click();await reset.click();await app.page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+  expect(await reviewRows(app)).toHaveLength(1);
+  await resetByMenu(app);await expect(dialog).toHaveCount(0);
+  expect(await reviewRows(app)).toHaveLength(0);
 });

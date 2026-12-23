@@ -23,7 +23,7 @@ export function dialog(id, title) {
   d.append(heading); document.body.append(d); return d;
 }
 
-export function initSyncUI(sync) {
+export function initSyncUI(sync, { onReset } = {}) {
   const bar=document.querySelector('header .bar'), nav=document.querySelector('#nav');
   const controls=element('div',{id:'sync-controls',style:'display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:2px;position:relative;flex-shrink:0;max-width:min(26vw,180px);margin-left:auto;'});
   const statusButton=element('button',{id:'sync-status',type:'button',class:'sub small',style:'border:0;padding:0;background:none;font-size:11px;max-width:180px;text-align:right;cursor:pointer;flex-basis:100%;'});
@@ -53,6 +53,10 @@ export function initSyncUI(sync) {
   const otherNote=element('p',{text:t('backup.recovery'),class:'small',style:'margin:0;',hidden:''});
   for(const node of [exportButton,importButton,otherNote,copiesButton])menu.insertBefore(node,menu.querySelector('#sync-logout'));
   menu.append(picker);
+  // D111: the destructive item is last, below a divider, in the error colour. One press opens the confirmation.
+  const resetButton=button(t('footer.reset'),'reset',()=>{hideMenu();account.focus();onReset?.();});
+  resetButton.style.cssText+='color:var(--wrong);border-color:var(--wrong);';
+  menu.append(element('hr',{id:'reset-divider',style:'width:100%;margin:0;border:0;border-top:1px solid var(--line);'}),resetButton);
   async function refreshNote() {
     try { otherNote.hidden=!(await sync.safety.list()).some(copy=>copy.reason==='other-device'); } catch { otherNote.hidden=true; }
   }

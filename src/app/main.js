@@ -10,7 +10,7 @@ import { initFF } from './views/ff.js';
 import { initRead } from './views/read.js';
 import { initGlyph } from './views/glyph.js';
 import { initKeyboard } from './keyboard.js';
-import { initAbout, initReset } from './footer.js';
+import { initAbout, requestReset } from './footer.js';
 import { state } from './state.js';
 import { initSyncUI } from './ui/sync.js';
 import { initSync } from '../sync/index.js';
@@ -58,8 +58,6 @@ async function start() {
   initGlyph();
   initKeyboard();
   initAbout();
-  let provideSync;
-  initReset(new Promise(resolve => { provideSync = resolve; }));
   render();
   initOwner();
   const url = new URL(location.href), view = url.searchParams.get('sync_view');
@@ -69,8 +67,7 @@ async function start() {
   const sync = await initSync({ vault, onData: refreshSyncedState, returnTo: () => {
     const target = new URL(location.href); target.searchParams.set('sync_view',state.view); return target.href;
   } });
-  initSyncUI(sync);
-  provideSync(sync);
+  initSyncUI(sync, { onReset: () => requestReset(sync) });
 }
 
 start();

@@ -11,7 +11,7 @@ const sandbox = { window: {} };
 vm.runInNewContext(fs.readFileSync('public/app/data.js', 'utf8'), sandbox);
 export const model = buildModel(sandbox.window.KB_DATA);
 export const views = ['cards', 'rules', 'ff', 'read', 'glyph'];
-export const states = ['cards-front', 'cards-back', 'rules-answered', 'rules-test', 'ff-open', 'ff-back', 'read-selected', 'glyph-answered', 'glyph-scrolled', 'about', 'reset-armed'];
+export const states = ['cards-front', 'cards-back', 'rules-answered', 'rules-test', 'ff-open', 'ff-back', 'read-selected', 'glyph-answered', 'glyph-scrolled', 'about'];
 export const jsonStorage = values => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, JSON.stringify(value)]));
 
 // Same clock, random algorithm, speech stub and offline font routing as parity.
@@ -123,8 +123,7 @@ export async function prepareState(page, state) {
     } else await page.evaluate(() => scrollTo(0, 3000));
   }
   if (state === 'about') await page.locator('#about').click();
-  if (state === 'reset-armed') await page.locator('#reset').click();
-  else await quiet(page);
+  await quiet(page);
 }
 
 export async function storageSnapshot(page) { return page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().filter(key => key !== 'kb_lang').map(key => [key, localStorage.getItem(key)]))); }

@@ -29,14 +29,9 @@ function redrawErased(){
   state.cur=null;state.flipped=false;render();
 }
 
-// The sync engine holds the records while the copy is made and verified (D104).
-function initReset(syncReady){
-state.armed=false;
-$('#reset').onclick=()=>{
-  if(!state.armed){state.armed=true;$('#reset').textContent=t('footer.reset_confirm');setTimeout(()=>{state.armed=false;$('#reset').textContent=t('footer.reset')},3000);return}
-  state.armed=false;$('#reset').textContent=t('footer.reset');
-  openResetDialog(async close=>(await syncReady).resetRecords(eraseRecords,()=>{close();redrawErased();}));
-};
+// From the account menu (D111). The sync engine holds the records while the copy is made and verified (D104).
+function requestReset(sync){
+  openResetDialog(close=>sync.resetRecords(eraseRecords,()=>{close();redrawErased();}));
 }
 
-export { setAbout, initAbout, initReset };
+export { setAbout, initAbout, requestReset };

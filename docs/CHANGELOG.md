@@ -2,6 +2,10 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-23 — Claude Code (builder) — Reset moves to the account menu (D111)
+
+- 「記録をリセット」 is now in the top-right account menu (signed in and signed out), not at the page bottom; one press opens the confirmation.
+
 ## 2026-12-23 — Claude Code (builder) — PR #10 second gate fixes (D106–D110)
 
 - G1: safety copies are removed only after a successful operation, never the one being restored.

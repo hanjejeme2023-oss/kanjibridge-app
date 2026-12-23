@@ -122,6 +122,7 @@ D70–D87 remain in force. Stage 3.3 (#6) and Stage 4 (#7) are merged and live o
 | D108 | **Owner rule for the limit:** the newest copy and the copy with the most reviews are never removed automatically. | 2026-12-23 | owner |
 | D109 | **Reset is journaled like an import (gate 2, H2; D98).** The erased records and the sync deletions are staged and committed as one replacement, so a page kill ends in the complete old or complete new state at the next start. The interrupted notice now names both 読みこみ and リセット. | 2026-12-23 | owner (PR #10 second fix assignment); mechanism by builder |
 | D110 | **Records too large to write are refused before anything changes (gate 2, H3).** An import or restore that would put more than 5,200,000 characters into localStorage says in Japanese that nothing changed; for a safety copy, that it is kept and can be exported. Storage redesign is left for later (known issue in HANDOFF). | 2026-12-23 | owner (PR #10 second fix assignment); limit by builder |
+| D111 | **「記録をリセット」 moves into the top-right account menu (owner).** Removed from the page bottom (「このアプリについて」 stays). Available signed in and signed out; last in the menu, below a divider, in the error colour. One press opens the confirmation dialog (the press-twice step is gone); D104 and D105 stay. It resets the same data as before: every tab and both languages. Parity N16: only the baseline's footer button is taken out while measuring. | 2026-12-23 | owner (addition to PR #10, passed on by another session); style by builder |
 
 
 ## B. Proposals awaiting the owner

@@ -291,9 +291,8 @@ test('gate: mute, tile replacement, About and reset', async ({ gate: { page } })
   await nav(page, 'cards');
   await page.keyboard.press('Enter');
   await page.keyboard.press('3');
-  await page.locator('#reset').click();
-  await expect(page.locator('#reset'), 'armed text').toHaveText('もう一度押すとリセット');
-  await page.locator('#reset').click();
+  // D111: Reset is in the account menu, one press. The parity setup hides that menu, so it is pressed from script.
+  await page.locator('#reset').evaluate((node) => node.click());
   await page.locator('#reset-confirm').click(); // D104: the second dialog keeps a safety copy
   await expect(page.locator('#reset-dialog')).toHaveCount(0);
   const cleared = await page.evaluate(() => Object.fromEntries([
@@ -308,5 +307,5 @@ test('gate: mute, tile replacement, About and reset', async ({ gate: { page } })
   expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => /^kb_(fsrs_(?:zh|vi)$|revlog_|revkeys$|srs_known$|srs_meta$)/.test(key))), 'everything reset (storage): live SM-2 records removed').toEqual([]);
   expect(await stored(page, 'kb_sm2_version'), 'Reset keeps the SM-2 format').toBe(1);
   expect(await stored(page, 'kb_fsrs_archive_version'), 'Reset keeps D87 completion').toBe(1);
-  await expect(page.locator('#reset'), 'everything reset (storage): disarmed').toHaveText('記録をリセット');
+  await expect(page.locator('footer #reset'), 'no reset button in the footer').toHaveCount(0);
 });

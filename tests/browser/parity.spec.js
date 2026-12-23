@@ -48,11 +48,19 @@ async function checkpointViews(pair, prefix, { styles = false } = {}) {
   }
 }
 
-// D104: only the new app asks once more (it keeps a safety copy); the frozen baseline resets at once.
-const confirmReset = async (page) => {
-  if (!page.url().includes('/app/')) return;
-  await page.locator('#reset-confirm').click();
-  await expect(page.locator('#reset-dialog')).toHaveCount(0);
+// D104/D111: the frozen baseline presses its footer button twice. The new app has it in the account menu (hidden
+// by the parity setup, so it is pressed from script) and asks once in a dialog. Focus is dropped on both pages:
+// it returns to a control that only one of them has.
+const resetRecords = async (page) => {
+  if (page.url().includes('/app/')) {
+    await page.locator('#reset').evaluate((node) => node.click());
+    await page.locator('#reset-confirm').click();
+    await expect(page.locator('#reset-dialog')).toHaveCount(0);
+  } else {
+    await page.locator('#reset').click();
+    await page.locator('#reset').click();
+  }
+  await page.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0); });
 };
 
 test('P1-08..16 rules gate walk parity', async ({ isolatedBrowser: browser }) => {
@@ -160,8 +168,8 @@ test('P1-53..59 tile, About, and reset parity', async ({ isolatedBrowser: browse
     await pair.act((page) => page.locator('#about').click()); await pair.checkpoint('P1-55');
     await pair.act((page) => page.locator('#about').click()); await pair.checkpoint('P1-56');
     await pair.act(async (page) => { await page.locator('#about').click(); await page.keyboard.press('Escape'); }); await pair.checkpoint('P1-57');
-    await pair.act((page) => page.locator('#reset').click(), { settle: false }); await pair.checkpoint('P1-58', { screenshot: false });
-    await pair.act(async (page) => { await page.locator('#reset').click(); await confirmReset(page); });
+    // P1-58 (the "press again" state of the footer button) no longer exists in the new app (D111).
+    await pair.act(resetRecords);
     // The new dialog's button leaves the pointer elsewhere (over a tile); move both pointers away before comparing.
     await pair.act((page) => page.mouse.move(0, 0)); await pair.checkpoint('P1-59');
   } finally { await pair.close(); }
@@ -304,12 +312,8 @@ test('P1-reset-filled returning learner resets after four kinds of study', async
     });
     await pair.act(async (page) => {
       await nav(page, 'cards');
-      await page.locator('#reset').click();
-      await page.locator('#reset').click();
-      await confirmReset(page);
-      // Stage 3 (§13.3): the Cards view is not compared and has another height, so the footer button leaves a different
-      // scroll position; both pages go back to the top before the checkpoints.
-      await page.evaluate(() => scrollTo(0, 0));
+      // Also goes back to the top: the Cards view is not compared (§13.3) and has another height.
+      await resetRecords(page);
     });
     await checkpointViews(pair, 'P1-reset-filled');
   } finally { await pair.close(); }

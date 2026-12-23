@@ -170,6 +170,14 @@ export async function withCaptureSetup(pages, name, capture) {
       mark.replaceWith(...saved.nodes);
       return saved;
     }));
+  // N16 (D111): the footer's Reset button of app v2 is in the account menu of the new app. Only that button is
+  // taken out of the baseline page while measuring, then put back in the same place.
+  const resetButton = await pages[0].evaluateHandle(() => {
+    const node = document.querySelector('footer #reset');
+    const saved = node && { node, parent: node.parentNode, next: node.nextSibling };
+    node?.remove();
+    return saved;
+  });
   try {
     if (name.split('-retry-')[0] === 'P1-56') await neutralPointer(pages);
     return await capture();
@@ -188,6 +196,8 @@ export async function withCaptureSetup(pages, name, capture) {
       }
     });
     await jaMarks.dispose();
+    await resetButton.evaluate((saved) => saved?.parent.insertBefore(saved.node, saved.next));
+    await resetButton.dispose();
     await pages[1].evaluate((left) => { document.querySelector('#nav').scrollLeft = left; }, savedScroll);
     await pages[0].evaluate(([stat, mode]) => { document.querySelector('#topstat').textContent = stat; document.querySelector('#ffmode button[data-m="cards"]').textContent = mode; }, [baselineTopstat, baselineMode]);
     if (together) await pages[0].evaluate((text) => { document.querySelector('#count-cards').textContent = text; }, baselineCount);
