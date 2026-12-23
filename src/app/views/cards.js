@@ -2,6 +2,7 @@
 import { localeMeta, t, tHtml } from '../../i18n/index.js';
 import { $, $$, esc } from '../dom.js';
 import { judge } from '../lib/judge.js';
+import { exampleKey, splitJa } from '../lib/ja-mark.js';
 import { bestDiff } from '../lib/diff.js';
 import { toneHint } from '../lib/tone.js';
 import { S } from '../storage.js';
@@ -166,9 +167,12 @@ function ivLabel(index){return state.previews?intervalLabel(state.previews[index
 // ---------- card faces ----------
 
 function markedTarget(x){return `${esc(x.sentence.slice(0,x.start))}<mark>${esc(x.sentence.slice(x.start,x.start+x.len))}</mark>${esc(x.sentence.slice(x.start+x.len))}`}
+// D91: the Japanese translation marks the part for the target word; without a valid entry it stays plain text.
+function translationMarkup(x){const parts=splitJa(x.translation,model.JA_SPANS.get(exampleKey(x)));
+  return parts?`${esc(parts[0])}<mark data-ja>${esc(parts[1])}</mark>${esc(parts[2])}`:esc(x.translation)}
 
 function cardExample(w,lang){const x=model.EXAMPLES.get(`${w.id}:${lang}:card`);if(!x)return'';
-  return `<div class="example"><div class="small sub">${esc(lang==='zh'?t('lang.zh'):t('lang.vi'))}</div><div class="${lang==='zh'?'zh':''}">${markedTarget(x)}</div>${lang==='zh'?`<div>${esc(x.pinyin)}</div>`:''}<div class="translation">${esc(x.translation)}</div></div>`}
+  return `<div class="example"><div class="small sub">${esc(lang==='zh'?t('lang.zh'):t('lang.vi'))}</div><div class="${lang==='zh'?'zh':''}">${markedTarget(x)}</div>${lang==='zh'?`<div>${esc(x.pinyin)}</div>`:''}<div class="translation">${translationMarkup(x)}</div></div>`}
 
 function cardExamples(w,showVi,showZh){const rows=[showZh?cardExample(w,'zh'):'',showVi?cardExample(w,'vi'):''].filter(Boolean);return rows.length?`<div class="examples">${rows.join('')}</div>`:''}
 
@@ -402,7 +406,7 @@ state.custom=[...new Set((Array.isArray(rawCustom)?rawCustom:[]).filter(id=>type
 state.targetRaw=S.get('kb_target','vi');
 state.target=TARGETS.includes(state.targetRaw)?state.targetRaw:'vi';
 setWordFilter(id=>model.ALL_WORD_IDS.has(id));
-configure({order:model.SRS_ORDER,has:hasReading,custom:()=>state.custom,hasVoice:lang=>!!pickVoice(lang)});
+configure({order:model.SRS_ORDER,has:hasReading,hasExample:(id,lang)=>model.EXAMPLES.has(`${id}:${lang}:card`),custom:()=>state.custom,hasVoice:lang=>!!pickVoice(lang)});
 setDayStart(deckOptions().dayStart);
 runMigration(new Date());
 onVoicesChange(voicesChanged);
@@ -425,4 +429,4 @@ $$('#target button').forEach(b=>{b.onclick=()=>{debugLog('render-reset','target'
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.view==='cards'&&dayKey(now())!==state.day){if(state.cur)refreshSyncedCards();else refreshCards()}});
 }
 
-export { diffHtml, performUndo, undoAvailable, DAY, localDay, customWords, deck, topStat, markedTarget, cardExample, cardExamples, renderCards, ivLabel, intervalLabel, doFlip, rate, initCards, cardsCount, refreshCards, refreshSyncedCards };
+export { diffHtml, performUndo, undoAvailable, DAY, localDay, customWords, deck, topStat, markedTarget, translationMarkup, cardExample, cardExamples, renderCards, ivLabel, intervalLabel, doFlip, rate, initCards, cardsCount, refreshCards, refreshSyncedCards };

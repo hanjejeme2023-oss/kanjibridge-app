@@ -18,7 +18,7 @@ import { refreshSyncedState } from './sync-state.js';
 import { initOwner } from './owner/panel.js';
 
 import { applyStatic } from '../i18n/static.js';
-import { loadData } from './data/load.js';
+import { loadData, loadJaSpans } from './data/load.js';
 import { t } from '../i18n/index.js';
 import { debugLog } from './debug.js';
 import { upgrade } from './srs/upgrade.js';
@@ -46,8 +46,8 @@ async function start() {
     document.querySelector('main').replaceChildren(alert);
     return; // No card reads, grading, undo, handlers or daily writes before commit.
   }
-  await loadData();
-  setModel(buildModel(window.KB_DATA));
+  const [, jaSpans] = await Promise.all([loadData(), loadJaSpans()]);
+  setModel(buildModel(window.KB_DATA, jaSpans));
   initSpeech();
   initAutoplay();
   initNav();

@@ -14,6 +14,18 @@ One entry per session, newest first. Each entry gives the date, the author and w
 - Renumber the backup decisions to D93–D95 and label the backup parity normalisation N15, because PR #9 already uses D89–D92 and N14. No behaviour change.
 - Write the owner's release order, old-tab behaviour and rollback steps into HANDOFF.
 
+## 2026-12-23 — Claude Code — PR #9 gate fix: highlight spans and N14 (D91/D92)
+
+- Re-annotated all 10,367 Japanese highlight positions and corrected 798 entries under the written span rules; exceptions are now 55 (was 23).
+- Parity N14 now removes only the highlight mark and restores the original DOM exactly; new negative-control spec `tests/browser/parity-n14.spec.js`.
+
+## 2026-12-22 — Claude Code — Japanese highlight and example-first new cards (D89–D92)
+
+- New cards: words without their own card example are introduced last (vi 142, zh 986). Order inside both groups, introduced cards and schedules are unchanged.
+- The Japanese example translation now highlights the part for the target word on cards and in the false-friend views: 10,344 of 10,367 examples; 23 exceptions are listed in `docs/JA_HIGHLIGHT_EXCEPTIONS.md`.
+- The annotation is new data made by Claude in this repository; the pinned `data.js`, its manifest and its hash are unchanged.
+- Parity gains one narrow normalisation (N14) for the new mark.
+
 ## 2026-12-22 — Codex — Backup export / import (D93–D95)
 
 - Add Japanese backup export/import items to the top-right account menu, including while signed out. Download one checksummed, versioned JSON of exact Appendix A study/settings values and the opaque FSRS archive; exclude sessions, sync metadata, undo, diagnostics and recovery bookkeeping.
@@ -23,6 +35,7 @@ One entry per session, newest first. Each entry gives the date, the author and w
 - Validation counts, the initial hidden-input parity mismatch, the resolved reload-readiness race and the machine disk-space interruption are recorded in HANDOFF. Existing learning-data, markup, style and pixel comparisons remain intact; only the new backup UI is normalized.
 
 - CI follow-up: the old D71 helper counted the new backup-date selector as a language switch. Exclude only that exact selector, continue forbidding all other header/footer selectors, and check Japanese UI with actual recovery data. Targeted i18n/backup passes and the initial CI evidence are in HANDOFF.
+
 
 ## 2026-12-22 — Codex — Preserve study cards during sync (D88)
 

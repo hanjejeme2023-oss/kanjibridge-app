@@ -8,9 +8,8 @@
 - **検証（ローカル、ポート 4401–4404、全 `npm test` は実行していません）：** 単体 512 / 40 ファイル、build、build 検査 6 成功。Chromium：parity・cards・undo・sm2・upgrade・odd-storage・i18n・nav-owner・backup・sync・stability 成功（D71 の既存 skip あり）。iPhone WebKit backup 13 成功。
 - **一度だけの失敗：** `sync-stability.spec.js:84` が1回失敗し、その後は単独1回・8回くり返し・backup/sync と一緒に2回くり返し、すべて成功しました。失敗の内容は残っていません。原因は未確認です。
 - **未確認：** 実機 iPhone Safari と Mac Chrome の保存画面、実際の Supabase（`test:rls`）、2接続同時の行ロック、20,000件の置きかえの実サーバーでの時間制限。
-- **CI は `2919d89` 以降で動いていません。** 作業中に PR #9 が `main`（`0ee8d40`）にマージされ、CHANGELOG・DECISIONS・HANDOFF の3つが衝突しています（コードは衝突なし）。衝突した PR では GitHub Actions が始まりません。「merge 禁止」の指示があるので、取りこんでいません。
-- **取りこんだ場合の確認（一時フォルダ、commit なし）：** 単体 523、build、build 検査 6 成功。backup・sync・stability・cards・parity・parity-n14・ja-highlight・i18n の Chromium 122 成功、41 は既存の skip。
-- **次：** オーナーの許可後に `origin/main` を `feat/backup` に取りこみ（通常の merge commit）、CI を確認してから、別のセッションの Claude Code がゲートをやり直します。prod への SQL は、ゲート合格までは適用しないでください。
+- **`main` の取りこみ：** オーナーの指示で `origin/main`（`0ee8d40`、PR #9）を merge commit で取りこみました。衝突は CHANGELOG・DECISIONS・HANDOFF だけで、両方の内容を残しました（D89–D92・N14 は `main`、D93–D103・N15 はこのブランチ）。
+- **次：** 別のセッションの Claude Code がゲートをやり直します。prod への SQL は、ゲート合格までは適用しないでください。
 
 ### 公開の順番（すべてオーナーの作業。下の 2026-12-23 handover の順番は、これで置きかえます）
 
@@ -86,6 +85,23 @@ SQL：`supabase/migrations/202612220001_backup_generation.sql`。1回だけ実�
 - **CI follow-up:** latest-head run [51080773462](https://github.com/hanjejeme2023-oss/kanjibridge-app/actions/runs/51080773462) on `241314d` completed unit/build, then Chromium **151 passed / 67 existing D71 skips / 13 failed**. All failures came from the old D71 helper treating every header `select` as a language switch: the new, initially hidden `#backup-recovery-select` is a backup-date selector. Exclude exactly that approved selector while still forbidding every other header/footer select and `#lang-footer`. The backup two-device case now also calls the real Japanese-language guard while recoveries exist and checks the recovery selector's Japanese purpose. Targeted i18n + backup rerun: **26 passed / 35 existing D71 skips / 0 failed** (29.1 seconds), adding 18 unique Chromium passes; local totals **119 unique passed / 45 existing D71 skips**. The updated iPhone-profile WebKit backup pass also succeeded **8/8** (11.7 seconds), including the recovery-language guard. No product behavior, language switch, frozen catalog, old study comparison or assertion tolerance changed. Push the follow-up normally and wait for its latest-head CI.
 - **CI / PR:** implementation `f9c27e6` is pushed to `feat/backup`; [PR #10](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/10) is draft / base `main`. This documentation follow-up links the review and evidence; wait for its latest-head checks. The final session report and PR checks record the actual CI outcome. The owner applies migrations and merges.
 - **Next:** Claude Code — fresh-session gate of `feat/backup`, including generation fencing, failure rollback, delayed-request user binding, old-client denial, raw archive exclusion from sync, unsynced recovery and latest-head CI; owner dev migration/RLS + Mac/iPhone Preview acceptance, then owner merge. Example-sentence translation highlighting is a separate assignment.
+
+## PR #9 gate fix — 2026-12-23 (Claude Code, builder; D91/D92 span rules)
+
+- **Spans:** every one of the 10,367 examples was annotated a second time without the existing span shown, and all 1,142 disagreements were decided one by one. Then all exceptions, all spans longer than 8 characters, all false-friend (`ff`) items and every gate-listed key were read again. 798 entries differ from the gated version: 10,312 spans, 55 reasons (merged 40, other 6, particle 5, classifier 3, affix 1, dropped 0; was 23). All gate proposals were followed (`w00135:vi:ff` 返, `w02183:zh:ff` 間).
+- **Limits:** the second pass was not fully blind (the gate document and format checks showed some existing spans). Where both passes agreed, `card` spans of 8 characters or fewer were not read a third time, and the third reading still found errors elsewhere, so some errors probably remain. CI does not check linguistic correctness.
+- **N14 (G2):** the old setup flattened the whole translation and restored by matching text. It now unwraps only `mark[data-ja]` and puts the same mark back around the same nodes. Negative controls: `tests/browser/parity-n14.spec.js` (2 of 3 failed on the old code).
+- **Next:** a fresh Codex session gates this branch again with a new random sample, then the owner checks the preview and merges.
+
+## Japanese highlight and example-first new cards — 2026-12-22 (Claude Code, builder; D89–D92)
+
+- **D89:** `newCardOrder(lang)` (`src/app/srs/context.js`) moves words without a `:card` example behind all other new words; `queue.js` uses it. Vietnamese 142 and Chinese 986 deck words move. `fullOrder` (deck sizes, Sound pairs) is unchanged.
+- **D90:** no new examples.
+- **D91/D92:** `src/app/data/example-ja-spans.json` has one entry per example (10,367): 10,344 spans, 23 reasons (merged 10, particle 5, classifier 4, other 3, affix 1, dropped 0). Claude annotated all of them in this session; CI checks structure and validity, **not whether each span is linguistically right** (only samples were read). `docs/JA_HIGHLIGHT_EXCEPTIONS.md` is generated by `node scripts/ja-exceptions.mjs`.
+- **UI:** `translationMarkup` (`cards.js`, also used by `ff.js`) over `splitJa` (`src/app/lib/ja-mark.js`); existing `.example mark` style. The span file is a separate 618 kB chunk (99 kB gzip; Vite warns about its size) loaded at startup with `data.js`; if it fails, translations stay plain.
+- **Parity:** one new normalisation, N14 (STAGE3_SPEC §13.3).
+- **Local validation:** unit 464 passed / 38 files; build succeeded, build test 6 passed; `check:data` passed; `ja-highlight.spec.js` 13 passed (375/390/768/1280). cards/parity/sm2/gate/undo: 76 passed, 10 existing skips, 1 failed (P3) because the Mac's disk was full (ENOSPC); parity rerun with `--trace=off` 23/23. No full local `npm test`; ports 4421–4424.
+- **Next:** a fresh Codex session gates this branch (include a sample review of the spans), then the owner checks the Cloudflare preview and merges.
 
 
 ## Card reset fix — 2026-12-22 (Codex, builder; D88)
