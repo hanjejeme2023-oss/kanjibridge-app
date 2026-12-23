@@ -58,7 +58,8 @@ async function start() {
   initGlyph();
   initKeyboard();
   initAbout();
-  initReset();
+  let provideSync;
+  initReset(new Promise(resolve => { provideSync = resolve; }));
   render();
   initOwner();
   const url = new URL(location.href), view = url.searchParams.get('sync_view');
@@ -69,6 +70,7 @@ async function start() {
     const target = new URL(location.href); target.searchParams.set('sync_view',state.view); return target.href;
   } });
   initSyncUI(sync);
+  provideSync(sync);
 }
 
 start();

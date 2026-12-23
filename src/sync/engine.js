@@ -4,7 +4,7 @@ import { newCard } from '../srs/sm2.js';
 import { toArray } from '../app/srs/store.js';
 import { nextDayStart } from '../app/srs/day.js';
 import { createDebugLog } from '../app/debug.js';
-import { records, completeRecords, rawStore, BackupError, validateValues } from '../backup/records.js';
+import { records, completeRecords, rawStore, canonical, BackupError, validateValues } from '../backup/records.js';
 import { commitRecords, recoverRecords, interrupted } from '../backup/commit.js';
 import { createMemoryVault } from '../backup/safety.js';
 import { pack, unpack } from './pack.js';
@@ -52,7 +52,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
   let user = null, member = false, active = false, stopped = false, epoch = 0;
   let pruneOff = null;
   let importing = false, preparing = false;
-  let running = null, connecting = null, retry = 0, timer = null, unsubscribe = null, authOff = null;
+  let started = null, running = null, connecting = null, retry = 0, timer = null, unsubscribe = null, authOff = null;
   let status = { state: 'signed-out', user: null, pending: 0, lastSync: state.lastSync, choice: null, configured: !!backend, interrupted: false };
   const listeners = new Set();
   const emit = patch => {
@@ -420,16 +420,18 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     }
     throw new BackupError('unsynced');
   }
-  async function importRecords(values, beforeReplace = async () => {}, { trusted = false } = {}) {
+  // Common to everything that erases records: one at a time, sync first when signed
+  // in (D97), and hand `change` a complete copy of what is about to be erased.
+  async function withRecordsHeld(change) {
     if (preparing || importing || stopped || storage.stale?.()) throw new BackupError('busy');
-    const unreadable = validateValues(values, { lenient: trusted });
     preparing = true;
-    let importedGeneration = null;
     const broken = interrupted(storage);
     try {
+      // Right after a page load the session may still be restoring.
+      await started;
       if (connecting) await connecting;
       if (running) await running;
-      // After an unrepairable interruption, a restore changes this device only.
+      // After an unrepairable interruption, only this device is changed.
       const signed = !!user && !broken && status.state !== 'not-member' && await syncBeforeImport();
       const wasActive = active, version = epoch, uid = user?.id;
       importing = true; cancelTimer();
@@ -441,42 +443,62 @@ export function createEngine({ backend, local, options = () => ({}), listening =
           if (remote.generation !== state.generation) throw new BackupError('unsynced');
         }
         const copy = completeRecords(current, missingLogs(remote?.logs));
-        // The file itself is kept too when some of it cannot be read or synced.
-        if (Object.values(unreadable).some(Boolean)) await vault.add({ reason:'file', values });
-        // B1: a browser cannot prove that a download was saved. This verified copy does not depend on it.
-        await vault.add({ reason:'import', values:copy });
-        await beforeReplace(copy);
-        if (stopped || user?.id !== uid || (signed && version !== epoch)) throw new BackupError('busy');
-        const next = fresh();
-        if (signed) {
-          const token = importedGeneration = uuid(), decoded = createLocal(rawStore(values),now);
-          next.owner = user.id; next.previousOwner = state.previousOwner;
-          next.generation = token; next.initialized = true;
-          for (const row of decoded.logs()) {
-            const log = {...clone(row),log_id:uuid(),updated_at:null}; next.logs[log.log_id] = log;
-          }
-          const heads = headsIndex(next.logs);
-          for (const row of decoded.items()) {
-            const item = {...clone(row),updated_at:null,
-              ...(row.kind === 'card' ? {heads:heads.get(row.item_id) ?? []} : {})};
-            next.items[itemKey(item)] = item;
-          }
-          next.observed = Object.fromEntries(decoded.items().map(r =>
-            [itemKey(r),{source:local.sourceKey(r),value:JSON.stringify(r.value)}]));
-          next.importJob = {expected:remote.generation,token};
-        }
-        // Data + ownership + durable replace intent are journaled as one replacement.
-        await commitRecords(values,[[STATE_KEY,signed ? JSON.stringify(pack(next)) : null]],
-          { storage, vault, expected:current, uuid });
-        state = next; active = signed; status = { ...status, interrupted:false };
-        emit({state:signed?'syncing':user?status.state:'signed-out',choice:null}); onData({replace:true});
-      } catch (error) { if(version === epoch) active = wasActive; throw error; }
+        // A repeated sign-out callback may bump the epoch; only another account invalidates a signed-out change.
+        const unchanged = () => !stopped && user?.id === uid && (!signed || version === epoch);
+        await change({ signed, broken, remote, current, copy, unchanged });
+      } catch (error) { if (version === epoch) active = wasActive; throw error; }
     } finally { preparing = false; importing = false; if(active && Object.keys(state.outbox).length)schedule(); }
+  }
+  async function importRecords(values, beforeReplace = async () => {}, { trusted = false } = {}) {
+    const unreadable = validateValues(values, { lenient: trusted });
+    let importedGeneration = null, broken = false;
+    await withRecordsHeld(async ({ signed, remote, current, copy, unchanged, broken: interruptedBefore }) => {
+      broken = interruptedBefore;
+      // The file itself is kept too when some of it cannot be read or synced.
+      if (Object.values(unreadable).some(Boolean)) await vault.add({ reason:'file', values });
+      // B1: a browser cannot prove that a download was saved. This verified copy does not depend on it.
+      await vault.add({ reason:'import', values:copy });
+      await beforeReplace(copy);
+      if (!unchanged()) throw new BackupError('busy');
+      const next = fresh();
+      if (signed) {
+        const token = importedGeneration = uuid(), decoded = createLocal(rawStore(values),now);
+        next.owner = user.id; next.previousOwner = state.previousOwner;
+        next.generation = token; next.initialized = true;
+        for (const row of decoded.logs()) {
+          const log = {...clone(row),log_id:uuid(),updated_at:null}; next.logs[log.log_id] = log;
+        }
+        const heads = headsIndex(next.logs);
+        for (const row of decoded.items()) {
+          const item = {...clone(row),updated_at:null,
+            ...(row.kind === 'card' ? {heads:heads.get(row.item_id) ?? []} : {})};
+          next.items[itemKey(item)] = item;
+        }
+        next.observed = Object.fromEntries(decoded.items().map(r =>
+          [itemKey(r),{source:local.sourceKey(r),value:JSON.stringify(r.value)}]));
+        next.importJob = {expected:remote.generation,token};
+      }
+      // Data + ownership + durable replace intent are journaled as one replacement.
+      await commitRecords(values,[[STATE_KEY,signed ? JSON.stringify(pack(next)) : null]],
+        { storage, vault, expected:current, uuid });
+      state = next; active = signed; status = { ...status, interrupted:false };
+      emit({state:signed?'syncing':user?status.state:'signed-out',choice:null}); onData({replace:true});
+    });
     if (active) await syncNow();
     else if (broken && user) await connect(user);
     else if (!user) emit({state:'signed-out',choice:null});
     return {...status, unreadable, replacementPending:!!state.importJob,
       importSuperseded:!!importedGeneration && state.generation !== importedGeneration};
+  }
+  // D104: `apply` erases the records synchronously, only after the copy is verified.
+  async function resetRecords(apply) {
+    await withRecordsHeld(async ({ current, copy, unchanged }) => {
+      await vault.add({ reason:'reset', values:copy });
+      if (!unchanged() || canonical(records(storage)) !== canonical(current)) throw new BackupError('busy');
+      reloadOtherTabs();
+      apply();
+    });
+    if (active) await syncNow();
   }
   async function connect(nextUser) {
     if (stopped) return;
@@ -518,7 +540,8 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       } else await prepareChoice();
     } catch { if (version === epoch) emit({ state: online() ? 'error' : 'offline' }); }
   }
-  async function start() {
+  const start = () => started = begin();
+  async function begin() {
     if (interrupted(storage)) {
       const result = await recoverRecords({ storage, vault });
       if (result === 'blocked') status = { ...status, interrupted: true };
@@ -563,7 +586,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       if (user && !active && !status.choice && status.state !== 'not-member') await connect(user);
       return syncNow(urgent);
     },
-    choose, importRecords, exportRecords,
+    choose, importRecords, resetRecords, exportRecords,
     safety: { list: () => vault.list(), get: id => vault.get(id), remove: id => vault.remove(id) },
     cancelChoice() { emit({ state: 'choice' }); },
     stop() { stopped = true; ++epoch; active = false; cancelTimer(); unsubscribe?.(); pruneOff?.(); authOff?.(); listeners.clear(); },

@@ -2,6 +2,11 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-23 — Claude Code (builder) — PR #10 owner decisions (D104/D105)
+
+- 「記録をリセット」 now keeps a verified safety copy first, in a new confirmation dialog; restorable from 「置きかえ前の控え」.
+- Dialogs that replace, reset or delete records start on キャンセル; Enter and Escape cancel.
+
 ## 2026-12-23 — Claude Code (builder) — PR #10 gate fixes (D96–D103)
 
 - B1: a verified safety copy in IndexedDB before any replacement; new menu item 「置きかえ前の控え」 to export, restore and delete copies (D96, D102). The download is offered but no longer relied on.

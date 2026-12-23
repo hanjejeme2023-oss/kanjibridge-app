@@ -294,6 +294,8 @@ test('gate: mute, tile replacement, About and reset', async ({ gate: { page } })
   await page.locator('#reset').click();
   await expect(page.locator('#reset'), 'armed text').toHaveText('もう一度押すとリセット');
   await page.locator('#reset').click();
+  await page.locator('#reset-confirm').click(); // D104: the second dialog keeps a safety copy
+  await expect(page.locator('#reset-dialog')).toHaveCount(0);
   const cleared = await page.evaluate(() => Object.fromEntries([
     'kb_srs', 'kb_custom', 'kb_rules', 'kb_glyph', 'kb_ruletest', 'kb_glyphquiz', 'kb_unknown', 'kb_read', 'kb_ffcard',
   ].map((key) => [key, JSON.parse(localStorage.getItem(key))])));

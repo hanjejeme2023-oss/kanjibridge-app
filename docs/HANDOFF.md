@@ -1,10 +1,18 @@
 # HANDOFF
 
+## PR #10：オーナーの決定 D104・D105 — 2026-12-23 (Claude Code, builder)
+
+- **D104：** リセットの前に、読みこみと同じ方法で控えを作ります（`resetRecords`、`src/app/ui/reset-dialog.js`）。ログイン中は先に同期するので、オフラインではリセットできません。
+- **D105：** 置きかえ・リセット・削除の確認画面は「キャンセル」が最初の選択です（ゲートの N3 も直りました）。
+- **試験：** 先に失敗を確認しました（`tests/unit/backup/reset.test.js` 5件、`backup.spec.js` の D104・D105 3件）。2回押しでリセットしていた既存の試験（parity・gate・backup）は、新しい確認画面を1回押すように変えました。parity は内部キー `kb_records_epoch` だけを比較から外しました。
+- **`sync-stability.spec.js:84`：** 20回くり返して、失敗は再現しませんでした。候補は1つ見つかりました：同期の最後の受信中に focus などが来ると、そのきっかけは捨てられ、次の同期まで反映されません（一時的な試験で受信を遅らせて確認。`syncNow` の `if (running) return running`、`main` も同じ）。実際の1回の失敗がこれかは、分かりません。記録は失われません。今回は直していません。
+- **次：** 別のセッションの Claude Code がゲートをやり直します（D96–D105）。prod への SQL は、ゲート合格までは適用しないでください。
+
 ## PR #10：ゲート FAIL の修正 — 2026-12-23 (Claude Code, builder; D96–D103)
 
 - **内容：** B1・S1–S5 を修正しました（[BACKUP.md](BACKUP.md)、DECISIONS D96–D103、ゲート報告 [BACKUP_GATE.md](BACKUP_GATE.md) は変えていません）。各指摘は、直す前に失敗する試験を書きました（`tests/unit/backup/gate.test.js`、`tests/browser/backup.spec.js` の S1・B1）。
 - **意図的に変えた既存の試験：** 読めないカード／ログ行は「拒否」から「受け付けて報告」に（S5）。選択待ちの読みこみは「実行」から「拒否」に（S3）。控えの場所の確認は `kb_backup_recovery` から IndexedDB に。古いアプリの直接書きこみは「常に拒否」から「置きかえ後に拒否」に（D103）。D71 の検査の例外（控えの select）は削除しました。
-- **直していないもの（ゲートの NIT）：** N3（確認画面の最初のフォーカス）、N6（サーバーが置きかえを何度も拒む場合の取り消し）、N7（ボタンの幅）。N2（件数表示）と N5（招待外の文）は直りました。
+- **直していないもの（ゲートの NIT）：** N6（サーバーが置きかえを何度も拒む場合の取り消し）、N7（ボタンの幅）。N2（件数表示）と N5（招待外の文）は直りました。
 - **検証（ローカル、ポート 4401–4404、全 `npm test` は実行していません）：** 単体 512 / 40 ファイル、build、build 検査 6 成功。Chromium：parity・cards・undo・sm2・upgrade・odd-storage・i18n・nav-owner・backup・sync・stability 成功（D71 の既存 skip あり）。iPhone WebKit backup 13 成功。
 - **一度だけの失敗：** `sync-stability.spec.js:84` が1回失敗し、その後は単独1回・8回くり返し・backup/sync と一緒に2回くり返し、すべて成功しました。失敗の内容は残っていません。原因は未確認です。
 - **未確認：** 実機 iPhone Safari と Mac Chrome の保存画面、実際の Supabase（`test:rls`）、2接続同時の行ロック、20,000件の置きかえの実サーバーでの時間制限。

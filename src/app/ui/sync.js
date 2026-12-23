@@ -7,17 +7,17 @@ import { keepSelectedTabVisible } from '../nav.js';
 const panelStyle = 'border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);padding:20px;box-shadow:0 10px 35px #0002;';
 const time = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
   ? new Intl.DateTimeFormat('ja-JP',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : t('sync.never');
-function element(tag, { id, text, style, ...attrs } = {}) {
+export function element(tag, { id, text, style, ...attrs } = {}) {
   const el = document.createElement(tag);
   if(id) el.id=id; if(text!==undefined) el.textContent=text; if(style) el.style.cssText=style;
   for(const [name,value] of Object.entries(attrs)) el.setAttribute(name,value);
   return el;
 }
-function button(text, id, action) {
+export function button(text, id, action) {
   const b = element('button',{id,text,type:'button',class:'pill',style:'padding:6px 12px;white-space:normal;'});
   b.onclick=action; return b;
 }
-function dialog(id, title) {
+export function dialog(id, title) {
   const d=element('dialog',{id,'aria-labelledby':`${id}-title`,style:panelStyle+'width:min(480px,calc(100vw - 28px));max-height:calc(100dvh - 32px);overflow:auto;'});
   const heading=element('h2',{id:`${id}-title`,text:title,style:'font-size:18px;margin:0 0 12px;'});
   d.append(heading); document.body.append(d); return d;
@@ -73,7 +73,8 @@ export function initSyncUI(sync) {
     pending={values,trusted};
     view(t('backup.import'),t('backup.confirm'),{confirm:true});
     details.append(line(t('backup.contents',{time:time(at),...summarize(values)})));
-    confirmImport.focus();
+    // D105: Enter must never erase anything by accident.
+    cancelBackup.focus();
   }
   const confirmImport=button(t('backup.replace'),'backup-confirm',async()=>{
     if(!pending)return;
@@ -111,7 +112,7 @@ export function initSyncUI(sync) {
       row.append(line(describe(copy)),actions);details.append(row);
     }
   }
-  const reasons={import:()=>t('backup.reason_import'),file:()=>t('backup.reason_file'),
+  const reasons={reset:()=>t('backup.reason_reset'),import:()=>t('backup.reason_import'),file:()=>t('backup.reason_file'),
     'other-device':()=>t('backup.reason_other'),'choose-local':()=>t('backup.reason_server'),
     'choose-server':()=>t('backup.reason_local')};
   const describe=copy=>t('backup.copy',{time:time(copy.at),reason:(reasons[copy.reason]??reasons.import)(),
@@ -146,8 +147,9 @@ export function initSyncUI(sync) {
     if(!sync.status().choice)choice.close();
   }
   const cancel=()=>{sync.cancelChoice();choice.close();statusButton.focus();};
+  const cancelChoice=button(t('sync.cancel'),'sync-cancel-choice',cancel);
   actions.append(button(t('sync.use_local'),'sync-use-local',()=>choose('local')),
-    button(t('sync.use_server'),'sync-use-server',()=>choose('server')),button(t('sync.cancel'),'sync-cancel-choice',cancel));
+    button(t('sync.use_server'),'sync-use-server',()=>choose('server')),cancelChoice);
   choice.append(localSummary,serverSummary,actions);
   choice.addEventListener('cancel',event=>{event.preventDefault();cancel();});
   const signout=dialog('sync-signout',t('sync.logout'));
@@ -166,7 +168,7 @@ export function initSyncUI(sync) {
     const st=sync.status();if(!st.choice)return;
     localSummary.textContent=t('sync.summary',{side:t('sync.local'),cards:st.choice.local.cards,time:time(st.choice.local.lastReview)});
     serverSummary.textContent=t('sync.summary',{side:t('sync.server'),cards:st.choice.server.cards,time:time(st.choice.server.lastReview)});
-    shownChoice=st.choice;if(!choice.open)choice.showModal();
+    shownChoice=st.choice;if(!choice.open){choice.showModal();cancelChoice.focus();}
   }
   statusButton.onclick=()=>sync.status().choice?openChoice():sync.status().user?sync.syncNow():sync.signIn();
   const labels={synced:()=>t('sync.synced'),syncing:()=>t('sync.syncing'),pending:()=>t('sync.syncing'),

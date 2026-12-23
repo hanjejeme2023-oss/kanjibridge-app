@@ -35,7 +35,8 @@ test('signed-out download → reset → picker → full replace restores logs, s
   const before=await app.value('kb_fsrs_vi'),logs=await reviewRows(app),file=await exportFile(app),decoded=await readBackup(file);
   expect(decoded.kb_sm2_version).toBe('1');expect(decoded.kb_fsrs_archive_version).toBe('1');
   expect(file).not.toContain('kb_sync_state');expect(file).not.toContain('kb_srs_undo');expect(file).not.toContain('kb_debug_log');
-  await app.page.locator('#reset').click();await app.page.locator('#reset').click();
+  await app.page.locator('#reset').click();await app.page.locator('#reset').click();await app.page.locator('#reset-confirm').click();
+  await expect(app.page.locator('#reset-dialog')).toHaveCount(0);
   expect(await reviewRows(app)).toHaveLength(0);
   await pick(app,file);await expect(app.page.locator('#backup-dialog')).toContainText('今の記録は、このファイルの記録で置きかわります。');
   expect(await reviewRows(app)).toHaveLength(0);
@@ -204,4 +205,40 @@ test('S4: 20,000 reviews, signed in: first upload, import and safety copy work w
   await app.page.locator('#backup-cancel').click();await openCopies(app);
   await expect(app.page.locator('.backup-copy').first()).toContainText('復習 20001');
   expect(await app.page.evaluate(()=>Object.entries(localStorage).reduce((n,[k,v])=>n+k.length+v.length,0))).toBeLessThan(4_000_000);
+});
+
+const resetButtons=async app=>{await app.page.locator('#reset').click();await app.page.locator('#reset').click();};
+const active=app=>app.page.evaluate(()=>document.activeElement.id);
+for(const user of [null,'a'])test(`D104 ${user?'signed-in':'signed-out'} reset: says a copy is kept, Enter/Escape cancel, and the copy restores`,async({browser})=>{
+  const server=fakeServer(),app=await open(browser,server,{user,width:375});
+  await grade(app.page,4);if(user)await app.sync();const before=await reviewRows(app);
+  const dialog=app.page.locator('#reset-dialog');
+  for(const key of ['Enter','Escape']){
+    await resetButtons(app);await expect(dialog).toContainText('控えをこの端末に保存');
+    expect(await active(app)).toBe('reset-cancel');await app.page.keyboard.press(key);
+    await expect(dialog).toHaveCount(0);expect(await reviewRows(app)).toEqual(before);
+  }
+  await resetButtons(app);await app.page.locator('#reset-confirm').click();await expect(dialog).toHaveCount(0);
+  expect(await reviewRows(app)).toHaveLength(0);
+  if(user){await app.sync();expect(server.rows().logs.filter(r=>!r.deleted)).toHaveLength(0);}
+  await openCopies(app);const row=app.page.locator('.backup-copy').first();await expect(row).toContainText('リセットの前');
+  await row.getByRole('button',{name:'この控えに戻す'}).click();
+  await expect(app.page.locator('#backup-cancel')).toBeFocused();await app.page.keyboard.press('Enter');
+  await expect(app.page.locator('#backup-dialog')).toBeHidden();expect(await reviewRows(app)).toHaveLength(0);
+  await openCopies(app);await row.getByRole('button',{name:'削除'}).click();
+  expect(await active(app)).toBe('backup-cancel');await app.page.keyboard.press('Escape');
+  await openCopies(app);await row.getByRole('button',{name:'この控えに戻す'}).click();await app.page.locator('#backup-confirm').click();
+  await expect(app.page.locator('#backup-dialog')).toContainText('記録を読みこみました');
+  expect(await reviewRows(app)).toEqual(before);if(user)expect(server.rows().logs.filter(r=>!r.deleted)).toHaveLength(1);
+});
+
+test('D105: the confirmation of a picked file and the first sign-in choice start on キャンセル',async({browser})=>{
+  const server=fakeServer(),first=await open(browser,server);await grade(first.page);await first.sync();
+  const app=await open(browser,server,{user:null});await grade(app.page);
+  await pick(app,await exportFile(app));expect(await active(app)).toBe('backup-cancel');
+  await app.page.keyboard.press('Enter');await expect(app.page.locator('#backup-dialog')).toBeHidden();
+  app.backend.setNextUser('a');await app.page.locator('#sync-login').click();
+  await expect(app.page.locator('#sync-choice')).toBeVisible();expect(await active(app)).toBe('sync-cancel-choice');
+  const before=server.rows();await app.page.keyboard.press('Enter');
+  await expect(app.page.locator('#sync-choice')).toBeHidden();expect(server.rows()).toEqual(before);
 });
