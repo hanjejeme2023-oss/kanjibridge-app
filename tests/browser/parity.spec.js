@@ -161,7 +161,9 @@ test('P1-53..59 tile, About, and reset parity', async ({ isolatedBrowser: browse
     await pair.act((page) => page.locator('#about').click()); await pair.checkpoint('P1-56');
     await pair.act(async (page) => { await page.locator('#about').click(); await page.keyboard.press('Escape'); }); await pair.checkpoint('P1-57');
     await pair.act((page) => page.locator('#reset').click(), { settle: false }); await pair.checkpoint('P1-58', { screenshot: false });
-    await pair.act(async (page) => { await page.locator('#reset').click(); await confirmReset(page); }); await pair.checkpoint('P1-59');
+    await pair.act(async (page) => { await page.locator('#reset').click(); await confirmReset(page); });
+    // The new dialog's button leaves the pointer elsewhere (over a tile); move both pointers away before comparing.
+    await pair.act((page) => page.mouse.move(0, 0)); await pair.checkpoint('P1-59');
   } finally { await pair.close(); }
 });
 
