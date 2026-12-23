@@ -1,17 +1,19 @@
 // Local-first state machine. All network I/O goes through the injected backend.
 import { equal, itemKey, firstAction, mergeLog, mergeDaily, logHeads, headsIndex, rebuildCardResult, cursorAfter } from './merge.js';
 import { newCard } from '../srs/sm2.js';
-import { toArray } from '../app/srs/store.js';
+import { toArray, resetStoreCache } from '../app/srs/store.js';
 import { nextDayStart } from '../app/srs/day.js';
 import { createDebugLog } from '../app/debug.js';
-import { records, completeRecords, rawStore, canonical, BackupError, validateValues } from '../backup/records.js';
+import { records, completeRecords, rawStore, canonical, BackupError, validateValues, planRecords, backupKey } from '../backup/records.js';
 import { commitRecords, recoverRecords, interrupted } from '../backup/commit.js';
-import { createMemoryVault } from '../backup/safety.js';
+import { createMemoryVault, SIGNED_OUT } from '../backup/safety.js';
 import { pack, unpack } from './pack.js';
 import { EPOCH_KEY } from '../app/storage.js';
 import { createLocal } from './local.js';
 import { syncedKey, logKey, fingerprint } from './local.js';
 
+// localStorage holds about 5,241,888 characters in Chromium and WebKit (PR #10 gate 2, H3).
+export const STORAGE_CAPACITY = 5_200_000;
 const INITIAL_GENERATION = '00000000-0000-0000-0000-000000000000';
 export const STATE_KEY = 'kb_sync_state';
 const clone = v => structuredClone(v);
@@ -31,7 +33,7 @@ export function hasData(items, logs) {
 
 export function createEngine({ backend, local, options = () => ({}), listening = () => true,
   uuid = () => crypto.randomUUID(), now = Date.now, online = () => true,
-  onData = () => {}, timers = globalThis, vault = createMemoryVault() }) {
+  onData = () => {}, timers = globalThis, vault = createMemoryVault(), capacity = STORAGE_CAPACITY }) {
   const storage = local.storage;
   const debug = createDebugLog(storage, now);
   const record = value => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -136,6 +138,14 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     return [...all.values()].filter(log => !log.deleted && !held(log));
   };
   const completeCopy = remote => completeRecords(records(storage), missingLogs(remote));
+  // H1: a safety copy belongs to the signed-in account, or to signed-out use. Records
+  // another account left on this device stay that account's when they are copied.
+  const viewer = () => user?.id ?? SIGNED_OUT;
+  const copyOwner = () => user ? state.owner || state.previousOwner || user.id : SIGNED_OUT;
+  // G1: called only after a whole operation succeeded. A cleanup failure is retried next time.
+  let held = null;   // the copy being restored, from its confirmation dialog to the end
+  const prune = async () => { try { await vault.prune(viewer(), { keep:held ? [held] : [] }); } catch { /* copies only accumulate */ } };
+  const settled = () => !active || (status.state === 'synced' && !state.importJob && !Object.keys(state.outbox).length);
   // D99 for the replacement done by the sync codec itself (choosing the server records).
   const reloadOtherTabs = () => storage.transact([[EPOCH_KEY, JSON.stringify(uuid())]]);
   // The records a server snapshot would materialize on this device.
@@ -286,13 +296,15 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     // Keep each displaced copy, including unsent reviews. If it cannot be saved and
     // verified, this device keeps its records and stays fenced off from the server.
     const current = records(storage);
-    await vault.add({ reason:'other-device', tag:`generation:${state.generation}`, values:completeCopy() }); guard(version);
+    const owner = copyOwner();
+    await vault.add({ reason:'other-device', tag:`generation:${state.generation}`, values:completeCopy(), owner }); guard(version);
     // Stage the codec away from physical storage. Preserve the opaque local archive.
     const staged = serverRecords(remote.items,next.logs);
     next.observed = Object.fromEntries(createLocal(staged,now).items().map(r =>
       [itemKey(r),{source:local.sourceKey(r),value:JSON.stringify(r.value)}]));
     await commitRecords(staged.snapshot(), [[STATE_KEY,JSON.stringify(pack(next))]], { storage, vault, expected:current, uuid });
     state = next;
+    await prune();
     emit({}); onData({replace:true});
   }
   async function run(urgent = false) {
@@ -376,10 +388,10 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       }
       // D102: whichever side is about to be replaced is copied first.
       if (direction === 'server' && hasData(local.items(), local.logs()))
-        await vault.add({ reason:'choose-server', values:completeCopy() });
+        await vault.add({ reason:'choose-server', values:completeCopy(), owner:copyOwner() });
       if (direction === 'local' && hasData(remote.items, remote.logs)) {
         const logs = Object.fromEntries(remote.logs.map(r => [r.log_id, clone(r)]));
-        await vault.add({ reason:'choose-local', values:serverRecords(remote.items, logs).snapshot() });
+        await vault.add({ reason:'choose-local', values:serverRecords(remote.items, logs).snapshot(), owner:user.id });
       }
       guard(version);
       const uid = user.id, previousOwner = state.owner || state.previousOwner;
@@ -403,6 +415,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
         state.initialized = true; observeLocal(); save(); onData();
       }
       active = true; emit({ state: 'syncing', choice: null }); await syncNow();
+      if (settled()) await prune();
     } catch { if (version === epoch) emit({ state: 'error' }); }
   }
   // Everything, including reviews only the server or the sync history still has.
@@ -449,17 +462,21 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       } catch (error) { if (version === epoch) active = wasActive; throw error; }
     } finally { preparing = false; importing = false; if(active && Object.keys(state.outbox).length)schedule(); }
   }
-  async function importRecords(values, beforeReplace = async () => {}, { trusted = false } = {}) {
+  // H3: the size localStorage would have after writing `values` and `extra`.
+  function fits(values, extra) {
+    const after = storage.snapshot();
+    for (const [key, text] of planRecords(values, extra, storage)) if (text === null) delete after[key]; else after[key] = text;
+    return Object.entries(after).reduce((n, [key, text]) => n + key.length + text.length, 0) <= capacity;
+  }
+  // `copy` is the id of the safety copy being restored.
+  async function importRecords(values, beforeReplace = async () => {}, { trusted = false, copy: restoring = null } = {}) {
     const unreadable = validateValues(values, { lenient: trusted });
+    held = restoring;
     let importedGeneration = null, broken = false;
     await withRecordsHeld(async ({ signed, remote, current, copy, unchanged, broken: interruptedBefore }) => {
       broken = interruptedBefore;
-      // The file itself is kept too when some of it cannot be read or synced.
-      if (Object.values(unreadable).some(Boolean)) await vault.add({ reason:'file', values });
-      // B1: a browser cannot prove that a download was saved. This verified copy does not depend on it.
-      await vault.add({ reason:'import', values:copy });
-      await beforeReplace(copy);
-      if (!unchanged()) throw new BackupError('busy');
+      // The account may have changed since the copy was picked.
+      if (restoring) try { await vault.get(restoring, viewer()); } catch { throw new BackupError('safety_read'); }
       const next = fresh();
       if (signed) {
         const token = importedGeneration = uuid(), decoded = createLocal(rawStore(values),now);
@@ -478,27 +495,52 @@ export function createEngine({ backend, local, options = () => ({}), listening =
           [itemKey(r),{source:local.sourceKey(r),value:JSON.stringify(r.value)}]));
         next.importJob = {expected:remote.generation,token};
       }
+      const extra = [[STATE_KEY,signed ? JSON.stringify(pack(next)) : null]];
+      // H3: refuse before anything changes; a failed write later would only say "not saved".
+      if (!fits(values, extra)) throw new BackupError('large');
+      const owner = copyOwner();
+      // The file itself is kept too when some of it cannot be read or synced.
+      if (Object.values(unreadable).some(Boolean)) await vault.add({ reason:'file', values, owner });
+      // B1: a browser cannot prove that a download was saved. This verified copy does not depend on it.
+      await vault.add({ reason:'import', values:copy, owner });
+      await beforeReplace(copy);
+      if (!unchanged()) throw new BackupError('busy');
       // Data + ownership + durable replace intent are journaled as one replacement.
-      await commitRecords(values,[[STATE_KEY,signed ? JSON.stringify(pack(next)) : null]],
-        { storage, vault, expected:current, uuid });
+      await commitRecords(values, extra, { storage, vault, expected:current, uuid });
       state = next; active = signed; status = { ...status, interrupted:false };
       emit({state:signed?'syncing':user?status.state:'signed-out',choice:null}); onData({replace:true});
     });
     if (active) await syncNow();
     else if (broken && user) await connect(user);
     else if (!user) emit({state:'signed-out',choice:null});
-    return {...status, unreadable, replacementPending:!!state.importJob,
-      importSuperseded:!!importedGeneration && state.generation !== importedGeneration};
+    const superseded = !!importedGeneration && state.generation !== importedGeneration;
+    if (settled() && !superseded) await prune();
+    held = null;
+    return {...status, unreadable, replacementPending:!!state.importJob, importSuperseded:superseded};
   }
-  // D104: `apply` erases the records synchronously, only after the copy is verified.
-  async function resetRecords(apply) {
+  // D104/H2: `write` erases the records. Its writes, together with the sync deletions
+  // they cause, are staged and then committed as one journaled replacement, so a page
+  // kill leaves the complete old or the complete new state. `done` redraws the page.
+  async function resetRecords(write, done = () => {}) {
     await withRecordsHeld(async ({ current, copy, unchanged }) => {
-      await vault.add({ reason:'reset', values:copy });
+      await vault.add({ reason:'reset', values:copy, owner:copyOwner() });
       if (!unchanged() || canonical(records(storage)) !== canonical(current)) throw new BackupError('busy');
-      reloadOtherTabs();
-      apply();
+      const before = clone(state), shown = status.state;
+      let entries, after;
+      try { entries = storage.stage(write); }
+      finally { after = state; state = before; resetStoreCache(); }
+      const values = { ...current }, extra = [];
+      for (const [key, text] of entries) {
+        if (!backupKey(key)) extra.push([key, text]);
+        else if (text === null) delete values[key]; else values[key] = text;
+      }
+      try { await commitRecords(values, extra, { storage, vault, expected:current, uuid }); }
+      catch (error) { emit({ state:shown }); throw error; }
+      state = after; status = { ...status, interrupted:false };
+      done();
     });
     if (active) await syncNow();
+    if (settled()) await prune();
   }
   async function connect(nextUser) {
     if (stopped) return;
@@ -587,7 +629,9 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       return syncNow(urgent);
     },
     choose, importRecords, resetRecords, exportRecords,
-    safety: { list: () => vault.list(), get: id => vault.get(id), remove: id => vault.remove(id) },
+    // Each account, and signed-out use, sees only its own copies (H1).
+    safety: { list: () => vault.list(viewer()), get: id => vault.get(id, viewer()), remove: id => vault.remove(id, viewer()),
+      hold: id => { held = id; } },
     cancelChoice() { emit({ state: 'choice' }); },
     stop() { stopped = true; ++epoch; active = false; cancelTimer(); unsubscribe?.(); pruneOff?.(); authOff?.(); listeners.clear(); },
   };

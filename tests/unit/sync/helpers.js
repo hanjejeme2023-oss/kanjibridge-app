@@ -29,6 +29,19 @@ export function memory(initial = {}) {
       } catch { values.clear();for(const [k,v] of before)values.set(k,v);return false; }
       finally { silent = wasSilent; }
     },
+    // Like S.stage: run the writes, hand them back, leave the disk untouched.
+    stage(fn) {
+      const before = new Map(values), hook = this.onWrite, quota = this.quota;
+      this.onWrite = null; this.quota = Infinity;
+      try {
+        fn();
+        return [...new Set([...before.keys(), ...values.keys()])].filter(k => before.get(k) !== values.get(k))
+          .map(k => [k, values.get(k) ?? null]);
+      } finally {
+        values.clear(); for (const [k,v] of before) values.set(k,v);
+        this.onWrite = hook; this.quota = quota;
+      }
+    },
     signal(flags) { for (const fn of listeners) fn(null, flags); },
     get: (k, d) => values.has(k) ? JSON.parse(values.get(k)) : d,
     set(k, v, flags = {}) { if (this.fail || !put(k, JSON.stringify(v))) return false;

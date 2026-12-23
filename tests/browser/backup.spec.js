@@ -242,3 +242,63 @@ test('D105: the confirmation of a picked file and the first sign-in choice start
   const before=server.rows();await app.page.keyboard.press('Enter');
   await expect(app.page.locator('#sync-choice')).toBeHidden();expect(server.rows()).toEqual(before);
 });
+
+const resetByFooter=async app=>{
+  await app.page.locator('#reset').click();await app.page.locator('#reset').click();await app.page.locator('#reset-confirm').click();
+};
+test('H1: after A resets, B signed in on the same browser sees none of A’s copies; A sees them again',async({browser})=>{
+  const server=fakeServer(),app=await open(browser,server);
+  await grade(app.page,4);await app.sync();
+  await resetByFooter(app);await expect(app.page.locator('#reset-dialog')).toHaveCount(0);
+  await openCopies(app);await expect(app.page.locator('.backup-copy')).toHaveCount(1);
+  const as=async id=>{
+    await app.page.evaluate(()=>window.__KB_SYNC_TEST__.signOut());
+    // A dialog opened by the previous account closes by itself.
+    await expect(app.page.locator('#backup-dialog')).toBeHidden();
+    app.backend.setNextUser(id);await app.page.locator('#sync-login').click();
+    await expect.poll(async()=>(await app.status()).user?.id).toBe(id);
+    await expect.poll(async()=>(await app.status()).state).toMatch(/synced|choice/);
+    if((await app.status()).state==='choice')await app.page.locator('#sync-use-server').click();
+    await openCopies(app);
+  };
+  await as('b');await expect(app.page.locator('.backup-copy').filter({hasText:'リセットの前'})).toHaveCount(0);
+  await app.page.locator('#backup-cancel').click();
+  await as('a');await expect(app.page.locator('.backup-copy').filter({hasText:'リセットの前'})).toHaveCount(1);
+});
+
+test('H2: a signed-in reset that stops halfway through its writes is finished by the next start',async({browser})=>{
+  const server=fakeServer(),app=await open(browser,server,{storage:{kb_read:['old']}});
+  await grade(app.page,4);await app.sync();
+  // From the removal of the cards on, this page changes nothing any more: neither storage nor IndexedDB.
+  await app.page.evaluate(()=>{
+    const set=Storage.prototype.setItem,remove=Storage.prototype.removeItem,put=IDBObjectStore.prototype.put;let dead=false;
+    Storage.prototype.setItem=function(key,value){if(dead)throw new Error('dead');return set.call(this,key,value);};
+    Storage.prototype.removeItem=function(key){if(dead)throw new Error('dead');remove.call(this,key);if(key==='kb_fsrs_vi')dead=true;};
+    IDBObjectStore.prototype.put=function(...args){if(dead)throw new Error('dead');return put.apply(this,args);};
+  });
+  await resetByFooter(app);
+  await expect(app.page.locator('#reset-dialog')).toContainText('リセットできませんでした');
+  expect(await app.value('kb_import_journal')).not.toBeNull();
+  expect(server.rows().logs.filter(r=>!r.deleted)).toHaveLength(1);
+  await app.page.reload();await app.sync();
+  await expect.poll(()=>server.rows().logs.filter(r=>!r.deleted).length).toBe(0);
+  expect(await app.value('kb_import_journal')).toBeNull();expect(await app.value('kb_read')).toEqual([]);
+  expect(await reviewRows(app)).toHaveLength(0);
+  await openCopies(app);await expect(app.page.locator('.backup-copy')).toContainText('復習 1');
+});
+
+test('H3: a file too large to restore is refused with its own message; nothing changes and nothing is downloaded',async({browser})=>{
+  const server=fakeServer(),app=await open(browser,server,{storage:{kb_read:['old']}});
+  await grade(app.page,4);await app.sync();
+  const {createBackup}=await import('../../src/backup/records.js');
+  const values=Object.fromEntries(Object.entries({kb_sm2_version:1,kb_fsrs_archive_version:1,...largeHistory(45000)}).map(([k,v])=>[k,JSON.stringify(v)]));
+  await pick(app,JSON.stringify(await createBackup(values)));
+  const before=await app.page.evaluate(()=>Object.fromEntries(Object.entries(localStorage)));
+  const downloads=[];app.page.on('download',d=>downloads.push(d));
+  await app.page.locator('#backup-confirm').click();
+  await expect(app.page.locator('#backup-dialog')).toContainText('大きすぎて');
+  expect(downloads).toHaveLength(0);expect(await reviewRows(app)).toHaveLength(1);
+  expect(await app.value('kb_read')).toEqual(['old']);expect(await app.value('kb_import_journal')).toBeNull();
+  expect(Object.keys(await app.page.evaluate(()=>Object.fromEntries(Object.entries(localStorage)))).sort()).toEqual(Object.keys(before).sort());
+  expect(server.rows().logs.filter(r=>!r.deleted)).toHaveLength(1);
+});

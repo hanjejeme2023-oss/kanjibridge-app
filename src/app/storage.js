@@ -5,6 +5,14 @@ let silent = 0;
 // older one holds stale memory, so it may not write anything until it reloads.
 export const EPOCH_KEY = 'kb_records_epoch';
 let watched = false, seen = null, onStale = null;
+// While S.stage runs, writes go here instead of the disk.
+let staged = null;
+const read = key => staged?.has(key) ? staged.get(key) : localStorage.getItem(key);
+const write = (key, value) => {
+  if (staged) staged.set(key, value);
+  else if (value === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, value);
+};
 const epoch = () => localStorage.getItem(EPOCH_KEY);
 const notify = (key, options) => { if (!silent) for (const fn of listeners) {
   try { fn(key, options); } catch { /* The local write must remain usable. */ }
@@ -18,6 +26,12 @@ export const S = {
     return true;
   },
   signal(options) { notify(null, options); },
+  // Runs `fn` synchronously: reads see its writes and listeners are told as usual,
+  // but nothing reaches the disk. Returns the writes as [key, raw text or null].
+  stage(fn) {
+    staged = new Map();
+    try { fn(); return [...staged]; } finally { staged = null; }
+  },
   protectPruning(fn) { pruneGuards.add(fn); return () => pruneGuards.delete(fn); },
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   silence(fn) { silent++; try { return fn(); } finally { silent--; } },
@@ -60,7 +74,7 @@ export const S = {
   },
   get(key, fallback) {
     try {
-      const value = localStorage.getItem(key);
+      const value = read(key);
       return value ? JSON.parse(value) : fallback;
     } catch {
       return fallback;
@@ -70,7 +84,7 @@ export const S = {
   set(key, value, options = {}) {
     if (S.stale()) return false;
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      write(key, JSON.stringify(value));
       notify(key, options);
       return true;
     } catch {
@@ -82,7 +96,7 @@ export const S = {
     if (S.stale()) return false;
     try {
       if (options.prune && [...pruneGuards].some(fn => !fn(key))) return false;
-      localStorage.removeItem(key);
+      write(key, null);
       notify(key, options);
       return true;
     } catch {
@@ -95,7 +109,8 @@ export const S = {
     try {
       const out = [];
       for (let i = 0; i < localStorage.length; i++) out.push(localStorage.key(i));
-      return out.filter((key) => key !== null);
+      const stored = out.filter((key) => key !== null);
+      return staged ? [...new Set([...stored, ...staged.keys()])].filter((key) => read(key) !== null) : stored;
     } catch {
       return [];
     }
@@ -103,7 +118,7 @@ export const S = {
   // Raw stored text length (0 when absent or unavailable).
   size(key) {
     try {
-      const value = localStorage.getItem(key);
+      const value = read(key);
       return value === null ? 0 : value.length;
     } catch {
       return 0;

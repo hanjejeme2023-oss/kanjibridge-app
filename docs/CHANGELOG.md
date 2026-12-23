@@ -2,6 +2,15 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-23 — Claude Code (builder) — PR #10 second gate fixes (D106–D110)
+
+- G1: safety copies are removed only after a successful operation, never the one being restored.
+- H1: each copy belongs to an account or to signed-out use; others cannot see, restore or evict it.
+- The newest copy and the one with the most reviews are never removed automatically.
+- H2: a reset is journaled; a page kill leaves the complete old or new records.
+- H3: an import or restore too large for this version is refused before anything changes, with a Japanese message.
+- SQL migration unchanged.
+
 ## 2026-12-23 — Claude Code (builder) — PR #10 owner decisions (D104/D105)
 
 - 「記録をリセット」 now keeps a verified safety copy first, in a new confirmation dialog; restorable from 「置きかえ前の控え」.
