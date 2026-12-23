@@ -59,6 +59,9 @@ const resetRecords = async (page) => {
   } else {
     await page.locator('#reset').click();
     await page.locator('#reset').click();
+    // Its first press left a 3-second timer that writes into the button. Let it fire now: a checkpoint takes the
+    // button out of the page (N16), and a timer firing then is a console error (CI, run 51268372645).
+    await page.waitForTimeout(3500);
   }
   await page.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0); });
 };
