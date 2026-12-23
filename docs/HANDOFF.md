@@ -1,5 +1,11 @@
 # HANDOFF
 
+## Highlight span fixes (gate 2 S1–S3) — 2026-12-23 (Claude Code, builder; D91/D92)
+
+- Branch `fix/ja-highlight-spans`. 1,415 candidate spans read by the same single reader; 99 entries changed (56 exceptions, 10,311 spans). The candidates came from a pattern search, so forms outside the pattern may remain.
+- Kept on purpose: passive/causative voice; fused godan potential (使える, 抑え込める) and volitional (そらそう); volitional translating 吧 (いよう, 散歩しよう) or with no neighbouring want/try word; conditional ば.
+- **Next:** owner checks the preview and merges.
+
 ## PR #9 gate fix — 2026-12-23 (Claude Code, builder; D91/D92 span rules)
 
 - **Spans:** every one of the 10,367 examples was annotated a second time without the existing span shown, and all 1,142 disagreements were decided one by one. Then all exceptions, all spans longer than 8 characters, all false-friend (`ff`) items and every gate-listed key were read again. 798 entries differ from the gated version: 10,312 spans, 55 reasons (merged 40, other 6, particle 5, classifier 3, affix 1, dropped 0; was 23). All gate proposals were followed (`w00135:vi:ff` 返, `w02183:zh:ff` 間).
