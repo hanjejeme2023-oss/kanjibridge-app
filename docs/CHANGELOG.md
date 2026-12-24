@@ -5,6 +5,7 @@ One entry per session, newest first. Each entry gives the date, the author and w
 ## 2026-12-24 — Claude Code (builder) — Common words first (D113)
 
 - New words are introduced in a more useful order: inside each level, the more common word comes first. What you have already studied does not change.
+- The Cards toolbar shows how many days are left until the last new word at your daily number (D114).
 
 ## 2026-12-23 — Claude Code — highlight span fixes from gate 2 (S1–S3, D91/D92)
 

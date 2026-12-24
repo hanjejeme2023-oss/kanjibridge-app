@@ -19,7 +19,7 @@ import { clearUnknown } from './read.js';
 import { render, switchView, updateCounts } from '../nav.js';
 import {
   addExtraNew, canUndo, gradeWithHistory, knownList, knownWithHistory, listeningOn, newPerDay, setListening, preview, pruneHistory, removeStep, restoreKnown,
-  setNewPerDay, skippedList, skipWithHistory, todayQueue, togetherQueue, undo, undoSkip,
+  setNewPerDay, skippedList, skipWithHistory, todayQueue, togetherQueue, undo, undoSkip, daysLeft,
 } from '../srs/index.js';
 import { bumpUi, cardsOf, getCard, getUi, MINUTE, parseKey, setWordFilter } from '../srs/store.js';
 import { configure, fullOrder } from '../srs/context.js';
@@ -52,6 +52,7 @@ const ST={
   settings:'flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center',
   ctl:'display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--sub);white-space:nowrap',
   select:'font:inherit;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;background:var(--paper);color:var(--ink)',
+  goal:'flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 16px;font-size:13px;color:var(--sub)',
   list:'max-width:520px;margin:0 auto;text-align:left',
   listRow:'display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)',
   listHead:'font-weight:600;margin:0 0 4px',
@@ -138,6 +139,13 @@ function listsLinkText(){const langs=langsOf(state.target),known=langs.reduce((s
   const parts=[known?t('cards.known_link',{n:num(known)}):'',skipped?t('cards.skipped_link',{n:num(skipped)}):''];
   return parts[0]&&parts[1]?t('cards.lists_link',{known:parts[0],skipped:parts[1]}):parts[0]||parts[1]}
 
+// D114: how long until the last new word, per language, at the daily number chosen above.
+function renderDaysLeft(){const line=$('#daysleft');if(!line)return;
+  const langs=state.target==='both'?['zh','vi']:langsOf(state.target),together=langs.length>1;
+  const left=langs.map(lang=>({lang,...daysLeft(lang,newPerDay('main',lang))})).filter(x=>x.days>0)
+    .map(x=>`<span>${together?`${esc(t(x.lang==='zh'?'lang.short_zh':'lang.short_vi'))} `:''}${esc(t('cards.days_left',{d:num(x.days),n:num(x.words)}))}</span>`);
+  line.innerHTML=left.join('');line.style.display=left.length?'':'none'}
+
 function renderListsLink(){const link=$('#srslink');if(!link)return;const text=listsLinkText();link.textContent=text;link.style.display=text?'':'none'}
 
 // Stage 3.1 (D59): the undo button is always there; greyed when there is nothing to undo, in practice and in the lists.
@@ -149,7 +157,7 @@ function renderUndo(){setUndoButton('undo-cards',undoEnabled());
   // At 04:00 the history of the day ends: grey the button then, also when nobody touches the page.
   clearTimeout(undoTimer);undoTimer=setTimeout(()=>{if(state.view==='cards')renderUndo()},Math.max(1000,nextDayStart(now())-now()+500))}
 
-function renderToolbar(q){syncTargetButtons();renderSettings();renderListsLink();renderUndo();
+function renderToolbar(q){syncTargetButtons();renderSettings();renderDaysLeft();renderListsLink();renderUndo();
   $('#queueinfo').textContent=q.length&&state.screen==='cards'?t('cards.queue',{n:q.length,m:estimateToday(q)}):'';
   const total=q.length+state.doneToday;$('#prog').style.width=(total?state.doneToday/total*100:100)+'%'}
 
@@ -425,6 +433,7 @@ $('#undo-cards').onclick=performUndo;
 const toolbar=$('#v-cards .toolbar');
 const link=document.createElement('button');link.type='button';link.id='srslink';link.style.cssText=ST.link;link.style.display='none';link.onclick=openLists;toolbar.appendChild(link);
 const settings=document.createElement('div');settings.id='srssettings';settings.style.cssText=ST.settings;toolbar.appendChild(settings);
+const goal=document.createElement('div');goal.id='daysleft';goal.style.cssText=ST.goal;toolbar.appendChild(goal);
 $$('#target button').forEach(b=>{b.onclick=()=>{debugLog('render-reset','target');state.target=state.targetRaw=b.dataset.t;S.set('kb_target',state.target);state.flipped=false;state.cur=null;if(state.screen==='practice'){state.screen='cards';state.practice=null}refreshCards()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.view==='cards'&&dayKey(now())!==state.day){if(state.cur)refreshSyncedCards();else refreshCards()}});
 }

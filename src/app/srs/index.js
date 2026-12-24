@@ -4,7 +4,7 @@ import { newPerDay } from './config.js';
 import { todayQueue } from './queue.js';
 
 export { grade, preview, memory } from './scheduler.js';
-export { todayQueue, togetherQueue } from './queue.js';
+export { todayQueue, togetherQueue, daysLeft } from './queue.js';
 export { newPerDay, setNewPerDay, listeningOn, setListening } from './config.js';
 export { markKnown, restoreKnown, knownList, skipToday, undoSkip, skippedList, addExtraNew } from './today.js';
 export { gradeWithHistory, knownWithHistory, skipWithHistory, undo, canUndo, pruneHistory, removeStep, lastStep } from './undo.js';

@@ -85,6 +85,7 @@
   "cards.play_sep": "　",
   "cards.new_per_day": "1日の新しいカード",
   "cards.estimate_day": "1日約{m}分",
+  "cards.days_left": "このペースなら、新しい言葉はあと{d}日（残り{n}語）",
   "cards.known_link": "もう知ってる（{n}）",
   "cards.already_know": "もう知ってる",
   "cards.skip_today": "今日はパス",
