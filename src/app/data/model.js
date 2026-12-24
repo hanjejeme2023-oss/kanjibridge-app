@@ -1,9 +1,13 @@
 import { splitVals } from '../lib/text.js';
 import { buildOrders } from '../srs/order.js';
 import WORD_FREQ from './word-freq.json' with { type: 'json' };
+import CORRECTIONS from './corrections.json' with { type: 'json' };
+import { applyCorrections } from './corrections.js';
 
-export function buildModel(kb, jaSpans = []) {
-  if (!kb) throw new Error('KB_DATA failed to load');
+// `corrections: null` builds the data exactly as imported (the parity build, which is compared with app v2).
+export function buildModel(imported, jaSpans = [], { corrections = CORRECTIONS } = {}) {
+  if (!imported) throw new Error('KB_DATA failed to load');
+  const kb = corrections ? applyCorrections(imported, corrections) : imported;
 
   const WC_BY_WORD = new Map();
   kb.word_chars.forEach((row) => {
@@ -125,6 +129,6 @@ export function buildModel(kb, jaSpans = []) {
     USAGE,
     GLYPHS,
     // Stage 3 new-card order per language (docs/STAGE3_SPEC.md §5.4).
-    SRS_ORDER: buildOrders(kb, WORD_FREQ),
+    SRS_ORDER: buildOrders(kb, WORD_FREQ, corrections?.skipNew),
   };
 }

@@ -49,6 +49,8 @@ export function zhOrder(words, chars, freq = {}) {
     || a.word_id.localeCompare(b.word_id)).map((row) => row.word_id);
 }
 
-export function buildOrders(kb, freq = {}) {
-  return { zh: zhOrder(kb.words, kb.chars, freq.zh), vi: viOrder(kb.words, freq.vi) };
+// `skip` = { vi: [wordId] }: second copies of one card (D115), never introduced as new.
+export function buildOrders(kb, freq = {}, skip = {}) {
+  const without = (order, ids = []) => { const out = new Set(ids); return order.filter((id) => !out.has(id)); };
+  return { zh: without(zhOrder(kb.words, kb.chars, freq.zh), skip.zh), vi: without(viOrder(kb.words, freq.vi), skip.vi) };
 }

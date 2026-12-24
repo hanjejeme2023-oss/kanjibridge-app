@@ -136,7 +136,7 @@ test('Together: the Cards nav count equals the zh count plus the vi count', asyn
     expect(zh, 'zh: every word of the Chinese order').toBe(model.SRS_ORDER.zh.length);
     expect(vi, 'vi: every word of the Vietnamese order').toBe(model.SRS_ORDER.vi.length);
     expect(both, 'Together = zh + vi').toBe(zh + vi);
-    expect(both, 'with the pinned data').toBe(10820);
+    expect(both, 'with the pinned data').toBe(10811);
   } finally { await app.close(); }
 });
 

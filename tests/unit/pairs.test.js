@@ -19,9 +19,9 @@ const ids = pairWords(order, wordOf);
 function seeded(seed = 7) { let s = seed; return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; }; }
 
 describe('Sound pairs: the words and their syllables (§3.3, §5.2)', () => {
-  it('finds the 3,837 deck words that have both readings, in the Vietnamese order', () => {
-    expect(ids).toHaveLength(3837);
-    expect(new Set(ids).size).toBe(3837);
+  it('finds the 3,828 deck words that have both readings, in the Vietnamese order', () => {
+    expect(ids).toHaveLength(3828);
+    expect(new Set(ids).size).toBe(3828);
     expect(ids.slice(0, 3)).toEqual(['w00132', 'w00342', 'w00487']);
     // The Vietnamese order has level first (all words of the deck without a level sort after those with one).
     expect(ids.every((id) => wordOf(id).p && wordOf(id).v)).toBe(true);
