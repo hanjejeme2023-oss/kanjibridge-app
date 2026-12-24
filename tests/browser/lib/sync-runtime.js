@@ -15,6 +15,8 @@ export function browserBackend() {
     pullItems: (...args) => call('pullItems',...args),
     pullLogs: (...args) => call('pullLogs',...args),
     pushItems: (...args) => call('pushItems',...args),
+    generation: (...args) => call('generation',...args),
+    replaceDataset: (...args) => call('replaceDataset',...args),
     pushLogs: (...args) => call('pushLogs',...args),
   };
 }

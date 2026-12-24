@@ -28,6 +28,16 @@ export function mergeDaily(a, b) {
 }
 export const logHeads = (logs, key) => Object.values(logs).filter(r => r.card_key === key && !r.deleted)
   .map(r => r.log_id).sort();
+// logHeads for every card in one pass; needed once histories reach tens of thousands.
+export function headsIndex(logs) {
+  const out = new Map();
+  for (const log of Object.values(logs)) if (!log.deleted) {
+    if (!out.has(log.card_key)) out.set(log.card_key, []);
+    out.get(log.card_key).push(log.log_id);
+  }
+  for (const ids of out.values()) ids.sort();
+  return out;
+}
 export function rebuildCardResult(key, logs, options, born = false, listening = true) {
   const reviews = Object.values(logs).filter(r => r.card_key === key).map(r => ({
     id: r.log_id, at: Date.parse(r.reviewed_at), rating: r.payload[2], deleted: r.deleted,

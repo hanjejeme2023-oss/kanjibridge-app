@@ -13,8 +13,9 @@ const BASELINE_URL = `${BASELINE_ORIGIN}/index.html`;
 const NEW_URL = `${PARITY_ORIGIN}/app/?lang=ja`;
 const FIXED_TIME = '2026-11-24T10:00:00+09:00';
 // Stage 3 N10 (docs/STAGE3_SPEC.md §13.3): the new keys of §3.2 and kb_newtoday; Stage 3.1 adds kb_srs_undo.
+// D99/D104: kb_records_epoch is the internal marker that makes other tabs reload after a reset.
 // D88 adds only the authorized device-only kb_debug_log; its contents/exclusion have dedicated tests.
-const N10_KEYS = /^(?:kb_sm2_version|kb_fsrs_archive_version|kb_archive_fsrs|kb_debug_log|kb_fsrs_(?:zh|vi)|kb_revkeys|kb_revlog_\d{4}-\d{2}|kb_srs_(?:known|day|cfg|ui|meta|undo)|kb_newtoday)$/;
+const N10_KEYS = /^(?:kb_sm2_version|kb_fsrs_archive_version|kb_archive_fsrs|kb_debug_log|kb_records_epoch|kb_fsrs_(?:zh|vi)|kb_revkeys|kb_revlog_\d{4}-\d{2}|kb_srs_(?:known|day|cfg|ui|meta|undo)|kb_newtoday)$/;
 
 function initScript({ seed, speech = 'voices', storage = {}, storageUnavailable = false }) {
   let randomState = seed >>> 0;
@@ -85,7 +86,7 @@ async function selectorPath(page, normalise) {
       if (current.classList.length) part += `.${[...current.classList].join('.')}`;
       if (current.parentElement) {
         const siblings = [...current.parentElement.children]
-          .filter(sibling => !normalise || !['pairsmode','pairsbox','sync-controls','sync-choice','sync-signout','sync-notice'].includes(sibling.id)); // Stage 3.1 N13: as if the Rules | Sound pairs elements were removed.
+          .filter(sibling => !normalise || !['pairsmode','pairsbox','sync-controls','sync-choice','sync-signout','sync-notice','backup-dialog'].includes(sibling.id)); // Stage 3.1 N13: as if the Rules | Sound pairs elements were removed.
         part += `:nth-child(${siblings.indexOf(current) + 1})`;
       }
       parts.unshift(part);
@@ -169,6 +170,14 @@ export async function withCaptureSetup(pages, name, capture) {
       mark.replaceWith(...saved.nodes);
       return saved;
     }));
+  // N16 (D111): the footer's Reset button of app v2 is in the account menu of the new app. Only that button is
+  // taken out of the baseline page while measuring, then put back in the same place.
+  const resetButton = await pages[0].evaluateHandle(() => {
+    const node = document.querySelector('footer #reset');
+    const saved = node && { node, parent: node.parentNode, next: node.nextSibling };
+    node?.remove();
+    return saved;
+  });
   try {
     if (name.split('-retry-')[0] === 'P1-56') await neutralPointer(pages);
     return await capture();
@@ -187,6 +196,8 @@ export async function withCaptureSetup(pages, name, capture) {
       }
     });
     await jaMarks.dispose();
+    await resetButton.evaluate((saved) => saved?.parent.insertBefore(saved.node, saved.next));
+    await resetButton.dispose();
     await pages[1].evaluate((left) => { document.querySelector('#nav').scrollLeft = left; }, savedScroll);
     await pages[0].evaluate(([stat, mode]) => { document.querySelector('#topstat').textContent = stat; document.querySelector('#ffmode button[data-m="cards"]').textContent = mode; }, [baselineTopstat, baselineMode]);
     if (together) await pages[0].evaluate((text) => { document.querySelector('#count-cards').textContent = text; }, baselineCount);
@@ -222,7 +233,8 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       const logo = clone.querySelector('.bar > a.logo');
       if (logo) { const div = document.createElement('div'); div.className = 'logo'; div.append(...logo.childNodes); logo.replaceWith(div); }
       // N13: the Rules | Sound pairs switch and the Sound pairs box (Stage 3.1) do not exist in app v2.
-      clone.querySelectorAll('#pairsmode, #pairsbox, #sync-controls, #sync-choice, #sync-signout, #sync-notice').forEach(element => element.remove());
+      // N15 (D93, docs/BACKUP.md): neither do #backup-dialog and the #backup-file input state.
+      clone.querySelectorAll('#pairsmode, #pairsbox, #sync-controls, #sync-choice, #sync-signout, #sync-notice, #backup-dialog').forEach(element => element.remove());
       // N4: Japanese has no content notice, including in the live page.
       if (document.querySelector('.content-note')) throw new Error('N4: Japanese content notice must not exist');
     }
@@ -249,7 +261,7 @@ async function rawSnapshot(page, styles, captureScreenshot, normalise) {
       .flatMap(sheet => [...sheet.cssRules].map(allowedRule)) : null;
     const metadata = [...document.head.querySelectorAll('meta,title,link[rel="preconnect"],link[href*="fonts.googleapis.com"]')]
       .map((element) => element.outerHTML);
-    const forms = [...document.querySelectorAll('input')].filter((input) => !input.closest('#v-cards') && !(normalise && input.closest('#pairsbox'))).map((input) => [
+    const forms = [...document.querySelectorAll('input')].filter((input) => !input.closest('#v-cards') && !(normalise && (input.closest('#pairsbox') || input.id === 'backup-file'))).map((input) => [
       input.id ? `#${input.id}` : input.dataset.testCell ? `[data-test-cell="${input.dataset.testCell}"]` : input.outerHTML,
       input.value,
       input.checked,
@@ -392,7 +404,17 @@ export async function createParity(browser, options = {}) {
     // steps click and hover), so that its 62px never moves the clicked controls away from the pointer. Same effect as app v2.
     if (index === 1) {
       await context.addInitScript(() => {
+        // N17 (D112): the layout rules of src/app/selectors.css, and only those, are taken out of the new page, so that
+        // wrapped selectors and ミュート are compared as before. selectors.spec.js tests the new layout.
+        const N17 = ['#v-read #psel', '#v-read #psel button', '.seg.glyph-filters', '.seg.glyph-filters button', 'header #mute', 'header .bar'];
+        // A @media rule goes only when everything inside it is listed.
+        const listed = rule => N17.includes(rule.selectorText) || (!rule.selectorText && !!rule.cssRules?.length && [...rule.cssRules].every(listed));
+        window.__n17 = 0;
         const hide = () => {
+          for (const sheet of document.styleSheets) {
+            if (sheet.href && new URL(sheet.href).origin !== location.origin) continue;
+            for (let i = sheet.cssRules.length - 1; i >= 0; i--) if (listed(sheet.cssRules[i])) { sheet.deleteRule(i); window.__n17++; }
+          }
           const bar = document.querySelector('#pairsmode'); if (bar && bar.style.display !== 'none') bar.style.display = 'none';
           // D75: remove only Stage 4 controls and their two-row mobile header layout from v2 comparison.
           const sync=document.querySelector('#sync-controls');
@@ -434,6 +456,7 @@ export async function createParity(browser, options = {}) {
   await pages[1].goto(NEW_URL, { waitUntil: 'load' });
   await pages[1].waitForFunction(() => document.documentElement.lang === 'ja');
   await Promise.all(pages.map(quiet));
+  expect(await pages[1].evaluate(() => window.__n17), 'N17 removes exactly the six D112 rules').toBe(6);
 
   const api = {
     baseline: pages[0],

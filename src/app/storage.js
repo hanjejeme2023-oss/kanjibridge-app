@@ -1,11 +1,37 @@
 // A successful local write is observable; remote application is explicitly silent.
 const listeners = new Set(), pruneGuards = new Set();
 let silent = 0;
+// D99: every whole-record replacement writes a new epoch. A tab that loaded an
+// older one holds stale memory, so it may not write anything until it reloads.
+export const EPOCH_KEY = 'kb_records_epoch';
+let watched = false, seen = null, onStale = null;
+// While S.stage runs, writes go here instead of the disk.
+let staged = null;
+const read = key => staged?.has(key) ? staged.get(key) : localStorage.getItem(key);
+const write = (key, value) => {
+  if (staged) staged.set(key, value);
+  else if (value === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, value);
+};
+const epoch = () => localStorage.getItem(EPOCH_KEY);
 const notify = (key, options) => { if (!silent) for (const fn of listeners) {
   try { fn(key, options); } catch { /* The local write must remain usable. */ }
 } };
 export const S = {
+  watchEpoch(fn = null) { onStale = fn; try { seen = epoch(); watched = true; } catch { watched = false; } },
+  stale() {
+    if (!watched) return false;
+    try { if (epoch() === seen) return false; } catch { return false; }
+    onStale?.();
+    return true;
+  },
   signal(options) { notify(null, options); },
+  // Runs `fn` synchronously: reads see its writes and listeners are told as usual,
+  // but nothing reaches the disk. Returns the writes as [key, raw text or null].
+  stage(fn) {
+    staged = new Map();
+    try { fn(); return [...staged]; } finally { staged = null; }
+  },
   protectPruning(fn) { pruneGuards.add(fn); return () => pruneGuards.delete(fn); },
   subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   silence(fn) { silent++; try { return fn(); } finally { silent--; } },
@@ -21,6 +47,7 @@ export const S = {
   // Ordered, verified writes. The archive is the first entry, before any reset.
   // Keep exact raw text for rollback (including malformed JSON).
   transact(entries) {
+    if (S.stale()) return false;
     const before = new Map();
     try {
       for (const [key, value] of entries) {
@@ -29,6 +56,7 @@ export const S = {
         else localStorage.setItem(key, value);
         if (localStorage.getItem(key) !== value) throw new Error('storage verification failed');
       }
+      if (watched) seen = epoch();
       return true;
     } catch {
       // Restore deletions before removing the archive. If storage itself stops
@@ -46,7 +74,7 @@ export const S = {
   },
   get(key, fallback) {
     try {
-      const value = localStorage.getItem(key);
+      const value = read(key);
       return value ? JSON.parse(value) : fallback;
     } catch {
       return fallback;
@@ -54,8 +82,9 @@ export const S = {
   },
   // Returns true when the value was stored. Callers from app v2 ignore the result.
   set(key, value, options = {}) {
+    if (S.stale()) return false;
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      write(key, JSON.stringify(value));
       notify(key, options);
       return true;
     } catch {
@@ -64,9 +93,10 @@ export const S = {
     }
   },
   remove(key, options = {}) {
+    if (S.stale()) return false;
     try {
       if (options.prune && [...pruneGuards].some(fn => !fn(key))) return false;
-      localStorage.removeItem(key);
+      write(key, null);
       notify(key, options);
       return true;
     } catch {
@@ -79,7 +109,8 @@ export const S = {
     try {
       const out = [];
       for (let i = 0; i < localStorage.length; i++) out.push(localStorage.key(i));
-      return out.filter((key) => key !== null);
+      const stored = out.filter((key) => key !== null);
+      return staged ? [...new Set([...stored, ...staged.keys()])].filter((key) => read(key) !== null) : stored;
     } catch {
       return [];
     }
@@ -87,7 +118,7 @@ export const S = {
   // Raw stored text length (0 when absent or unavailable).
   size(key) {
     try {
-      const value = localStorage.getItem(key);
+      const value = read(key);
       return value === null ? 0 : value.length;
     } catch {
       return 0;

@@ -1,13 +1,15 @@
-import { expect } from '@playwright/test';
+import { expect, devices } from '@playwright/test';
 import { init, jsonStorage } from './i18n.js';
 import { isAbortedFontError } from './console-errors.js';
 
 export async function openSyncApp(browser, server, { user = 'a', storage = {}, width = 390, query = '', clock = false } = {}) {
   const backend = server.client(user), errors = [], aborted = [];
-  const context = await browser.newContext({ viewport:{width,height:800}, locale:'ja-JP', timezoneId:'Asia/Tokyo', reducedMotion:'reduce' });
+  const {userAgent,isMobile,hasTouch,deviceScaleFactor}=devices['iPhone 13'];
+  const phone = browser.browserType().name()==='webkit' ? {userAgent,isMobile,hasTouch,deviceScaleFactor} : {};
+  const context = await browser.newContext({ ...phone, viewport:{width,height:800}, locale:'ja-JP', timezoneId:'Asia/Tokyo', reducedMotion:'reduce' });
   try {
     await context.exposeBinding('__KB_BACKEND_CALL__', (_source,method,args) => {
-      if (!['session','signIn','signOut','member','ensureProfile','pullItems','pullLogs','pushItems','pushLogs'].includes(method)) throw new Error('unknown test method');
+      if (!['session','signIn','signOut','member','ensureProfile','pullItems','pullLogs','pushItems','pushLogs','generation','replaceDataset'].includes(method)) throw new Error('unknown test method');
       return backend[method](...args);
     });
     await context.addInitScript(init,{storage:jsonStorage({kb_sm2_version:1,...storage}),storageUnavailable:false,noVoices:false,voicesAfter:0,voicesEvent:true});
@@ -27,7 +29,9 @@ export async function openSyncApp(browser, server, { user = 'a', storage = {}, w
     await expect.poll(()=>page.evaluate(()=>window.__KB_SYNC_TEST__.status().state)).not.toBe('syncing');
     return {page,context,backend,
       status:()=>page.evaluate(()=>window.__KB_SYNC_TEST__.status()),
-      async sync() { for(let i=0;i<3;i++) await page.evaluate(()=>window.__KB_SYNC_TEST__.syncNow()); },
+      async sync() {
+        await expect.poll(()=>page.evaluate(()=>typeof window.__KB_SYNC_TEST__?.syncNow)).toBe('function');
+        for(let i=0;i<3;i++) await page.evaluate(()=>window.__KB_SYNC_TEST__.syncNow()); },
       choose:side=>page.evaluate(side=>window.__KB_SYNC_TEST__.choose(side),side),
       value:key=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),
       async close() { try { expect(errors).toEqual([]); } finally { await context.close(); } },

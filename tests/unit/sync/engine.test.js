@@ -195,13 +195,14 @@ it('a conflict that first reaches seven days creates its listening card once', a
   await a.engine.syncNow(); expect(a.storage.get('kb_fsrs_vi')['w0001:l'][4]).toBe(0);
 });
 
-it('page-hide urgency starts a bounded push before network reads', async () => {
+it('page-hide urgency fences the generation then starts a bounded push before data pulls', async () => {
   const s=fakeServer(), a=await make(s);const order=[];
-  const push=a.backend.pushItems.bind(a.backend),pull=a.backend.pullItems.bind(a.backend);
+  const push=a.backend.pushItems.bind(a.backend),pull=a.backend.pullItems.bind(a.backend),generation=a.backend.generation.bind(a.backend);
+  a.backend.generation=async(...args)=>{order.push('generation');return generation(...args);};
   a.backend.pushItems=async(...args)=>{order.push('push');return push(...args);};
   a.backend.pullItems=async(...args)=>{order.push('pull');return pull(...args);};
   a.storage.set('kb_custom',Array.from({length:800},(_,i)=>`w${i}`));
-  await a.engine.syncNow({urgent:true});expect(order[0]).toBe('push');
+  await a.engine.syncNow({urgent:true});expect(order.slice(0,2)).toEqual(['generation','push']);
   expect(s.rows().items.filter(r=>!r.deleted)).toHaveLength(800);expect(s.batches.every(([,n])=>n<=500)).toBe(true);
 });
 
