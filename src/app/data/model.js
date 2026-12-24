@@ -97,6 +97,11 @@ export function buildModel(imported, jaSpans = [], { corrections = CORRECTIONS }
   const CHAR_BY_ID = new Map(kb.chars.map((row) => [row.char_id, row]));
   const CHAR_NOTES = new Map(kb.char_notes);
   const USAGE = new Map(kb.usage.map((row) => [row[0], { zh: row[1], vi: row[2] }]));
+  // D117: character (any written form) -> its Japanese on readings.
+  const CHAR_ON = new Map();
+  for (const field of ['jp', 'key_char', 'simp']) {
+    for (const c of kb.chars) if (c.ja_on_all && !CHAR_ON.has(c[field])) CHAR_ON.set(c[field], c.ja_on_all);
+  }
   const GLYPHS = kb.glyphs.map((row) => {
     const character = CHAR_BY_ID.get(row[0]);
     return [
@@ -128,6 +133,7 @@ export function buildModel(imported, jaSpans = [], { corrections = CORRECTIONS }
     CHAR_NOTES,
     USAGE,
     GLYPHS,
+    CHAR_ON,
     // Stage 3 new-card order per language (docs/STAGE3_SPEC.md §5.4).
     SRS_ORDER: buildOrders(kb, WORD_FREQ, corrections?.skipNew),
   };

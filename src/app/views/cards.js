@@ -3,7 +3,7 @@ import { localeMeta, t, tHtml } from '../../i18n/index.js';
 import { $, $$, esc } from '../dom.js';
 import { judge } from '../lib/judge.js';
 import { exampleKey, splitJa } from '../lib/ja-mark.js';
-import { bestDiff } from '../lib/diff.js';
+import { bestDiff, syllables } from '../lib/diff.js';
 import { toneHint } from '../lib/tone.js';
 import { S } from '../storage.js';
 import { debugLog } from '../debug.js';
@@ -23,6 +23,7 @@ import {
 } from '../srs/index.js';
 import { bumpUi, cardsOf, getCard, getUi, MINUTE, parseKey, setWordFilter } from '../srs/store.js';
 import { configure, fullOrder } from '../srs/context.js';
+import { soundParts } from '../lib/sound-only.js';
 import { isMastered } from '../srs/scheduler.js';
 import { runMigration } from '../srs/migrate.js';
 import { introduce, moreReviewsNote } from '../srs/today.js';
@@ -253,6 +254,11 @@ function renderFront(item,w){const lang=item.lang;
   $$('#cardbox input').forEach(i=>{i.oninput=()=>{i.dataset.typed='1'};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doFlip()}}});
   $('#flip').onclick=doFlip;bindActions()}
 
+// D117: for a word Japanese does not have, the answer side shows how each character's sound carries over.
+function soundOnlyHtml(w,lang){const sounds=lang==='vi'?syllables(w.v,'vi'):syllables(w.p,'zh');
+  const parts=soundParts(w,sounds.map(s=>s.text),model.CHAR_ON);if(!parts)return'';
+  return `<div id="soundonly" style="margin-top:14px"><div class="small sub">${esc(t('cards.sound_only'))}</div><div style="${ST.other}">${parts.map(p=>`<span><span style="font-size:18px;color:var(--ink)">${esc(p.char)}</span> ${esc(p.on)} → ${esc(p.sound)}</span>`).join('')}</div></div>`}
+
 function renderBack(item,w){const lang=item.lang,guess=state.guess;
   if(item.type==='f'){renderFFItem(item);return}
   const verdict=r=>r==='none'?'':r===null?`<div class="you sub">${esc(t('cards.no_input'))}</div>`:r==='ok'?`<div class="you ok">${esc(t('common.correct'))}</div>`:`<div class="you ng">${esc(answerOf(w,lang))}</div>`;
@@ -267,6 +273,7 @@ function renderBack(item,w){const lang=item.lang,guess=state.guess;
       <div class="ans"><div><div class="lang">${esc(t(lang==='vi'?'lang.vi':'lang.zh'))}</div><div class="val">${value}</div>${yours}${verdict(result)}</div></div>
       ${otherLanguage(w,lang)}
       <div class="meta">${metaRule}${metaGlyph}</div>
+      ${soundOnlyHtml(w,lang)}
       ${cardExamples(w,lang==='vi',lang==='zh')}
       ${rateRow()}
       ${state.hardNote&&state.screen!=='practice'?`<div class="sub small" style="margin-top:12px">${esc(t('cards.hard_note'))}</div>`:''}

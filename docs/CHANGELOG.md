@@ -2,6 +2,10 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-24 — Claude Code (builder) — Sound-only words (D117)
+
+- For words Japanese does not have, the answer side shows how each character's sound carries over.
+
 ## 2026-12-24 — Claude Code (builder) — Common words first (D113)
 
 - New words are introduced in a more useful order: inside each level, the more common word comes first. What you have already studied does not change.
