@@ -22,7 +22,7 @@ describe('Sound pairs: the words and their syllables (§3.3, §5.2)', () => {
   it('finds the 3,837 deck words that have both readings, in the Vietnamese order', () => {
     expect(ids).toHaveLength(3837);
     expect(new Set(ids).size).toBe(3837);
-    expect(ids.slice(0, 3)).toEqual(['w00126', 'w00466', 'w00174']);
+    expect(ids.slice(0, 3)).toEqual(['w00132', 'w00342', 'w00487']);
     // The Vietnamese order has level first (all words of the deck without a level sort after those with one).
     expect(ids.every((id) => wordOf(id).p && wordOf(id).v)).toBe(true);
   });

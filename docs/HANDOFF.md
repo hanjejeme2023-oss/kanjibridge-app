@@ -1,5 +1,12 @@
 # HANDOFF
 
+## 役に立つ順番（D113）— 2026-12-24 (Claude Code, builder)
+
+- **内容：** 同じレベルの中で、よく使う言葉を先に出します。`src/app/data/word-freq.json`（作り方：`scripts/word_freq.py`）。勉強したカードは変わりません。
+- **試験：** `tests/unit/pairs.test.js` の「最初の3語」は、新しい順番に合わせて変えました（意図した変更）。
+- **D114：** 「このペースなら、あと何日」を同じ PR に入れました（`daysLeft`、`tests/unit/srs/days-left.test.js`）。
+- **次：** オーナーが Preview で確認して、マージ。そのあと 4 → 1〜3（まちがい直し）。
+
 - PR #10 は 2026-12-24 にマージ済み（cdd55d4）、prod の SQL も適用済み。
 
 ## Highlight span fixes (gate 2 S1–S3) — 2026-12-23 (Claude Code, builder; D91/D92)

@@ -319,6 +319,7 @@ Decided (D40, Q8 (a)):
 - **zh:** `level`, then the highest HSK level among the word's characters (`chars.level`, matched by character; unknown = 99), then the known-kanji score (higher first), then `word_id`. `freq_vi` is not used for Chinese (the bug of §2.4).
 - `kb_custom` words come after the deck, in the order they were added (unchanged from app v2).
 - The order is computed once per language at start.
+- **D113 (2026-12-24):** inside a level, the more common word comes first, before the keys above (`src/app/data/word-freq.json`, made by `scripts/word_freq.py`).
 - **D89:** when new cards are chosen, words with no `:card` example in that language move behind all other words (custom words included); each group keeps the order above.
 
 ### 5.5 Filters

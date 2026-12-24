@@ -60,6 +60,18 @@ describe('new-card order (§5.4, D40)', () => {
     expect(viOrder(words)).toEqual(['w2', 'w3', 'w1', 'w5', 'w4', 'w0']);
   });
 
+  it('D113: inside a level the more common word comes first; the level still decides', () => {
+    const words = [
+      row('w1', '一二', { level: 1, freq_vi: 1 }),
+      row('w2', '一二', { level: 1, freq_vi: 50 }),
+      row('w3', '一二', { level: 1 }),
+      row('w4', '一二', { level: 2 }),
+    ];
+    const freq = { w2: 90, w3: 5, w4: 1000 };
+    expect(viOrder(words, freq)).toEqual(['w2', 'w3', 'w1', 'w4']);
+    expect(zhOrder(words, [], freq)).toEqual(['w2', 'w3', 'w1', 'w4']);
+  });
+
   it('adds custom words last, in the order added, only once and only with the reading', () => {
     const custom = ['c2', 'w1', 'c1', 'c3'];
     configure({ order: { zh: ['w1', 'w2'], vi: ['w2'] }, custom: () => custom, has: (id, lang) => !(id === 'c3' && lang === 'zh') });

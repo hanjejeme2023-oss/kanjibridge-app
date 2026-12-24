@@ -2,6 +2,11 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-24 — Claude Code (builder) — Common words first (D113)
+
+- New words are introduced in a more useful order: inside each level, the more common word comes first. What you have already studied does not change.
+- The Cards toolbar shows how many days are left until the last new word at your daily number (D114).
+
 ## 2026-12-23 — Claude Code — highlight span fixes from gate 2 (S1–S3, D91/D92)
 
 - 99 Japanese highlight entries changed: endings that translate a neighbouring source word (negation, can, must, want/try, please, too) are no longer highlighted, plus the S2/S3 single fixes. Exceptions are now 56 (was 55). Data only; no UI, order or parity change.
