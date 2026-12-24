@@ -1,5 +1,13 @@
 # HANDOFF
 
+- PR #10 は 2026-12-24 にマージ済み（cdd55d4）、prod の SQL も適用済み。
+
+## Highlight span fixes (gate 2 S1–S3) — 2026-12-23 (Claude Code, builder; D91/D92)
+
+- Branch `fix/ja-highlight-spans`. 1,415 candidate spans read by the same single reader; 99 entries changed (56 exceptions, 10,311 spans). The candidates came from a pattern search, so forms outside the pattern may remain.
+- Kept on purpose: passive/causative voice; fused godan potential (使える, 抑え込める) and volitional (そらそう); volitional translating 吧 (いよう, 散歩しよう) or with no neighbouring want/try word; conditional ば.
+- **Next:** owner checks the preview and merges.
+
 ## PR #10：オーナーの追加2件 — 2026-12-23 (Claude Code, builder; D111–D112)
 
 - **追加の指示は、別のセッション経由で受け取りました**（オーナーの文章の転送）。
