@@ -26,5 +26,17 @@ export function applyCorrections(kb, corrections) {
     }
   }
 
-  return { ...kb, words: kb.words.map((row) => words.get(row.word_id)), ff_meanings: [...meanings.values()] };
+  // Card example sentences. A row is [wordId, lang, use, sentence, pinyin, translation, start, len]; the highlight is found
+  // again in the new sentence. These are Vietnamese rows only.
+  const fixes = new Map((corrections.examples || []).map((fix) => [`${fix.word_id}:${fix.lang}`, fix]));
+  const examples = !fixes.size ? kb.examples : kb.examples.map((row) => {
+    const fix = row[2] === 'card' && fixes.get(`${row[0]}:${row[1]}`);
+    if (!fix || row[3] !== fix.old) return row;
+    const sentence = fix.sentence || row[3], target = words.get(row[0]).vi;
+    const start = sentence.toLowerCase().indexOf(target.toLowerCase());
+    if (start < 0) return row;
+    return [row[0], row[1], row[2], sentence, row[4], fix.translation || row[5], start, target.length];
+  });
+
+  return { ...kb, examples, words: kb.words.map((row) => words.get(row.word_id)), ff_meanings: [...meanings.values()] };
 }

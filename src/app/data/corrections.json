@@ -175,5 +175,14 @@
 {"word_id":"w08963","field":"ja_use","old":"used","new":"rare"},
 {"word_id":"w09168","field":"ja_use","old":"used","new":"rare"}
 ],
+"examples":[
+{"word_id":"w04604","lang":"vi","old":"Ông đã có nhiều cống hiến to lớn cho nền y học nước nhà.","translation":"彼は自国の医学界に多大な貢献をした。"},
+{"word_id":"w01494","lang":"vi","old":"Mỗi cá nhân đều có trách nhiệm giữ gìn vệ sinh nơi công cộng.","sentence":"Trách nhiệm giữ sạch nơi công cộng thuộc về từng cá nhân.","translation":"公共の場をきれいに保つ責任は、一人ひとりの個人にあります。"},
+{"word_id":"w00989","lang":"vi","old":"Ông ấy vừa được bầu làm thị trưởng thành phố.","translation":"彼は市長に選ばれたばかりだ。"},
+{"word_id":"w02014","lang":"vi","old":"Du khách nước ngoài rất thích tìm hiểu văn hóa truyền thống Việt Nam.","sentence":"Nhiều du khách nước ngoài quan tâm đến văn hóa truyền thống Việt Nam.","translation":"多くの外国人観光客がベトナムの伝統文化に興味を持っています。"},
+{"word_id":"w01355","lang":"vi","old":"Đây là thành quả sau nhiều năm nghiên cứu vất vả của cả nhóm.","sentence":"Đây là thành quả nghiên cứu sau nhiều năm vất vả.","translation":"これは長年の苦労を重ねた研究の成果だ。"},
+{"word_id":"w06364","lang":"vi","old":"Ban giám đốc đang họp bàn để tìm đối sách trước sự cạnh tranh mới.","sentence":"Hội đồng quản trị đang họp bàn đối sách trước sự cạnh tranh mới."},
+{"word_id":"w01326","lang":"vi","old":"Chưa nhận được tin nhắn của con làm bà cảm thấy bất an.","sentence":"Mãi chưa thấy con liên lạc nên cô ấy cảm thấy bất an."}
+],
 "skipNew":{"vi": ["w00985", "w01650", "w02402", "w03250", "w05371", "w06124", "w06235", "w07488", "w12731"]}
 }

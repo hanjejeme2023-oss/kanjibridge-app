@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import SPANS from '../../src/app/data/example-ja-spans.json' with { type: 'json' };
 import CORRECTIONS from '../../src/app/data/corrections.json' with { type: 'json' };
 import { applyCorrections } from '../../src/app/data/corrections.js';
 import { buildModel } from '../../src/app/data/model.js';
@@ -19,6 +20,18 @@ describe('data corrections (D115)', () => {
     for (const w of CORRECTIONS.warnings) {
       expect(words.get(w.word_id)?.vi, w.word_id).toBe(w.vi);
       expect((words.get(w.word_id).false_friend || '').split(';'), w.word_id).not.toContain('vi');
+    }
+  });
+
+  it('applies every example fix, with the word highlighted and the Japanese highlight still found', () => {
+    const model = buildModel(window.KB_DATA, SPANS);
+    for (const fix of CORRECTIONS.examples) {
+      const x = model.EXAMPLES.get(`${fix.word_id}:${fix.lang}:card`);
+      if (fix.sentence) expect(x.sentence, fix.word_id).toBe(fix.sentence);
+      if (fix.translation) expect(x.translation, fix.word_id).toBe(fix.translation);
+      expect(x.sentence.slice(x.start, x.start + x.len).toLowerCase(), fix.word_id).toBe(model.WORD_BY_ID.get(fix.word_id).v.toLowerCase());
+      const span = model.JA_SPANS.get(`${fix.word_id}:${fix.lang}:card`);
+      expect(x.translation, fix.word_id).toContain(span.span);
     }
   });
 
