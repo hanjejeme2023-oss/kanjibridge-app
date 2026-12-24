@@ -1,4 +1,6 @@
 // Refresh the current screen after remote data is materialized, without reloading the page.
+import { resetStoreCache } from './srs/store.js';
+import { dropPairsRound } from './views/pairs.js';
 import { S } from './storage.js';
 import { state } from './state.js';
 import { model } from './data/instance.js';
@@ -12,7 +14,15 @@ import { $$ } from './dom.js';
 import { refreshSyncedCards, topStat } from './views/cards.js';
 import { debugLog } from './debug.js';
 
-export function refreshSyncedState() {
+export function refreshSyncedState({replace = false} = {}) {
+  if (replace) {
+    resetStoreCache(); stopSpeech(); dropPairsRound();
+    Object.assign(state,{cur:null,flipped:false,guess:'',practice:null,screen:'cards',lastLang:null,
+      undone:null,previews:null,hardNote:false,played:false,shownAt:0,revealAt:null,quiz:null,
+      ffcur:null,ffprev:null,ffbatch:null,ffflipped:false,ffUndone:null,ffShownAt:0,ffRevealAt:null,doneToday:0,srs:S.get('kb_srs',{}),
+      newToday:S.get('kb_newtoday',{date:'',ids:[]})});
+    state.glyphOpened?.clear();
+  }
   const list = key => { const v = S.get(key,[]); return Array.isArray(v) ? v : []; };
   state.custom = [...new Set(list('kb_custom').filter(id => model.ALL_WORD_IDS.has(id)))];
   state.readIds = new Set(list('kb_read').filter(id => model.PASSAGE_IDS.has(id)));
@@ -33,7 +43,8 @@ export function refreshSyncedState() {
   debugLog('sync-apply','apply');
   // The storage/cache is already current. Keep the card DOM, typed input, preview,
   // timestamps, audio showing and undo marker until the learner takes an action.
-  if (state.view === 'cards') refreshSyncedCards();
+  if (replace) render();
+  else if (state.view === 'cards') refreshSyncedCards();
   else if (state.view === 'ff' && state.ffcur) { topStat(); updateCounts(); }
   else render();
 }

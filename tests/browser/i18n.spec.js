@@ -36,14 +36,13 @@ for (const width of [1280, 390]) for (const state of states) test(`switch at ${w
     for (const code of ['en', 'ko', 'ja']) {
       // selectOption does not scroll the select into view; this also tests scroll preservation.
       await page.selectOption(control, code);
-      if (state !== 'reset-armed') await quiet(page);
+      await quiet(page);
       await assertLanguage(page, code);
       expect(await stateSnapshot(page), `${state}: ${code} state`).toEqual(before);
       expect(await storageSnapshot(page), `${state}: ${code} progress`).toEqual(storage);
       expect(await page.evaluate(() => localStorage.getItem('kb_lang'))).toBe(JSON.stringify(code));
       await expect(page.locator(control)).toBeFocused();
       if (state === 'glyph-scrolled') expect(Math.abs(await page.evaluate(() => scrollY) - scroll)).toBeLessThanOrEqual(1);
-      if (state === 'reset-armed') await expect(page.locator('#reset')).toHaveText(catalogs[code]['footer.reset_confirm']);
       await assertNoLeftovers(page, code);
     }
     if (state !== 'glyph-answered') expect(await bodySnapshot(page), `${state}: Japanese body round trip`).toBe(body);
@@ -166,7 +165,7 @@ for (const width of [1280, 390]) for (const code of ['ja', 'en', 'ko']) test(`fo
       };
       const capture = () => ({
         header: rect('header'), main: rect('main'), footer: rect('footer'),
-        storage: rect('footer > span:first-child'), about: rect('#about'), reset: rect('#reset'),
+        storage: rect('footer > span:first-child'), about: rect('#about'),
       });
       const visible = capture();
       const pageWidth = document.documentElement.scrollWidth;
@@ -174,15 +173,13 @@ for (const width of [1280, 390]) for (const code of ['ja', 'en', 'ko']) test(`fo
       return { visible, bottomPadding: parseFloat(style.paddingBottom), rowGap: parseFloat(style.rowGap), viewport: innerWidth, pageWidth };
     });
     expect(geometry.pageWidth, `${code}: no horizontal overflow`).toBeLessThanOrEqual(geometry.viewport);
-    const { footer, storage, about, reset } = geometry.visible;
-    for (const rect of [storage, about, reset]) {
+    const { footer, storage, about } = geometry.visible;
+    for (const rect of [storage, about]) {
       expect(rect.x).toBeGreaterThanOrEqual(footer.x);
       expect(rect.right).toBeLessThanOrEqual(footer.right);
     }
     expect(storage.y, `${code}: storage note on first row`).toBe(footer.y);
-    expect(reset.y, `${code}: Reset stays with About`).toBe(about.y);
     expect(about.y - storage.y, `${code}: at most two footer rows`).toBeLessThanOrEqual(storage.height + geometry.rowGap);
     expect(footer.height, `${code}: at most two rows of footer height`).toBeLessThanOrEqual(storage.height + geometry.rowGap + about.height + geometry.bottomPadding);
-    expect(reset.x - about.right).toBeGreaterThanOrEqual(16);
   } finally { await app.close(); }
 });

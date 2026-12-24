@@ -9,7 +9,9 @@ Branch: `stage4` from `main` **after Stage 3.3 (SM-2) is merged**.
 
 The owner signs in with Google on his Mac and his iPhone and sees **the same progress on both**, including reviews done offline. Nothing is ever lost. Without signing in, the app behaves exactly as before.
 
-Out of scope (Stage 5): privacy policy, account deletion, data export, security headers, open sign-up, other languages.
+Backup export/import is now authorized by D93–D103; see `docs/BACKUP.md`.
+
+Out of scope (Stage 5): privacy policy, account deletion, security headers, open sign-up, other languages.
 
 ## 2. What the owner prepares (agents never do these)
 
@@ -90,7 +92,7 @@ Before writing sync code, list **every** `localStorage` key the app writes today
 | Review logs | yes | `review_logs`, union; undo = tombstone |
 | Other study progress (glyph quiz, rule tests, false-friend learning, "already know", read passages, daily new-card counters) | yes | `items`, one kind each; newer server write wins |
 | User settings (deck options of D80, auto-play, mute, …) | yes | `items`, kind `setting`, `item_id` = setting name |
-| FSRS archive (D87) | no | `kb_archive_fsrs`, device-only; never read for study, replay, export or sync |
+| FSRS archive (D87) | no | `kb_archive_fsrs`, device-only; never read for study, replay or sync; opaque raw backup only (D93) |
 | Undo history (↶) | **no** | device-only (D78) |
 | Sound pairs round state | no | memory only (Stage 3.1) |
 | UI language | no | Japanese only (D71) |
@@ -199,6 +201,11 @@ back toward 3,500,000. Sync metadata needs separate quota/error handling.
 | `kb_archive_fsrs` | D87 timestamped archive of exact raw FSRS-era values, including corrupt/partial data; O(old study data) | device-only; never read or synced | — | — |
 | `kb_fsrs_archive_version` | D87 completion marker, one number | device-only | — | — |
 | `kb_debug_log` | Last 200 diagnostic events (timestamp + bounded event/reason codes only), roughly 15 KB; no answers, account data, URLs or error messages; best-effort writes | device-only; never synced or sent anywhere | — | — |
+| `kb_backup_recovery` | Unused. Written only by the unreleased first version of PR #10; still excluded from export | device-only; never synced | — | — |
+| `kb_records_epoch` | D99 random ID, changed by every whole-record replacement; other open tabs reload instead of writing | device-only | — | — |
+| `kb_import_journal` | D98 marker: a replacement is in progress; removed when complete | device-only | — | — |
+| `kb_sync_state` | Sync cursor, outbox, ownership and history; D101 compact form above 1,000 reviews, roughly 80 chars/review | device-only | — | — |
+| IndexedDB `kanjibridge-safety` | D96 verified safety copies (at most 10) and the D98 journal; not localStorage | device-only; never synced or exported | — | — |
 | `kb_srs_undo` | D78 device snapshots, O(today's actions) | device-only | — | — |
 | `kb_custom` | Reading-added word IDs, O(n) | yes | `custom` | word ID, boolean membership |
 | `kb_unknown` | Unknown word IDs, O(n) | yes | `unknown` | word ID, boolean membership |
@@ -220,7 +227,7 @@ back toward 3,500,000. Sync metadata needs separate quota/error handling.
 
 Stage 4 adds device-only `kb_sync_state` (owner / previous owner, per-table
 cursors, baseline, durable outbox, UUID-to-local-log mapping, last sync and
-replacement/apply journals and observed-local fingerprints). Supabase persists its session under its library-managed
+replacement/apply journals, dataset generation, pending backup import ids (D101) and observed-local fingerprints). Supabase persists its session under its library-managed
 `sb-*-auth-token` key (device-only). Neither enters the sync inventory.
 
 Implementation choice (invisible): normalized membership rows avoid replacing
@@ -230,3 +237,13 @@ per study day; only the current day is materialized back into `kb_srs_day`.
 D87 note: obsolete legacy copies are inputs only to the verified archive/reset
 transaction in `src/app/srs/upgrade.js`; they are not live stores. Sync uses the
 explicit live-key allowlist and never reads or uploads either archive key.
+
+
+D93 backup coverage: all Appendix A persisted study/settings keys and their
+migration/version/UI markers are included as exact raw strings, including
+`kb_lang` (still ignored by D71) and the opaque `kb_archive_fsrs`. The only
+excluded Appendix A keys are `kb_srs_undo`, `kb_debug_log`, `kb_backup_recovery`,
+`kb_records_epoch`, `kb_import_journal` and `kb_sync_state`; sessions and the
+IndexedDB safety copies (D96) are also excluded. The in-memory Sound pairs round
+has no persisted value. See `src/backup/records.js` and `docs/BACKUP.md` for the
+versioned format and restore protocol.

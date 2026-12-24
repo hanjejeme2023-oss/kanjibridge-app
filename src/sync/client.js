@@ -42,22 +42,20 @@ export function createSupabaseBackend(client, redirect = () => location.href) {
     },
     async pullItems(userId, cursor) { return (await pull('items', userId, cursor, ['kind', 'item_id'])).map(decodeItem); },
     pullLogs: (userId, cursor) => pull('review_logs', userId, cursor, ['log_id']),
-    async pushItems(userId, rows) {
-      return (await checked(client.from('items').upsert(rows.map(r => ({ ...encodeItem(r), user_id: userId })),
-        { onConflict: 'user_id,kind,item_id' }).select())).map(decodeItem);
+    async generation(userId) { return checked(client.rpc('sync_generation',{expected_user_id:userId})); },
+    async pushItems(userId, rows, generation) {
+      const data = await checked(client.rpc('sync_push', { expected_user_id:userId, expected_generation:generation,
+        item_rows:rows.map(encodeItem), log_rows:[] }));
+      return data.items.map(decodeItem);
     },
-    async pushLogs(userId, rows) {
-      // Do not upsert immutable live logs. Ignore duplicates, then apply monotonic tombstones.
-      const data = rows.map(r => ({ ...wireLog(r), user_id: userId }));
-      await checked(client.from('review_logs').upsert(data, { onConflict: 'user_id,log_id', ignoreDuplicates: true }));
-      const accepted = [];
-      // Keep UUID filters well below URL limits even when the body batch contains 500 rows.
-      for (let i = 0; i < rows.length; i += 100) {
-        const part = rows.slice(i,i+100), deleted = part.filter(r => r.deleted).map(r => r.log_id);
-        if (deleted.length) await checked(client.from('review_logs').update({ deleted: true }).eq('user_id', userId).in('log_id', deleted));
-        accepted.push(...await checked(client.from('review_logs').select('*').eq('user_id', userId).in('log_id', part.map(r => r.log_id))));
-      }
-      return accepted;
+    async pushLogs(userId, rows, generation) {
+      const data = await checked(client.rpc('sync_push', { expected_user_id:userId, expected_generation:generation,
+        item_rows:[], log_rows:rows.map(wireLog) }));
+      return data.logs;
+    },
+    async replaceDataset(userId, expected, token, items, logs) {
+      return checked(client.rpc('sync_replace', { expected_user_id:userId, expected_generation:expected, replacement_generation:token,
+        item_rows:items.map(encodeItem), log_rows:logs.map(wireLog) }));
     },
   };
 }

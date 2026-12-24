@@ -44,3 +44,12 @@ for (const kind of ['review','same-card review','daily','settings','own push/ack
   if(kind==='daily')expect(a.storage.get('kb_srs_day').vi.new).toContain('w0002');
   if(kind==='settings')expect(a.storage.get('kb_target')).toBe('zh');
 });
+
+it('an explicit dataset replacement clears active card/practice/undo/quiz memory and renders the imported state',()=>{
+  Object.assign(state,{screen:'practice',practice:{keys:['old']},quiz:{old:true}});
+  S.set('kb_target','zh');
+  refreshSyncedState({replace:true});
+  expect(state).toMatchObject({screen:'cards',practice:null,cur:null,flipped:false,guess:'',undone:null,
+    ffcur:null,ffprev:null,ffbatch:null,ffUndone:null,quiz:null,target:'zh'});
+  expect(render).toHaveBeenCalledTimes(1);
+});

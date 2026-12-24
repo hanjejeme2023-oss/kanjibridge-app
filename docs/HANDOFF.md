@@ -1,5 +1,115 @@
 # HANDOFF
 
+## PR #10：オーナーの追加2件 — 2026-12-23 (Claude Code, builder; D111–D112)
+
+- **追加の指示は、別のセッション経由で受け取りました**（オーナーの文章の転送）。
+- **D111：** 「記録をリセット」は右上のメニューのいちばん下です。消える範囲は前と同じ（全部のタブ、両方の言語）。比較の除外は N16（古い画面の下のボタンだけ）。
+- **D112：** 折り返す選択欄（読解、字体の絞り込み）の背景と、ミュートの折り返しを直しました。CSS は `src/app/selectors.css`、比較の除外は N17（その6つの規則だけ）。
+- **761〜1023px：** ミュートを1行にした分、上の行の間隔を 24px → 10px にしました。タブの欄は狭いままですが（前からです）、選んだタブは全部見えます。
+- **次：** 別のセッションの Claude Code が短いゲートをします（D106–D112）。
+
+## PR #10：2回目のゲート FAIL の修正 — 2026-12-23 (Claude Code, builder; D106–D110)
+
+- **内容：** [BACKUP_GATE_2.md](BACKUP_GATE_2.md) の G1・H1・H2・H3 と、オーナーの「復習がいちばん多い控えは消さない」を直しました（ゲート報告は変えていません）。先に失敗する試験を書きました（`tests/unit/backup/gate2.test.js`、`backup.spec.js` の H1・H2・H3）。自分の見直しで、戻している最中に選んだ控えが消える道を1つ見つけ、直しました。
+- **SQL は変わっていません。** 公開の順番（下）もそのままです。
+- **既知の問題（あとで直す）：** 復習が約37,000件より多いと、控えに戻せません・ファイルを読みこめません（D110、何も変えずに知らせます）。1日100件なら約1年です。保存の形を小さくする必要があります。上限の 5,200,000 文字は Chromium と WebKit の実測からの値です。
+- **残っている小さいこと：** ゲートの I1–I7 は直していません。ログアウト中に控えに戻すと、同期の履歴は消えます（D94 のまま）。そのあと別のアカウントでログインすると、D76 の規則になります。
+- **次：** 別のセッションの Claude Code が短いゲートをします（D106–D110）。PR #10 は draft のままです。prod への SQL とマージは、ゲート合格まで待ってください。
+
+## PR #10：オーナーの決定 D104・D105 — 2026-12-23 (Claude Code, builder)
+
+- **D104：** リセットの前に、読みこみと同じ方法で控えを作ります（`resetRecords`、`src/app/ui/reset-dialog.js`）。ログイン中は先に同期するので、オフラインではリセットできません。
+- **D105：** 置きかえ・リセット・削除の確認画面は「キャンセル」が最初の選択です（ゲートの N3 も直りました）。
+- **試験：** 先に失敗を確認しました（`tests/unit/backup/reset.test.js` 5件、`backup.spec.js` の D104・D105 3件）。2回押しでリセットしていた既存の試験（parity・gate・backup）は、新しい確認画面を1回押すように変えました。parity は内部キー `kb_records_epoch` だけを比較から外しました。
+- **`sync-stability.spec.js:84`：** 20回くり返して、失敗は再現しませんでした。候補は1つ見つかりました：同期の最後の受信中に focus などが来ると、そのきっかけは捨てられ、次の同期まで反映されません（一時的な試験で受信を遅らせて確認。`syncNow` の `if (running) return running`、`main` も同じ）。実際の1回の失敗がこれかは、分かりません。記録は失われません。今回は直していません。
+- **次：** 別のセッションの Claude Code がゲートをやり直します（D96–D105）。prod への SQL は、ゲート合格までは適用しないでください。
+
+## PR #10：ゲート FAIL の修正 — 2026-12-23 (Claude Code, builder; D96–D103)
+
+- **内容：** B1・S1–S5 を修正しました（[BACKUP.md](BACKUP.md)、DECISIONS D96–D103、ゲート報告 [BACKUP_GATE.md](BACKUP_GATE.md) は変えていません）。各指摘は、直す前に失敗する試験を書きました（`tests/unit/backup/gate.test.js`、`tests/browser/backup.spec.js` の S1・B1）。
+- **意図的に変えた既存の試験：** 読めないカード／ログ行は「拒否」から「受け付けて報告」に（S5）。選択待ちの読みこみは「実行」から「拒否」に（S3）。控えの場所の確認は `kb_backup_recovery` から IndexedDB に。古いアプリの直接書きこみは「常に拒否」から「置きかえ後に拒否」に（D103）。D71 の検査の例外（控えの select）は削除しました。
+- **直していないもの（ゲートの NIT）：** N6（サーバーが置きかえを何度も拒む場合の取り消し）、N7（ボタンの幅）。N2（件数表示）と N5（招待外の文）は直りました。
+- **検証（ローカル、ポート 4401–4404、全 `npm test` は実行していません）：** 単体 512 / 40 ファイル、build、build 検査 6 成功。Chromium：parity・cards・undo・sm2・upgrade・odd-storage・i18n・nav-owner・backup・sync・stability 成功（D71 の既存 skip あり）。iPhone WebKit backup 13 成功。
+- **一度だけの失敗：** `sync-stability.spec.js:84` が1回失敗し、その後は単独1回・8回くり返し・backup/sync と一緒に2回くり返し、すべて成功しました。失敗の内容は残っていません。原因は未確認です。
+- **未確認：** 実機 iPhone Safari と Mac Chrome の保存画面、実際の Supabase（`test:rls`）、2接続同時の行ロック、20,000件の置きかえの実サーバーでの時間制限。
+- **`main` の取りこみ：** オーナーの指示で `origin/main`（`0ee8d40`、PR #9）を merge commit で取りこみました。衝突は CHANGELOG・DECISIONS・HANDOFF だけで、両方の内容を残しました（D89–D92・N14 は `main`、D93–D103・N15 はこのブランチ）。
+- **次：** 別のセッションの Claude Code がゲートをやり直します。prod への SQL は、ゲート合格までは適用しないでください。
+
+### 公開の順番（すべてオーナーの作業。下の 2026-12-23 handover の順番は、これで置きかえます）
+
+SQL：`supabase/migrations/202612220001_backup_generation.sql`。1回だけ実行します。既存の行は変えません。
+
+1. **dev** に SQL を適用します。（もしこのファイルの前の版を dev にもう適用していたら、実行せずに知らせてください。）
+2. dev で `npm run test:rls -- --prepare`、表示された SQL、`npm run test:rls` を実行します。
+3. PR の Preview（dev 接続）で、Mac Chrome と iPhone Safari を試します。
+4. ゲート合格後、**prod** に同じ SQL を適用します。**今の本番アプリは、そのまま送受信できます。急がなくて大丈夫です。**
+5. PR #10 をマージし、Production の反映を確認します。
+6. Mac と iPhone で、古いタブを閉じてから再読みこみします。同期済みを確認して「記録を書き出す」をします。「記録を読みこむ」はそのあとで使います。
+
+SQL より先にマージしないでください（新しいアプリの同期がエラーになります。記録は端末に残ります）。
+
+**戻し方：** まだ一度も「記録を読みこむ」を使っていなければ、全端末を同期済みにしてから Cloudflare で前のデプロイに戻すだけです（SQL はそのままで大丈夫）。前の版で復習が1,000件をこえる端末は「どちらの記録を使いますか？」が出ることがあります。そのときは「サーバーの記録を使う」を選びます。一度でも読みこみで置きかえたあとは、古い版に戻しません（古い版は送信できません）。世代対応を保ったまま直します。
+
+## PR #10 引き継ぎ：番号の変更と公開の順番 — 2026-12-23 (Claude Code)
+
+- **状態：** 引き継ぎ時、未コミット・未 push はありませんでした（`75b34e1` = origin）。その commit の CI は成功していました。
+- **前の CI 失敗（run 51080773462、13件）：** すべて同じ原因です。D71 の検査が、控えの日付を選ぶ `#backup-recovery-select` を言語切替と数えました。`75b34e1` はこの1つだけを除外し、他の header/footer の select と `#lang-footer` は引き続き禁止します。
+- **番号：** PR #9（`feat/ja-highlight`）が D89–D92 と N14 を使うため、このブランチは **D93–D95** と **N15** にしました。commit の題名は書き換えていません。`DECISIONS`・`HANDOFF`・`CHANGELOG`・`tests/browser/lib/parity.js` は、後でマージする側で手動の競合解消が必要になる場合があります。
+- **検証（ローカル、ポート 4401–4404）：** 単体 497 成功 / 39 ファイル、build 成功、build 検査 6 成功。backup / sync / stability の browser は Chromium 31 成功、iPhone WebKit 8 成功。戻し方の grant / revoke は PGlite（ローカル PostgreSQL）で確認しました。全 `npm test` は実行していません。
+
+### 公開の順番（すべてオーナーの作業）
+
+SQL：`supabase/migrations/202612220001_backup_generation.sql`。1回だけ実行します（2回目は失敗し、何も変わりません）。既存の行は変えません。
+
+1. **dev** に SQL を適用します。
+2. dev で `npm run test:rls -- --prepare`、表示された SQL、`npm run test:rls` を実行します。前のテスト利用者は片付け済みなので、`.env.local` に `KB_RLS_` の行が残っていたら先に消します。
+3. この PR の Preview（dev 接続）で、Mac Chrome と iPhone Safari を試します。dev に適用した後は、世代対応のない他の Preview（PR #9 など）はアップロードできません。
+4. gate が通ったら、**prod** に同じ SQL を適用します。
+5. **すぐに** PR #10 をマージし、Cloudflare の Production の反映を確認します。
+6. Mac と iPhone でページを再読みこみします。同期済みを確認してから、新しいアプリで「記録を書き出す」をします（今の本番アプリには書き出しがありません）。読みこみは、その後で使います。
+
+逆の順番（SQL より先にマージ）にしないでください。新しいアプリの同期がすべてエラーになります。学習記録は端末に残ります。
+
+### 4 と 5 の間（今の本番アプリ）
+
+- 学習はできます。記録は端末に保存されます。
+- サーバーからの受け取り（読みこみ）はできます。
+- **送信はできません。** 送る記録があると同期エラーになります。送信待ちは端末に残り、再試行されます。
+
+### 古い版を開いたままの端末
+
+- 上と同じです。学習できますが、送信できません。再読みこみが必要です。
+- 再読みこみの前にどの端末も「記録を読みこむ」を使っていなければ、送信待ちは新しいアプリがそのまま送ります。
+- 先に別の端末で「記録を読みこむ」を使った場合は、古い端末の未同期の記録は混ざりません。その端末の「置きかえ前の控え」に残ります。だから、**全端末を再読みこみして同期済みにするまで、読みこみは使わないでください。**
+
+### 元に戻す方法
+
+- **SQL だけ適用して、まだマージしない／やめる場合**、または **マージ後でも、まだ一度も読みこみで置きかえていない場合**：
+  1. SQL Editor で確認します。結果が `0` のときだけ次へ進みます。
+     `select count(*) from public.sync_datasets where generation <> '00000000-0000-0000-0000-000000000000';`
+     ログイン中の読みこみが送信待ちの端末がある場合も、戻しません。
+  2. `grant insert, update on public.items, public.review_logs to authenticated;`
+  3. マージ済みなら、Cloudflare Pages で前の Production デプロイへ rollback します（`main` は revert の PR で戻します）。
+  - 新しい表と関数は残して問題ありません。SQL ファイルは再実行しません。新しい版をもう一度出すときは `revoke insert, update on public.items, public.review_logs from authenticated;` だけを実行します。
+- **一度でも置きかえた後：** 古い版へ戻しません。権限も戻しません。古い端末の記録がサーバーに混ざります。世代対応を保ったまま修正を出します。どうしても古い版にすると、学習はできますが送信はできません。
+
+## Backup export / import — 2026-12-22 (Codex, builder; D93–D95)
+
+- **Starting point:** correct primary checkout, clean tree; fetched and fast-forwarded `main` to `dc726d3`, which merges the card-reset fix PR #8. Created the owner-requested `feat/backup`. No main push/merge/history rewrite, service operation, key output or full local `npm test`.
+- **Product:** right-account-menu 「記録を書き出す」「記録を読みこむ」, also available while signed out. One versioned/checksummed JSON with exact raw Appendix A study/settings values, live SM-2 state/logs/daily/practice/deck options, migration markers and opaque D87 archive. Exclude auth/session, sync metadata, undo, diagnostics and recovery bookkeeping. D93 explicitly supersedes only D87's backup exclusion; archive never enters study/replay/sync. Japanese catalog only; English/Korean stay frozen.
+- **Import:** format/version/checksum/live-shape validation precedes confirmation and all writes. Confirmation triggers download of the current records first, then one verified local transaction replaces data, clears undo and commits new ownership + durable replace intent. On local write/verification/quota failure, restore exact raw values and keep views/metadata unchanged. Signed-out import clears the old baseline and affects only this browser; later sign-in follows D76. Signed-in import validates membership/generation online; later communication failure retains a retryable job, including across reload/sign-out/return.
+- **Other-device mechanism:** every server import atomically replaces items/logs and publishes a new UUID generation. Every normal push is a generation-checked RPC under the same per-user `FOR UPDATE` lock. A racing old push either precedes (and is overwritten by) the import, or fails the generation check. `expected_user_id` also binds delayed requests to the authenticated user, preventing a session-switch request from writing into the new account. Direct authenticated table writes are revoked so old clients cannot bypass this check.
+- **Adoption / unsynced reviews:** before pushing, current-version devices detect a different generation, stage a complete server snapshot, and save each displaced raw study/settings copy in device-only `kb_backup_recovery` before replacing live data/metadata atomically. Clear old outbox/cursors/baseline/undo and active Cards/False friends/practice/quiz memory. Old unsynced reviews are kept only in these recoveries, never unioned into the imported dataset. The menu selects/downloads any recovery as a valid backup; later imports do not overwrite earlier copies. Quota failure blocks adoption and old pushes. Recovery size cannot trigger live-log pruning. Ordinary D77/D88 merging/card stability is unchanged.
+- **Retries / races:** lost replace acknowledgement is idempotent via the operation UUID; subsequent local reviews remain in the ordinary outbox and survive retries. Concurrent replacements based on the same old generation do not overwrite each other blindly: the already-committed generation is adopted, displaced input is retained and a Japanese result explains it. Legacy Stage 4 metadata without a generation is treated as the fixed initial generation, so upgrading an old offline device cannot upload pre-import history.
+- **SQL / rollout:** owner-only migration `supabase/migrations/202612220001_backup_generation.sql`; not applied to any external service. `docs/BACKUP.md` describes format/recovery, dev-first RLS/Preview acceptance, prod coordination and old tabs needing reload. The updated real dev RLS script accepts only synthetic `--prepare` accounts because it now exercises full replacement. Local PGlite executes both actual migrations with synthetic auth roles; it is not hosted Supabase evidence. Owner dev RLS and actual iPhone file-save UI remain owner validation steps.
+- **Builder choices (invisible):** canonical SHA-256 checksum over metadata + raw-string values, explicit key allowlist and 50 MiB picker limit; staged codec + existing verified `S.transact`; fixed initial epoch plus random operation UUIDs; dev-only PGlite 0.6.4; focused iPhone WebKit CI pass. Parity normalizes only the newly approved backup dialog and hidden file-input state in addition to the existing sync UI; no old study key/markup/style/pixel check is removed.
+- **Validation:** `npm run test:unit`: **497 passed / 39 files** (42 backup tests, including 8 executable local PostgreSQL cases). `npm run build`: succeeded; `npm run test:build`: **6 passed**. Focused Chromium backup/sync/stability/cards/SM-2/undo/parity: **101 passed / 10 existing D71 skips / 0 failed** (3.1 minutes; parity **23/23**). Final iPhone-profile WebKit backup pass: **8 passed / 0 failed** (11.7 seconds), including actual download + native file chooser events, rollback and all four menu widths. The WebKit context explicitly uses iPhone UA, touch/coarse pointer, mobile viewport and device scale. No full local `npm test`. Ports 4401–4404, one worker; all started test servers/browsers are stopped.
+- **Reproduction commands:** `KB_PREVIEW_PORT=4401 KB_BASELINE_PORT=4402 KB_SYNC_TEST_PORT=4403 KB_PARITY_PORT=4404 npx playwright test tests/browser/backup.spec.js tests/browser/sync.spec.js tests/browser/sync-stability.spec.js tests/browser/cards.spec.js tests/browser/sm2.spec.js tests/browser/undo.spec.js tests/browser/parity.spec.js --trace off --reporter list`; then the same port variables with `npx playwright test --config playwright.backup-webkit.config.js --trace off --reporter list`. Traces were disabled locally only to avoid filling the owner's disk, not to change assertions.
+- **Local test issues resolved:** the initial parity trial exposed only the new hidden `#backup-file` form state (plus its new dialog subtree). Normalize exactly those approved additions, then rerun the unchanged 23 comparisons. A later end-to-end case called the test-only sync API before reload initialization; the helper now waits for that API to exist. The owner's Mac also hit ENOSPC during a failing parity trial; stopped only this assignment's tests, did not kill other projects or delete their files, and used `--trace off --reporter list` for subsequent local verification. CI retains its existing trace policy.
+- **CI follow-up:** latest-head run [51080773462](https://github.com/hanjejeme2023-oss/kanjibridge-app/actions/runs/51080773462) on `241314d` completed unit/build, then Chromium **151 passed / 67 existing D71 skips / 13 failed**. All failures came from the old D71 helper treating every header `select` as a language switch: the new, initially hidden `#backup-recovery-select` is a backup-date selector. Exclude exactly that approved selector while still forbidding every other header/footer select and `#lang-footer`. The backup two-device case now also calls the real Japanese-language guard while recoveries exist and checks the recovery selector's Japanese purpose. Targeted i18n + backup rerun: **26 passed / 35 existing D71 skips / 0 failed** (29.1 seconds), adding 18 unique Chromium passes; local totals **119 unique passed / 45 existing D71 skips**. The updated iPhone-profile WebKit backup pass also succeeded **8/8** (11.7 seconds), including the recovery-language guard. No product behavior, language switch, frozen catalog, old study comparison or assertion tolerance changed. Push the follow-up normally and wait for its latest-head CI.
+- **CI / PR:** implementation `f9c27e6` is pushed to `feat/backup`; [PR #10](https://github.com/hanjejeme2023-oss/kanjibridge-app/pull/10) is draft / base `main`. This documentation follow-up links the review and evidence; wait for its latest-head checks. The final session report and PR checks record the actual CI outcome. The owner applies migrations and merges.
+- **Next:** Claude Code — fresh-session gate of `feat/backup`, including generation fencing, failure rollback, delayed-request user binding, old-client denial, raw archive exclusion from sync, unsynced recovery and latest-head CI; owner dev migration/RLS + Mac/iPhone Preview acceptance, then owner merge. Example-sentence translation highlighting is a separate assignment.
+
 ## PR #9 gate fix — 2026-12-23 (Claude Code, builder; D91/D92 span rules)
 
 - **Spans:** every one of the 10,367 examples was annotated a second time without the existing span shown, and all 1,142 disagreements were decided one by one. Then all exceptions, all spans longer than 8 characters, all false-friend (`ff`) items and every gate-listed key were read again. 798 entries differ from the gated version: 10,312 spans, 55 reasons (merged 40, other 6, particle 5, classifier 3, affix 1, dropped 0; was 23). All gate proposals were followed (`w00135:vi:ff` 返, `w02183:zh:ff` 間).
@@ -16,6 +126,7 @@
 - **Parity:** one new normalisation, N14 (STAGE3_SPEC §13.3).
 - **Local validation:** unit 464 passed / 38 files; build succeeded, build test 6 passed; `check:data` passed; `ja-highlight.spec.js` 13 passed (375/390/768/1280). cards/parity/sm2/gate/undo: 76 passed, 10 existing skips, 1 failed (P3) because the Mac's disk was full (ENOSPC); parity rerun with `--trace=off` 23/23. No full local `npm test`; ports 4421–4424.
 - **Next:** a fresh Codex session gates this branch (include a sample review of the spans), then the owner checks the Cloudflare preview and merges.
+
 
 ## Card reset fix — 2026-12-22 (Codex, builder; D88)
 
@@ -35,9 +146,9 @@
 
 Stage 3.3 and Stage 4 are merged in PR #6 and PR #7 and live on kanjibridge.app since 2026-12-22 (`main` merge `7fa5c6a`). Production migration is applied; production `members` contains only the owner; production sign-ups are OFF. Cloudflare Pages Production uses prod connection values and Preview uses dev values. Dev test users have been cleaned up. Stage 4 owner setup is done. No service was accessed to make this documentation update; these facts come from the owner's assignment.
 
-Current assignment: `fix/card-reset`, in the primary checkout. Reproduce incoming-sync card resets with the fake backend, preserve the active card/answer, add repeated-pull regression coverage and a device-only diagnostic ring buffer. Local ports 4401–4409; never run the full `npm test` locally. Do not use the former Stage 4 checkout or deleted remote stage branches.
+Current assignment: `feat/backup` from merged card-reset `main` (`dc726d3`), in the primary checkout. Build backup export/import and safe cross-device full replacement per D93–D95. Local ports 4401–4409; never run the full `npm test` locally. Do not use the former Stage 4 checkout or deleted remote stage branches.
 
-Work order: this card-reset bug fix → backup export → example-sentence translation highlighting. Export and highlighting need their own later assignments.
+Work order: card-reset PR #8 merged → this backup assignment → example-sentence translation highlighting (separate assignment).
 
 The entries below are historical build/gate records, not current pending deployment or setup instructions. Existing future-stage notes and safety rules remain valid.
 
@@ -641,3 +752,5 @@ Next: fresh-session re-gate #2 — independently verify the Stage 4 gate fixes o
 Next: Codex — reproduce and fix card resets during incoming sync; then backup export, then example-sentence translation highlighting
 
 Next: Claude Code — gate fix/card-reset with failed-before evidence and latest-head CI; then owner preview/merge, backup export, example-sentence translation highlighting
+
+Next: fresh-session gate of feat/backup (D93–D95; this Claude Code session changed only numbering and docs), then the owner follows the release order at the top of this file.

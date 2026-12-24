@@ -112,7 +112,8 @@ describe('locale catalogs', () => {
     }
     expect([...used].filter(key => !Object.hasOwn(catalogs.ja, key)), 'unknown referenced keys').toEqual([]);
     const unused = Object.keys(catalogs.ja).filter(key => !key.startsWith('meta.') && !used.has(key));
-    expect(unused.sort(), 'unused non-meta keys (D71)').toEqual(['header.lang_label', 'notice.content_ja']);
+    // D111: the press-twice text of the old footer button stays in the catalog, as in the approved string tables.
+    expect(unused.sort(), 'unused non-meta keys (D71)').toEqual(['footer.reset_confirm', 'header.lang_label', 'notice.content_ja']);
   });
   it('keeps hard-coded UI text out of source and HTML templates', () => {
     const failures = [];

@@ -2,6 +2,40 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-23 — Claude Code (builder) — Wrapping selectors and ミュート (D112)
+
+- The 読解 text picker and the 字体 filter have an even grey background with every item inside it; the picker's numbers line up in columns. ミュート no longer breaks onto two lines. Layout only.
+
+## 2026-12-23 — Claude Code (builder) — Reset moves to the account menu (D111)
+
+- 「記録をリセット」 is now in the top-right account menu (signed in and signed out), not at the page bottom; one press opens the confirmation.
+
+## 2026-12-23 — Claude Code (builder) — PR #10 second gate fixes (D106–D110)
+
+- G1: safety copies are removed only after a successful operation, never the one being restored.
+- H1: each copy belongs to an account or to signed-out use; others cannot see, restore or evict it.
+- The newest copy and the one with the most reviews are never removed automatically.
+- H2: a reset is journaled; a page kill leaves the complete old or new records.
+- H3: an import or restore too large for this version is refused before anything changes, with a Japanese message.
+- SQL migration unchanged.
+
+## 2026-12-23 — Claude Code (builder) — PR #10 owner decisions (D104/D105)
+
+- 「記録をリセット」 now keeps a verified safety copy first, in a new confirmation dialog; restorable from 「置きかえ前の控え」.
+- Dialogs that replace, reset or delete records start on キャンセル; Enter and Escape cancel.
+
+## 2026-12-23 — Claude Code (builder) — PR #10 gate fixes (D96–D103)
+
+- B1: a verified safety copy in IndexedDB before any replacement; new menu item 「置きかえ前の控え」 to export, restore and delete copies (D96, D102). The download is offered but no longer relied on.
+- S1: other open tabs reload and cannot write (D99). S2: journaled replacement, repaired at next start, never pushed half-done (D98). S3: signed-in import syncs first or does not start (D97). S4: compact sync metadata, 20,000 reviews work signed in (D101). S5: unreadable cards are reported and kept (D100).
+- SQL: keep direct writes until the first full import, then refuse them by trigger; no period without pushing (D103).
+- The confirm button and texts changed accordingly; all Japanese only.
+
+## 2026-12-23 — Claude Code — PR #10 handover
+
+- Renumber the backup decisions to D93–D95 and label the backup parity normalisation N15, because PR #9 already uses D89–D92 and N14. No behaviour change.
+- Write the owner's release order, old-tab behaviour and rollback steps into HANDOFF.
+
 ## 2026-12-23 — Claude Code — PR #9 gate fix: highlight spans and N14 (D91/D92)
 
 - Re-annotated all 10,367 Japanese highlight positions and corrected 798 entries under the written span rules; exceptions are now 55 (was 23).
@@ -13,6 +47,17 @@ One entry per session, newest first. Each entry gives the date, the author and w
 - The Japanese example translation now highlights the part for the target word on cards and in the false-friend views: 10,344 of 10,367 examples; 23 exceptions are listed in `docs/JA_HIGHLIGHT_EXCEPTIONS.md`.
 - The annotation is new data made by Claude in this repository; the pinned `data.js`, its manifest and its hash are unchanged.
 - Parity gains one narrow normalisation (N14) for the new mark.
+
+## 2026-12-22 — Codex — Backup export / import (D93–D95)
+
+- Add Japanese backup export/import items to the top-right account menu, including while signed out. Download one checksummed, versioned JSON of exact Appendix A study/settings values and the opaque FSRS archive; exclude sessions, sync metadata, undo, diagnostics and recovery bookkeeping.
+- Validate before confirmation; automatically download current records before full replacement. Commit local raw data, undo removal and durable sync intent with verified writes/rollback. Preserve exact SM-2 schedules. Signed-out import stays local and resets its previous sync baseline.
+- Add generation-fenced SQL RPCs: atomic server replacement and stale-write rejection share a per-user lock and bind the request to the authenticated user. Other devices preserve displaced data (including unsynced reviews) in selectable local recovery copies, clear old pending state and adopt the new server generation without resurrecting old logs. Keep ordinary D77/D88 sync unchanged.
+- Add executable local PostgreSQL/RLS tests, two-device races/retry/rollback coverage, Chrome and iPhone WebKit download/picker tests and responsive menu checks. Add a focused WebKit CI pass and update the owner-run dev RLS script. No full local `npm test`; no Supabase/Cloudflare/Google operation. The migration remains owner-applied; rollout/recovery instructions are in `docs/BACKUP.md`.
+- Validation counts, the initial hidden-input parity mismatch, the resolved reload-readiness race and the machine disk-space interruption are recorded in HANDOFF. Existing learning-data, markup, style and pixel comparisons remain intact; only the new backup UI is normalized.
+
+- CI follow-up: the old D71 helper counted the new backup-date selector as a language switch. Exclude only that exact selector, continue forbidding all other header/footer selectors, and check Japanese UI with actual recovery data. Targeted i18n/backup passes and the initial CI evidence are in HANDOFF.
+
 
 ## 2026-12-22 — Codex — Preserve study cards during sync (D88)
 

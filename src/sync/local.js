@@ -87,12 +87,14 @@ export function createLocal(storage = S, now = Date.now) {
     // Preserve every surviving local row verbatim so device-only undo snapshots remain valid.
     const keys = storage.get('kb_revkeys', []), indices = Array.isArray(keys) ? keys.slice() : [];
     const months = new Map(), used = new Map();
+    const position = new Map();
+    indices.forEach((k,i) => { if (!position.has(k)) position.set(k,i); });
     for (const log of Object.values(logs).filter(r => !r.deleted && !r.pruned).sort((a,b) => Number(!!b.local) - Number(!!a.local) || a.log_id.localeCompare(b.log_id, 'en'))) {
       const month = log.reviewed_at.slice(0,7), key = `kb_revlog_${month}`;
       if (!months.has(key)) { months.set(key, []); used.set(key, new Set()); }
-      if (!indices.includes(log.card_key)) indices.push(log.card_key);
+      if (!position.has(log.card_key)) position.set(log.card_key, indices.push(log.card_key) - 1);
       let row = log.local?.row?.slice() ?? log.payload.slice();
-      row[1] = indices.indexOf(log.card_key);
+      row[1] = position.get(log.card_key);
       // Independent devices may review at the identical millisecond. Keep both.
       const taken = used.get(key); let id = row[0];
       while (taken.has(id)) id++;

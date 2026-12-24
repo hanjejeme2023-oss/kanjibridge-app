@@ -38,7 +38,7 @@ export function upgrade() {
       fsrs ? studyKey(key) : legacy && key === LEGACY_KEY));
     const entries = [];
     if (Object.keys(values).length) {
-      // Never read an archive in normal app operation, exports or replay.
+      // Never read an archive for study or replay. D93 backs up its opaque raw text.
       // Do not overwrite an existing archive if completion was interrupted.
       if (snapshot[ARCHIVE_KEY] !== undefined) return false;
       entries.push([ARCHIVE_KEY, JSON.stringify({

@@ -313,9 +313,9 @@ export function lastStudied() {
 // ---------- storage guard (§3.7) ----------
 
 export function kbSize() {
-  // D87 archive is device-only and never read by the running app. Its size must
+  // Device-only archive/recovery snapshots have separate verified quota handling. Their size must
   // not make the live-log guard repeatedly prune unrelated SM-2 history.
-  return S.keys().filter((key) => key.startsWith('kb_') && key !== 'kb_archive_fsrs')
+  return S.keys().filter((key) => key.startsWith('kb_') && !['kb_archive_fsrs','kb_backup_recovery'].includes(key))
     .reduce((sum, key) => sum + key.length + S.size(key), 0);
 }
 
