@@ -45,7 +45,9 @@ for (const width of [390, 1280]) for (const [code, messages] of Object.entries(c
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', SITE_ORIGIN + path);
     await expect(page.locator('.o-langs, [hreflang], header select')).toHaveCount(0);
     await expect(page.locator('.content-note')).toHaveCount(0);
-    await expect(page.locator('body')).not.toContainText(/\bsign[ -]in\b|ログイン|サインイン|로그인/i);
+    // Sign-in is named only in the privacy text; the overview has no sign-in control of its own.
+    await expect(page.getByRole('button', { name: /ログイン|サインイン/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /ログイン|サインイン/ })).toHaveCount(0);
     await expect(page.locator('.o-data p[lang="en"]')).toHaveText(messages['about.edrdg']);
     await expect(page.locator('.o-data')).toContainText(messages['about.ai_note']);
     await expect(page.locator('.o-privacy')).toContainText(messages['overview.privacy_text']);

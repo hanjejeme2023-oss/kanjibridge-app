@@ -63,9 +63,9 @@ try {
     const token = randomUUID();
     const rows = {
       profiles: { user_id: aid },
-      items: { user_id: aid, kind: 'rls_test', item_id: token, value: { ok: true }, updated_at: '2000-01-01T00:00:00Z' },
+      items: { user_id: aid, kind: 'rls_test', item_id: token, value: { ok: true }, updated_at: '2000-01-01T00:00:00Z', deleted: false },
       review_logs: { user_id: aid, log_id: token, card_key: 'rls:zh:r', reviewed_at: new Date().toISOString(),
-        payload: [Date.now(), 0, 3, 0, -600, 0, 0, 0], updated_at: '2000-01-01T00:00:00Z' },
+        payload: [Date.now(), 0, 3, 0, -600, 0, 0, 0], updated_at: '2000-01-01T00:00:00Z', deleted: false },
     };
     for (const [table, row] of Object.entries(rows)) {
       let own;

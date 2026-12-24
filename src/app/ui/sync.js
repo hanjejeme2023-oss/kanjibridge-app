@@ -103,7 +103,9 @@ export function initSyncUI(sync, { onReset } = {}) {
   async function showCopies() {
     let copies;
     try { copies=await sync.safety.list(); } catch { showResult('safety_read'); return; }
-    view(t('backup.copies'),copies.length?t('backup.copies_note'):t('backup.copies_none'));
+    // Signed in, an empty list also says where the copies made while signed out are (gate 3, J1).
+    const none=sync.status().user?`${t('backup.copies_none')}${t('backup.copies_signed_out')}`:t('backup.copies_none');
+    view(t('backup.copies'),copies.length?t('backup.copies_note'):none);
     for(const copy of copies) {
       const row=element('div',{class:'backup-copy',style:'border-top:1px solid var(--line);padding:10px 0;'});
       const open=async action=>{
