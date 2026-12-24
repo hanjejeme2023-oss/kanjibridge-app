@@ -2,6 +2,10 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-24 — Claude Code (builder) — Common words first (D113)
+
+- New words are introduced in a more useful order: inside each level, the more common word comes first. What you have already studied does not change.
+
 ## 2026-12-23 — Claude Code (builder) — Wrapping selectors and ミュート (D112)
 
 - The 読解 text picker and the 字体 filter have an even grey background with every item inside it; the picker's numbers line up in columns. ミュート no longer breaks onto two lines. Layout only.

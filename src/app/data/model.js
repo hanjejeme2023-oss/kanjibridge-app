@@ -1,5 +1,6 @@
 import { splitVals } from '../lib/text.js';
 import { buildOrders } from '../srs/order.js';
+import WORD_FREQ from './word-freq.json' with { type: 'json' };
 
 export function buildModel(kb, jaSpans = []) {
   if (!kb) throw new Error('KB_DATA failed to load');
@@ -124,6 +125,6 @@ export function buildModel(kb, jaSpans = []) {
     USAGE,
     GLYPHS,
     // Stage 3 new-card order per language (docs/STAGE3_SPEC.md §5.4).
-    SRS_ORDER: buildOrders(kb),
+    SRS_ORDER: buildOrders(kb, WORD_FREQ),
   };
 }

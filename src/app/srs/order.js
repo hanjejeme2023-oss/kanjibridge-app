@@ -27,22 +27,28 @@ export function maxCharLevel(row, levels) {
 
 const level = (row) => row.level ?? 99;
 
-export function viOrder(words) {
+// D113: inside a level the more common word comes first. `freq` = { wordId: figure }, higher is more common
+// (src/app/data/word-freq.json, made by scripts/word_freq.py). A word without a figure counts as 0.
+const common = (freq, a, b) => (freq[b.word_id] ?? 0) - (freq[a.word_id] ?? 0);
+
+export function viOrder(words, freq = {}) {
   return words.filter((row) => isDeck(row) && row.vi).sort((a, b) => level(a) - level(b)
+    || common(freq, a, b)
     || (a.freq_vi ?? Number.MAX_SAFE_INTEGER) - (b.freq_vi ?? Number.MAX_SAFE_INTEGER)
     || knownKanjiScore(b) - knownKanjiScore(a)
     || a.word_id.localeCompare(b.word_id)).map((row) => row.word_id);
 }
 
-export function zhOrder(words, chars) {
+export function zhOrder(words, chars, freq = {}) {
   const levels = charLevels(chars);
   const key = new Map(words.map((row) => [row.word_id, maxCharLevel(row, levels)]));
   return words.filter((row) => isDeck(row) && row.pinyin).sort((a, b) => level(a) - level(b)
+    || common(freq, a, b)
     || key.get(a.word_id) - key.get(b.word_id)
     || knownKanjiScore(b) - knownKanjiScore(a)
     || a.word_id.localeCompare(b.word_id)).map((row) => row.word_id);
 }
 
-export function buildOrders(kb) {
-  return { zh: zhOrder(kb.words, kb.chars), vi: viOrder(kb.words) };
+export function buildOrders(kb, freq = {}) {
+  return { zh: zhOrder(kb.words, kb.chars, freq.zh), vi: viOrder(kb.words, freq.vi) };
 }
