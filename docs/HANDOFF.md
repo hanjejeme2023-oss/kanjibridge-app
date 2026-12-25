@@ -1,5 +1,11 @@
 # HANDOFF
 
+## 例文の点検（D118）— 2026-12-25 (Claude Code, builder)
+
+- PR #12 と PR #13（改良 1〜6、D113〜D117）は公開済みです。
+- 新しい順番で最初に出るベトナム語 約860語の例文を AI が読み、8つ直しました（人は確認していません）。`corrections.json` の `examples` は 15 件です。
+- **次：** オーナーが8つを見て、マージ。そのあと 860 語より後ろの例文。
+
 ## データのまちがい直し（D115）— 2026-12-24 (Claude Code, builder)
 
 - `src/app/data/corrections.json`（作成は別のセッションの AI の判定。人は確認していません）。自動チェック：`tests/unit/corrections.test.js`。例文の直し（2番）は、まだデータがありません。

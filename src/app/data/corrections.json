@@ -182,7 +182,15 @@
 {"word_id":"w02014","lang":"vi","old":"Du khách nước ngoài rất thích tìm hiểu văn hóa truyền thống Việt Nam.","sentence":"Nhiều du khách nước ngoài quan tâm đến văn hóa truyền thống Việt Nam.","translation":"多くの外国人観光客がベトナムの伝統文化に興味を持っています。"},
 {"word_id":"w01355","lang":"vi","old":"Đây là thành quả sau nhiều năm nghiên cứu vất vả của cả nhóm.","sentence":"Đây là thành quả nghiên cứu sau nhiều năm vất vả.","translation":"これは長年の苦労を重ねた研究の成果だ。"},
 {"word_id":"w06364","lang":"vi","old":"Ban giám đốc đang họp bàn để tìm đối sách trước sự cạnh tranh mới.","sentence":"Hội đồng quản trị đang họp bàn đối sách trước sự cạnh tranh mới."},
-{"word_id":"w01326","lang":"vi","old":"Chưa nhận được tin nhắn của con làm bà cảm thấy bất an.","sentence":"Mãi chưa thấy con liên lạc nên cô ấy cảm thấy bất an."}
+{"word_id":"w01326","lang":"vi","old":"Chưa nhận được tin nhắn của con làm bà cảm thấy bất an.","sentence":"Mãi chưa thấy con liên lạc nên cô ấy cảm thấy bất an."},
+{"word_id":"w00164","lang":"vi","old":"Ngành hỏa xa được xây dựng từ xưa.","sentence":"Ngành hỏa xa có lịch sử lâu đời.","translation":"鉄道業には長い歴史がある。"},
+{"word_id":"w00451","lang":"vi","old":"Ông là một danh họa hữu danh thời bấy giờ.","sentence":"Ông là một họa sĩ hữu danh thời bấy giờ."},
+{"word_id":"w01044","lang":"vi","old":"Cô ấy vừa đi học đồng thời vừa đi làm thêm.","sentence":"Cô ấy đi học, đồng thời đi làm thêm."},
+{"word_id":"w01009","lang":"vi","old":"Bạn không được tự ý lấy đồ của người khác một cách tùy tiện.","sentence":"Bạn không được tùy tiện lấy đồ của người khác."},
+{"word_id":"w01639","lang":"vi","old":"Học kỳ này kết quả học tập của em có nhiều tiến bộ.","translation":"今学期、君の学業成績は大いに進歩した。"},
+{"word_id":"w02075","lang":"vi","old":"Chó nghiệp vụ được huấn luyện rất bài bản từ nhỏ.","translation":"警察犬は小さい頃からしっかりと訓練される。"},
+{"word_id":"w01287","lang":"vi","old":"Em ấy quyết định bảo lưu kết quả học tập một năm.","translation":"あの子は1年間休学し、それまでの成績を保持することにした。"},
+{"word_id":"w01841","lang":"vi","old":"Đây là những thông tin hoàn toàn xác thực.","translation":"これらは完全に確実な情報だ。"}
 ],
 "skipNew":{"vi": ["w00985", "w01650", "w02402", "w03250", "w05371", "w06124", "w06235", "w07488", "w12731"]}
 }
