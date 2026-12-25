@@ -4,7 +4,8 @@
 
 - スマホで言葉をタップすると、説明がタブのすぐ上に出ます。× で閉じます（`src/app/views/read.js` の `phoneSheet`、`src/app/app-ui.css`）。パソコンの画面は変わりません。
 - **テスト：** `tests/browser/reading-phone.spec.js`。
-- **次：** 自動テストのあと、オーナーが画像を見て、公開するか決める。
+- **公開：** PR #20（2026-12-26、f194ba6）。
+- **次：** なし。
 
 ## 「広義」のベトナム語の読み（D126）— 2026-12-25 (Claude Code, builder)
 
