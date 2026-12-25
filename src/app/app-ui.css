@@ -82,3 +82,16 @@ main{padding-top:24px}
   #cardbox .rate .pill,.ff-card .rate .pill{min-width:0;padding:8px 2px;font-size:14px}
   .rate .key,#flip .key,#lagain .key{display:none}
 }
+
+/* phone, answer side: the word gets smaller, so the example sentence fits above the buttons */
+@media(max-width:760px){
+  .stage:has(.reveal) .giant{font-size:min(54px,16vw)}
+  .stage:has(.reveal) .readings{margin-top:2px;font-size:17px}
+  .stage .reveal{margin-top:6px}
+  .reveal .ans+div{margin-top:4px !important}
+  .reveal .meta{margin-top:6px}
+  .reveal .tag{font-size:12px;padding:2px 10px;margin-top:3px}
+  .reveal .examples{margin-top:8px}
+  .reveal .example>.small.sub:first-child{display:none}
+  .reveal .example{padding-top:6px;line-height:1.5}
+}

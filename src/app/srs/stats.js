@@ -36,7 +36,7 @@ export function studyStats(now) {
   return { today: days.get(today) || 0, streak: streakOf(days, today), recent };
 }
 
-// Reading cards, counted as in the header (習得): mastered, started but not mastered, all words.
+// Reading cards, counted as in the header: mastered, started but not mastered, all words.
 export function wordStats(lang) {
   let mastered = 0, started = 0;
   for (const [id, arr] of Object.entries(cardsOf(lang))) {
