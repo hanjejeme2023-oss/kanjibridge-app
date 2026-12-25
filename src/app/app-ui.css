@@ -1,4 +1,4 @@
-/* D119 (trial): account panel with a dashboard, and study screens that fit without scrolling.
+/* D119 (trial): account panel with a dashboard, and phone study screens that fit without scrolling.
    Not loaded in the parity build, which compares the study screens with app v2. */
 
 /* account button and panel */
@@ -37,21 +37,22 @@
 .pf-actions .pill{font-size:13px;padding:7px 8px !important}
 #sync-menu #reset{font-size:13px}
 
-/* less empty space on every screen */
-main{padding-top:24px}
-.tab-explain{margin:0 0 14px}
-.toolbar{margin-bottom:16px}
-.progress{margin-bottom:48px}
-.giant{font-size:clamp(76px,14vw,116px)}
-.readings{margin-top:10px}
-.answer-in{margin-top:22px;gap:12px}
-.reveal{margin-top:22px}
-.meta{margin-top:14px}
-#cardbox .rate,.ff-card .rate{position:sticky;bottom:0;z-index:2;background:var(--paper);margin-top:18px;padding:10px 0}
 #toolbar-more{display:none}
 
-/* phone: tabs at the bottom, card settings behind one button */
+/* The computer layout stays as it was: scrolling is fine there (owner, 2026-12-25). */
+
+/* phone: tabs at the bottom, card settings behind one button, less empty space */
 @media(max-width:760px){
+  main{padding-top:24px}
+  .tab-explain{margin:0 0 14px}
+  .toolbar{margin-bottom:16px}
+  .progress{margin-bottom:48px}
+  .giant{font-size:clamp(76px,14vw,116px)}
+  .readings{margin-top:10px}
+  .answer-in{margin-top:22px;gap:12px}
+  .reveal{margin-top:22px}
+  .meta{margin-top:14px}
+  #cardbox .rate,.ff-card .rate{position:sticky;bottom:0;z-index:2;background:var(--paper);margin-top:18px;padding:10px 0}
   header{backdrop-filter:none;background:var(--paper)}
   header .bar{height:52px;gap:10px;padding:0 14px}
   .logo{flex:none}
