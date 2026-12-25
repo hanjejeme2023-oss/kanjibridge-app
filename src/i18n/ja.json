@@ -286,5 +286,22 @@
   "reset.failed_online": "ログイン中のリセットには、インターネットが必要です。記録は変えていません。",
   "reset.failed_unsynced": "サーバーと同期できないので、リセットしませんでした。記録は変えていません。少し待ってから、もう一度お試しください。",
   "reset.failed_choice": "先に「どちらの記録を使いますか？」で記録を選んでください。記録は変えていません。",
-  "reset.failed": "リセットできませんでした。記録は変えていません。ほかのタブを閉じて、もう一度お試しください。"
+  "reset.failed": "リセットできませんでした。記録は変えていません。ほかのタブを閉じて、もう一度お試しください。",
+  "cards.settings": "設定",
+  "profile.title": "プロフィール",
+  "profile.login": "Google でログイン",
+  "profile.signed_out": "ログインしていません",
+  "profile.signed_out_note": "記録はこの端末だけにあります。",
+  "profile.account_label": "プロフィール：{name}",
+  "profile.welcome": "{name} でログインしました。",
+  "profile.streak": "続けた日",
+  "profile.today": "今日の回答",
+  "profile.left": "今日の残り",
+  "profile.days": "{n}日",
+  "profile.answers": "{n}回",
+  "profile.cards": "{n}枚",
+  "profile.week": "この7日間の回答",
+  "profile.week_label": "この7日間の回答の数：{list}",
+  "profile.progress": "覚えた言葉",
+  "profile.words": "習得 {learned}・学習中 {started}・全部 {total}"
 }

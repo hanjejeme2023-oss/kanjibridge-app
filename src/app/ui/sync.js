@@ -3,6 +3,8 @@ import { readBackup, summarize, BackupError } from '../../backup/records.js';
 import { downloadBackup } from '../../backup/download.js';
 import { t } from '../../i18n/index.js';
 import { keepSelectedTabVisible } from '../nav.js';
+import { dashboardHtml, displayName, initial } from './profile.js';
+import { toast } from './toast.js';
 
 const panelStyle = 'border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);padding:20px;box-shadow:0 10px 35px #0002;';
 const time = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
@@ -23,26 +25,42 @@ export function dialog(id, title) {
   d.append(heading); document.body.append(d); return d;
 }
 
+const PERSON='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/></svg>';
+// Set by the login button: the page reloads after Google, and only then a message may say that it worked.
+const LOGIN_MARK='login_started';
+const mark={set(){try{sessionStorage.setItem(LOGIN_MARK,'1');}catch{/* optional */}},
+  take(){try{const on=sessionStorage.getItem(LOGIN_MARK)==='1';sessionStorage.removeItem(LOGIN_MARK);return on;}catch{return false;}}};
+
 export function initSyncUI(sync, { onReset } = {}) {
-  const bar=document.querySelector('header .bar'), nav=document.querySelector('#nav');
-  const controls=element('div',{id:'sync-controls',style:'display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:2px;position:relative;flex-shrink:0;max-width:min(26vw,180px);margin-left:auto;'});
-  const statusButton=element('button',{id:'sync-status',type:'button',class:'sub small',style:'border:0;padding:0;background:none;font-size:11px;max-width:180px;text-align:right;cursor:pointer;flex-basis:100%;'});
+  const bar=document.querySelector('header .bar');
+  const controls=element('div',{id:'sync-controls'});
+  const statusButton=element('button',{id:'sync-status',type:'button'});
   statusButton.setAttribute('aria-live','polite');
-  const login=button(t('sync.login'),'sync-login',()=>sync.signIn());
+  const login=button(t('sync.login'),'sync-login',()=>signIn());
   const account=button(t('sync.account'),'sync-account',()=>{});
   account.setAttribute('aria-label',t('sync.account'));
-  account.textContent='';account.style.cssText+='width:36px;height:32px;padding:6px;';
-  account.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/></svg>';
+  account.style.cssText='';
   account.setAttribute('aria-expanded','false'); account.setAttribute('aria-controls','sync-menu');
-  const menu=element('section',{id:'sync-menu','aria-label':t('sync.account'),style:panelStyle+'position:absolute;right:0;top:calc(100% + 8px);width:min(320px,calc(100vw - 28px));z-index:10;max-height:calc(100dvh - 110px);overflow:auto;display:flex;flex-direction:column;gap:12px;align-items:stretch;'});
+  const menu=element('section',{id:'sync-menu','aria-label':t('profile.title')});
+  const signIn=()=>{mark.set();return sync.signIn();};
   // The hidden attribute needs an inline override because the panel uses display:flex.
   const hideMenu=()=>{menu.hidden=true;menu.style.display='none';account.setAttribute('aria-expanded','false');};
-  const showMenu=()=>{menu.hidden=false;menu.style.display='flex';account.setAttribute('aria-expanded','true');[...menu.querySelectorAll('button')].find(b=>!b.hidden)?.focus();};
+  const showMenu=()=>{drawStats();menu.hidden=false;menu.style.display='flex';account.setAttribute('aria-expanded','true');closeMenu.focus({preventScroll:true});menu.scrollTop=0;};
   account.onclick=()=>{if(menu.hidden){showMenu();void refreshNote();}else hideMenu();};
-  const email=element('div',{style:'overflow-wrap:anywhere;font-size:13px;'});
-  const last=element('div',{class:'sub small'});
-  menu.append(email,button(t('sync.now'),'sync-now',()=>{hideMenu();if(sync.status().choice)openChoice();else void sync.syncNow();}),last,
+  const closeMenu=element('button',{id:'profile-close',type:'button',class:'pf-close',text:'×','aria-label':t('backup.close')});
+  closeMenu.onclick=()=>{hideMenu();account.focus();};
+  const avatar=element('div',{class:'pf-avatar','aria-hidden':'true'}), name=element('div',{class:'pf-name'});
+  const email=element('div',{class:'sub small'}), last=element('div',{class:'sub small'});
+  const who=element('div',{class:'pf-who'}), whoText=element('div');
+  whoText.append(name,email,last);who.append(avatar,whoText);
+  const menuLogin=button(t('profile.login'),'profile-login',()=>{hideMenu();void signIn();});
+  menuLogin.className='pill dark';
+  const stats=element('div',{id:'profile-stats'});
+  const drawStats=()=>{stats.innerHTML=dashboardHtml();};
+  const itemActions=element('div',{class:'pf-actions'});
+  itemActions.append(button(t('sync.now'),'sync-now',()=>{hideMenu();if(sync.status().choice)openChoice();else void sync.syncNow();}),
     button(t('sync.logout'),'sync-logout',()=>{hideMenu();signout.showModal();}));
+  menu.append(closeMenu,who,menuLogin,stats,itemActions);
   const exportButton=button(t('backup.export'),'backup-export',async()=>{
     hideMenu();try { await downloadBackup(sync.exportRecords()); } catch { showResult('error'); }
   });
@@ -51,7 +69,8 @@ export function initSyncUI(sync, { onReset } = {}) {
   const picker=element('input',{id:'backup-file',type:'file',accept:'.json,application/json',hidden:''});
   // Shown only while a copy made because of another device exists.
   const otherNote=element('p',{text:t('backup.recovery'),class:'small',style:'margin:0;',hidden:''});
-  for(const node of [exportButton,importButton,otherNote,copiesButton])menu.insertBefore(node,menu.querySelector('#sync-logout'));
+  menu.insertBefore(otherNote,itemActions);
+  itemActions.append(exportButton,importButton,copiesButton,itemActions.querySelector('#sync-logout'));
   menu.append(picker);
   // D111: the destructive item is last, below a divider, in the error colour. One press opens the confirmation.
   const resetButton=button(t('footer.reset'),'reset',()=>{hideMenu();account.focus();onReset?.();});
@@ -179,43 +198,35 @@ export function initSyncUI(sync, { onReset } = {}) {
     serverSummary.textContent=t('sync.summary',{side:t('sync.server'),cards:st.choice.server.cards,time:time(st.choice.server.lastReview)});
     shownChoice=st.choice;if(!choice.open){choice.showModal();cancelChoice.focus();}
   }
-  statusButton.onclick=()=>sync.status().choice?openChoice():sync.status().user?sync.syncNow():sync.signIn();
+  statusButton.onclick=()=>sync.status().choice?openChoice():sync.status().user?sync.syncNow():signIn();
   const labels={synced:()=>t('sync.synced'),syncing:()=>t('sync.syncing'),pending:()=>t('sync.syncing'),
     offline:()=>t('sync.offline'),error:()=>t('sync.error'),choice:()=>t('sync.choose_status')};
   const off=sync.subscribe(st=>{
     // A list or confirmation opened by one account must not stay up for another (H1).
     const who=st.user?.id??null;
     if(who!==shownUser){shownUser=who;if(backupDialog.open&&!busy){pending=null;deleting=null;sync.safety.hold(null);backupDialog.close();}}
-    controls.style.maxWidth=st.user?'min(26vw,180px)':'min(40vw,180px)';
+    if(st.user&&mark.take())toast(t('profile.welcome',{name:displayName(st.user)}));
+    if(st.user){account.dataset.signed=st.choice?'choice':st.state;account.textContent=initial(st.user);}
+    else if(account.dataset.signed||!account.firstChild){delete account.dataset.signed;account.innerHTML=PERSON;}
+    account.setAttribute('aria-label',st.user?t('profile.account_label',{name:displayName(st.user)}):t('sync.account'));
+    avatar.classList.toggle('in',!!st.user);if(st.user)avatar.textContent=initial(st.user);else avatar.innerHTML=PERSON;
+    name.textContent=st.user?displayName(st.user):t('profile.signed_out');menuLogin.hidden=!!st.user;
     login.hidden=!!st.user;account.hidden=false;notice.hidden=st.state!=='not-member'&&!st.interrupted;
     noticeText.textContent=st.interrupted?t('backup.interrupted'):t('sync.not_member');noticeLogout.hidden=!!st.interrupted;
-    email.hidden=!st.user;last.hidden=!st.user;
+    last.hidden=!st.user;
     menu.querySelector('#sync-now').hidden=!st.user;menu.querySelector('#sync-logout').hidden=!st.user;
-    email.textContent=st.user?.email??'';last.textContent=t('sync.last',{time:time(st.lastSync)});
+    email.textContent=st.user?st.user.email??'':t('profile.signed_out_note');last.textContent=t('sync.last',{time:time(st.lastSync)});
     const label=st.choice?()=>t('sync.choose_status'):labels[st.state];
-    statusButton.hidden=!label||(!st.user&&st.state!=='error');statusButton.textContent=label?label():'';
+    statusButton.hidden=!label||(!st.user&&st.state!=='error');statusButton.textContent=label?label():'';statusButton.title=statusButton.textContent;
     if(!st.user){hideMenu();if(choice.open)choice.close();shownChoice=null;}
     if(st.choice&&shownChoice!==st.choice)openChoice();
     if(!st.choice&&choice.open)choice.close();
-    layout();
-  });
-  const media=matchMedia('(max-width:760px)');
-  function layout() {
-    // Parity tests hide this approved addition and restore the old header explicitly.
-    if(getComputedStyle(controls).display==='none')return;
-    if(innerWidth<=760){
-      bar.style.cssText='height:auto;min-height:60px;flex-wrap:wrap;row-gap:6px;padding-top:8px;padding-bottom:8px;';
-      nav.style.cssText='order:5;flex-basis:100%;width:100%;flex-shrink:0;';
-      bar.querySelector('.logo').style.flex='1';
-    }else{
-      bar.removeAttribute('style');nav.removeAttribute('style');bar.querySelector('.logo').removeAttribute('style');
-    }
+    if(!menu.hidden)drawStats();
     keepSelectedTabVisible();
-  }
-  const resize=()=>layout();window.addEventListener('resize',resize);media.addEventListener('change',resize);layout();
+  });
+  keepSelectedTabVisible();
   const outside=event=>{if(!controls.contains(event.target))hideMenu();};
   const escape=event=>{if(event.key==='Escape'&&!menu.hidden){hideMenu();account.focus();}};
   document.addEventListener('click',outside);document.addEventListener('keydown',escape);
-  return ()=>{off();window.removeEventListener('resize',resize);media.removeEventListener('change',resize);
-    document.removeEventListener('click',outside);document.removeEventListener('keydown',escape);};
+  return ()=>{off();document.removeEventListener('click',outside);document.removeEventListener('keydown',escape);};
 }
