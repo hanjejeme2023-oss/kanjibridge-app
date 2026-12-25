@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { buildModel } from '../../../src/app/data/model.js';
-import { judge } from '../../../src/app/lib/judge.js';
+import { judge, viKey } from '../../../src/app/lib/judge.js';
 import { answerDiff, syllables } from '../../../src/app/lib/diff.js';
 
 const c = { window: {} };
@@ -41,4 +41,18 @@ describe('D: full-width input of a Japanese IME', () => {
   it('Chinese with U+3000', () => expect(judge('xué　shēng', 'zh', ['xuéshēng'])).toBe('ok'));
   it('full-width letters zh', () => expect(judge('ｘｕｅｓｈｅｎｇ', 'zh', ['xuéshēng'])).toBe('ok'));
   it('full-width letters vi', () => expect(judge('ｈｏｃ　ｓｉｎｈ', 'vi', ['học sinh'])).toBe('ok'));
+});
+describe('E: i / y spelling (D122)', () => {
+  it('accepts both spellings, with and without spaces and tone marks', () => {
+    for (const [typed, stored] of [['hành lý', 'hành lí'], ['quản lí', 'quản lý'], ['ly ức', 'lí ức'], ['quanli', 'quản lý'], ['ki', 'kỳ'], ['công ti', 'công ty'], ['mi thuât', 'mỹ thuật']])
+      expect(judge(typed, 'vi', [stored]), typed).toBe('ok');
+  });
+  it('does not mix words where i and y are different sounds', () => {
+    for (const [typed, stored] of [['tai', 'tay'], ['thúi', 'thúy'], ['hai', 'hay'], ['mai', 'may']]) expect(judge(typed, 'vi', [stored]), typed).toBe('ng');
+  });
+  it('makes no two different deck words equal, except spelling variants of one word', () => {
+    const old = (v) => plain(v.toLowerCase()).replace(/ /g, ''), by = new Map();
+    for (const w of model.WORDS) if (w.v) by.set(viKey(w.v), (by.get(viKey(w.v)) || new Set()).add(old(w.v)));
+    for (const set of by.values()) expect(new Set([...set].map((x) => x.replace(/y/g, 'i'))).size, [...set].join()).toBe(1);
+  });
 });

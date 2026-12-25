@@ -26,22 +26,54 @@ export function applyCorrections(kb, corrections) {
     }
   }
 
+  // Chinese warnings (D120): the word already has its Chinese meaning card; only the flag was missing.
+  for (const id of corrections.warningsZh || []) {
+    const key = `${id}:zh`, flags = (words.get(id)?.false_friend || '').split(';').filter(Boolean);
+    if (!words.has(id) || flags.includes('zh') || !meanings.get(key)?.meaning_ja) continue;
+    change(id, { false_friend: flags.concat('zh').join(';') });
+    meanings.set(key, { ...meanings.get(key), is_trap: true });
+  }
+
   for (const { word_id: id, lang, old, new: value } of corrections.meanings || []) {
     const key = `${id}:${lang}`;
     if (meanings.get(key)?.meaning_ja === old) meanings.set(key, { ...meanings.get(key), meaning_ja: value });
   }
+  for (const { word_id: id, lang, old, new: value } of corrections.readings || []) {
+    const key = `${id}:${lang}`;
+    if (meanings.get(key)?.reading === old) meanings.set(key, { ...meanings.get(key), reading: value });
+  }
 
-  // Card example sentences. A row is [wordId, lang, use, sentence, pinyin, translation, start, len]; the highlight is found
-  // again in the new sentence. These are Vietnamese rows only.
-  const fixes = new Map((corrections.examples || []).map((fix) => [`${fix.word_id}:${fix.lang}`, fix]));
+  // Example sentences. A row is [wordId, lang, use, sentence, pinyin, translation, start, len]; the highlight is found
+  // again in the new sentence. A fix is for the `card` row unless it names another `use`.
+  const fixes = new Map((corrections.examples || []).map((fix) => [exampleFixKey(fix), fix]));
   const examples = !fixes.size ? kb.examples : kb.examples.map((row) => {
-    const fix = row[2] === 'card' && fixes.get(`${row[0]}:${row[1]}`);
+    const fix = fixes.get(`${row[0]}:${row[1]}:${row[2]}`);
     if (!fix || row[3] !== fix.old) return row;
-    const sentence = fix.sentence || row[3], target = words.get(row[0]).vi;
-    const start = sentence.toLowerCase().indexOf(target.toLowerCase());
+    const word = words.get(row[0]), target = row[1] === 'zh' ? word.simp || word.trad : word.vi;
+    const sentence = fix.sentence || row[3], start = sentence.toLowerCase().indexOf(target.toLowerCase());
     if (start < 0) return row;
-    return [row[0], row[1], row[2], sentence, row[4], fix.translation || row[5], start, target.length];
+    return [row[0], row[1], row[2], sentence, fix.pinyin || row[4], fix.translation || row[5], start, target.length];
   });
 
-  return { ...kb, examples, words: kb.words.map((row) => words.get(row.word_id)), ff_meanings: [...meanings.values()] };
+  const notes = new Map((corrections.notes || []).map((fix) => [fix.char_id, fix]));
+  const char_notes = kb.char_notes.map((row) => (notes.get(row[0])?.old === row[1] ? [row[0], notes.get(row[0]).new] : row));
+
+  // Reading passages. `tokens` lists replaced runs of tokens by their place in the imported text, `old`/`new` the translation.
+  const texts = new Map((corrections.passages || []).map((fix) => [fix.passage_id, fix]));
+  const passages = kb.passages.map((row) => {
+    const fix = texts.get(row.passage_id);
+    if (!fix) return row;
+    const tokens = row.tokens.slice();
+    for (const run of (fix.tokens || []).slice().sort((left, right) => right.at - left.at)) {
+      if (run.old.every((text, i) => row.tokens[run.at + i]?.t === text)) tokens.splice(run.at, run.old.length, ...run.new);
+    }
+    return { ...row, tokens, translation_ja: fix.old === row.translation_ja ? fix.new : row.translation_ja };
+  });
+
+  return {
+    ...kb, examples, char_notes, passages,
+    words: kb.words.map((row) => words.get(row.word_id)), ff_meanings: [...meanings.values()],
+  };
 }
+
+export const exampleFixKey = (fix) => `${fix.word_id}:${fix.lang}:${fix.use || 'card'}`;

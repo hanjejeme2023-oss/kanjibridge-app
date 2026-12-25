@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import SPANS from '../../src/app/data/example-ja-spans.json' with { type: 'json' };
 import CORRECTIONS from '../../src/app/data/corrections.json' with { type: 'json' };
-import { applyCorrections } from '../../src/app/data/corrections.js';
+import { applyCorrections, exampleFixKey } from '../../src/app/data/corrections.js';
 import { buildModel } from '../../src/app/data/model.js';
 
 const window = {};
@@ -28,15 +28,52 @@ describe('data corrections (D115)', () => {
     for (const c of CORRECTIONS.meanings) expect([find(raw, c), find(fixed, c)], c.word_id).toEqual([c.old, c.new]);
   });
 
+  it('applies every Chinese warning and corrected reading', () => {
+    const words = byId(raw), after = byId(fixed);
+    const find = (kb, id, lang) => kb.ff_meanings.find((row) => row.word_id === id && row.lang === lang);
+    for (const id of CORRECTIONS.warningsZh) {
+      expect((words.get(id).false_friend || '').split(';'), id).not.toContain('zh');
+      expect(after.get(id).false_friend.split(';'), id).toContain('zh');
+    }
+    for (const c of CORRECTIONS.readings) {
+      expect([find(raw, c.word_id, c.lang).reading, find(fixed, c.word_id, c.lang).reading], c.word_id).toEqual([c.old, c.new]);
+    }
+  });
+
+  it('applies every corrected character note', () => {
+    const before = new Map(raw.char_notes), after = new Map(fixed.char_notes);
+    for (const c of CORRECTIONS.notes) expect([before.get(c.char_id), after.get(c.char_id)], c.char_id).toEqual([c.old, c.new]);
+  });
+
+  it('applies every passage fix, with known words and a gloss or a word on every token', () => {
+    const words = byId(raw), find = (kb, id) => kb.passages.find((row) => row.passage_id === id);
+    for (const fix of CORRECTIONS.passages) {
+      const before = find(raw, fix.passage_id), after = find(fixed, fix.passage_id);
+      if (fix.new) expect([before.translation_ja, after.translation_ja], fix.passage_id).toEqual([fix.old, fix.new]);
+      const texts = before.tokens.map((token) => token.t);
+      for (const run of (fix.tokens || []).slice().sort((left, right) => right.at - left.at)) {
+        expect(texts.splice(run.at, run.old.length, ...run.new.map((token) => token.t)), `${fix.passage_id} ${run.at}`).toEqual(run.old);
+      }
+      expect(after.tokens.map((token) => token.t), fix.passage_id).toEqual(texts);
+      for (const token of after.tokens) {
+        if (token.word_id) expect(words.has(token.word_id), `${fix.passage_id} ${token.t}`).toBe(true);
+        else expect(!!token.gloss_ja || token.punct, `${fix.passage_id} ${token.t}`).toBe(true);
+      }
+    }
+  });
+
   it('applies every example fix, with the word highlighted and the Japanese highlight still found', () => {
     const model = buildModel(window.KB_DATA, SPANS);
     for (const fix of CORRECTIONS.examples) {
-      const x = model.EXAMPLES.get(`${fix.word_id}:${fix.lang}:card`);
+      const x = model.EXAMPLES.get(exampleFixKey(fix));
       if (fix.sentence) expect(x.sentence, fix.word_id).toBe(fix.sentence);
       if (fix.translation) expect(x.translation, fix.word_id).toBe(fix.translation);
-      expect(x.sentence.slice(x.start, x.start + x.len).toLowerCase(), fix.word_id).toBe(model.WORD_BY_ID.get(fix.word_id).v.toLowerCase());
-      const span = model.JA_SPANS.get(`${fix.word_id}:${fix.lang}:card`);
-      expect(x.translation, fix.word_id).toContain(span.span);
+      if (fix.pinyin) expect(x.pinyin, fix.word_id).toBe(fix.pinyin);
+      if (fix.lang === 'zh' && fix.sentence) expect(fix.pinyin, fix.word_id).toBeTruthy();
+      const word = model.WORD_BY_ID.get(fix.word_id);
+      expect(x.sentence.slice(x.start, x.start + x.len).toLowerCase(), fix.word_id).toBe((fix.lang === 'zh' ? word.z : word.v).toLowerCase());
+      const span = model.JA_SPANS.get(exampleFixKey(fix));
+      if (!span.none) expect(x.translation, fix.word_id).toContain(span.span);
     }
   });
 
