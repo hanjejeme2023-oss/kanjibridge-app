@@ -34,6 +34,7 @@ test('SM-2 buttons, undo, custom steps, validation, persistence and reset on mob
     await save();
     await expect(labels.nth(2)).toHaveText('20分後');
     await page.reload();
+    await page.locator('#toolbar-more').click();
     await open();
     await expect(steps).toHaveValue('2m 20m');
     await expect(page.locator('[name=reviewLimit]')).toHaveValue('50');
