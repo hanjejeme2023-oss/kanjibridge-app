@@ -1,5 +1,10 @@
 # HANDOFF
 
+## 「広義」のベトナム語の読み（D126）— 2026-12-25 (Claude Code, builder)
+
+- quảng ngãi（省の名前）を quảng nghĩa に直しました。言葉の ID、順番、学習の記録は変わりません。
+- **次：** 自動テストに合格したら本番へ（オーナーの OK ずみ）。
+
 ## 「保存できませんでした」の知らせ（D125）— 2026-12-25 (Claude Code, builder)
 
 - ブラウザが学習の記録を保存できないとき、画面の上に知らせと「もう一度保存」のボタンを出します。保存できなかった記録はタブの中に残り、保存できるようになったら書きます（`src/app/storage.js` の `keepUnsaved` / `saveAgain`、`src/app/ui/unsaved.js`）。
