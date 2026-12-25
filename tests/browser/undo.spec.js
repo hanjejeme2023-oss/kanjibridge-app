@@ -403,7 +403,9 @@ for (const [code, locale, strings] of [['en', 'en-US', en], ['ja', 'ja-JP', ja],
       await expect(undoButton(page)).toHaveAttribute('aria-label', fill(strings['common.undo_title'], { keys: 'Ctrl+Z' }));
       // The progress line to the card: the button is under the progress bar and clear of the header.
       const bar = await page.locator('.progress').boundingBox();
-      expect(box.y).toBeGreaterThan(bar.y + bar.height);
+      // D119: on a phone it stands to the left of the bar, not below it.
+      if (width === 390) expect(box.x + box.width).toBeLessThanOrEqual(bar.x);
+      else expect(box.y).toBeGreaterThan(bar.y + bar.height);
       expect(box.y + box.height).toBeLessThan(withButton - (await page.evaluate(() => scrollY)));
     } finally { await app.close(); }
   });

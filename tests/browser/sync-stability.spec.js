@@ -6,11 +6,14 @@ process.env.TZ='Asia/Tokyo';
 test.setTimeout(45000);
 const opened=[];
 const open=async(...args)=>{const app=await openSyncApp(...args);opened.push(app);return app;};
+// D119: on a phone the card settings (autoplay too) are behind one button.
+const showSettings=async(...apps)=>{for(const app of apps)await app.page.locator('#toolbar-more').click();};
 test.afterEach(async()=>{for(const app of opened.splice(0))await app.close();});
 
 // One Chromium regression first: the answer must be the very same DOM node after real incoming rows.
 test('UI stability during sync: other-device review/daily/settings and own acknowledgements',async({browser})=>{
   const server=fakeServer(),a=await open(browser,server),b=await open(browser,server);
+  await showSettings(a,b);
   await a.page.locator('#gvi').fill('my answer');await a.page.locator('#flip').click();
   const key=await a.page.locator('#cardbox .stage').getAttribute('data-card');
   await a.page.evaluate(()=>{window.__stableAnswer=document.querySelector('#cardbox .stage');window.__stableHTML=window.__stableAnswer.outerHTML;});
@@ -40,6 +43,7 @@ const unchanged=async page=>{
 
 test('repeated pulls throughout a review session keep input, focus, answer, audio and undo',async({browser})=>{
   const server=fakeServer(),a=await open(browser,server),b=await open(browser,server);
+  await showSettings(a,b);
   // Another device changes settings repeatedly during the question and answer of four cards.
   for(let i=0;i<4;i++){
     const input=a.page.locator('#gvi');await input.fill(`answer ${i}`);await input.focus();

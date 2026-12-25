@@ -10,6 +10,7 @@ test('SM-2 buttons, undo, custom steps, validation, persistence and reset on mob
   const save = () => page.locator('#deck-options [type=submit]').click();
   const labels = page.locator('#cardbox .rate small');
   try {
+    await page.locator('#toolbar-more').click(); // D119: the settings are folded on a phone
     await expect(page.locator('#open-deck')).toHaveAccessibleName('復習の設定（Anki と同じ）');
     await page.locator('#target [data-t="both"]').click();
     const button = page.locator('#open-deck');
@@ -33,6 +34,7 @@ test('SM-2 buttons, undo, custom steps, validation, persistence and reset on mob
     await save();
     await expect(labels.nth(2)).toHaveText('20分後');
     await page.reload();
+    await page.locator('#toolbar-more').click();
     await open();
     await expect(steps).toHaveValue('2m 20m');
     await expect(page.locator('[name=reviewLimit]')).toHaveValue('50');
