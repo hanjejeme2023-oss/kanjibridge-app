@@ -15,6 +15,8 @@ test('signed out: the header and the panel both say so, and login says that it w
   const app = await open(browser, fakeServer(), { user: null }), page = app.page;
   await expect(page.locator('#sync-login')).toBeVisible();
   await expect(page.locator('#sync-account')).not.toHaveAttribute('data-signed');
+  await expect(page.locator('#sync-account svg')).toBeVisible();
+  await expect(page.locator('#sync-account')).toHaveText('');
   await page.locator('#sync-account').click();
   await expect(page.locator('#sync-menu')).toContainText('ログインしていません');
   await page.locator('#profile-login').click();

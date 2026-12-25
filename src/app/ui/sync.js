@@ -207,7 +207,7 @@ export function initSyncUI(sync, { onReset } = {}) {
     if(who!==shownUser){shownUser=who;if(backupDialog.open&&!busy){pending=null;deleting=null;sync.safety.hold(null);backupDialog.close();}}
     if(st.user&&mark.take())toast(t('profile.welcome',{name:displayName(st.user)}));
     if(st.user){account.dataset.signed=st.choice?'choice':st.state;account.textContent=initial(st.user);}
-    else if(account.dataset.signed||!account.firstChild){delete account.dataset.signed;account.innerHTML=PERSON;}
+    else if(!account.querySelector('svg')){delete account.dataset.signed;account.innerHTML=PERSON;}
     account.setAttribute('aria-label',st.user?t('profile.account_label',{name:displayName(st.user)}):t('sync.account'));
     avatar.classList.toggle('in',!!st.user);if(st.user)avatar.textContent=initial(st.user);else avatar.innerHTML=PERSON;
     name.textContent=st.user?displayName(st.user):t('profile.signed_out');menuLogin.hidden=!!st.user;
