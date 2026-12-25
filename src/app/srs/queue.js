@@ -48,7 +48,8 @@ export function buildQueue(lang, { now, mode = 'main' } = {}) {
     const due = arr[0] * MINUTE;
     if (due >= end) continue;
     // D123: `due` is a moment. After a trip west, or with a later start hour, that moment belongs to the study day before.
-    if (state === 2 && dayNumber(t) === dayNumber(arr[7] * MINUTE) + arr[1] - 1) continue;
+    // Only the study day of `due` itself is left out, so a card waits one day at most.
+    if (state === 2 && due >= start && dayNumber(t) === dayNumber(arr[7] * MINUTE) + arr[1] - 1) continue;
     if (type === 'l' && (!listenOn || !voice)) { hidden[listenOn ? 'noVoice' : 'listeningOff']++; continue; }
     const item = { key, wordId, lang, type, state, due, started };
     if (state === 1 || state === 3) (due <= t ? learningNow : learningLater).push({ ...item, kind: 'learning' });
