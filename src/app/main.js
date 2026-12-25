@@ -1,6 +1,7 @@
 import './styles.css';
 import './i18n.css';
 import './selectors.css';
+import './app-ui.css';
 import { buildModel } from './data/model.js';
 import { setModel } from './data/instance.js';
 import { initSpeech, initAutoplay } from './ui/speech.js';
