@@ -4,7 +4,8 @@ export const ctx = {
   order: { zh: [], vi: [] },
   // Does the word have a reading in `lang` (pinyin for zh, vi for vi)? (§5.5 target filter)
   has: () => false,
-  // Does the word have its own ":card" example sentence in `lang`? Words without one are introduced last (D89).
+  // Does the word have its own ":card" example sentence in `lang`? Words without one are introduced last (D89);
+  // an example added later (D124) does not count.
   hasExample: () => true,
   // Word ids added from Reading (kb_custom), in the order added.
   custom: () => [],

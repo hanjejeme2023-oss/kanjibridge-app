@@ -77,6 +77,20 @@ describe('data corrections (D115)', () => {
     }
   });
 
+  it('adds every new example (D124) to a word without one, with both highlights, and keeps the study order (D89)', () => {
+    const model = buildModel(window.KB_DATA, SPANS), before = buildModel(window.KB_DATA, SPANS, { corrections: { ...CORRECTIONS, newExamples: [] } });
+    expect(new Set(CORRECTIONS.newExamples.map(exampleFixKey)).size).toBe(CORRECTIONS.newExamples.length);
+    for (const added of CORRECTIONS.newExamples) {
+      const key = exampleFixKey(added), x = model.EXAMPLES.get(key);
+      expect(before.EXAMPLES.has(key), key).toBe(false);
+      expect([x.sentence, x.translation, x.late], key).toEqual([added.sentence, added.translation, true]);
+      expect(x.sentence.slice(x.start, x.start + x.len).toLowerCase(), key).toBe(model.WORD_BY_ID.get(added.word_id).v.toLowerCase());
+      expect(x.translation, key).toContain(model.JA_SPANS.get(key).span);
+    }
+    expect(model.EXAMPLES.size).toBe(before.EXAMPLES.size + CORRECTIONS.newExamples.length);
+    expect(model.SRS_ORDER).toEqual(before.SRS_ORDER);
+  });
+
   it('keeps every word and id in place and does not change the input', () => {
     expect(fixed.words.map((row) => row.word_id)).toEqual(raw.words.map((row) => row.word_id));
     expect(raw).toEqual(window.KB_DATA);

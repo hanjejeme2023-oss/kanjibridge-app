@@ -421,7 +421,7 @@ state.custom=[...new Set((Array.isArray(rawCustom)?rawCustom:[]).filter(id=>type
 state.targetRaw=S.get('kb_target','vi');
 state.target=TARGETS.includes(state.targetRaw)?state.targetRaw:'vi';
 setWordFilter(id=>model.ALL_WORD_IDS.has(id));
-configure({order:model.SRS_ORDER,has:hasReading,hasExample:(id,lang)=>model.EXAMPLES.has(`${id}:${lang}:card`),custom:()=>state.custom,hasVoice:lang=>!!pickVoice(lang)});
+configure({order:model.SRS_ORDER,has:hasReading,hasExample:(id,lang)=>{const x=model.EXAMPLES.get(`${id}:${lang}:card`);return!!x&&!x.late},custom:()=>state.custom,hasVoice:lang=>!!pickVoice(lang)});
 setDayStart(deckOptions().dayStart);
 runMigration(new Date());
 onVoicesChange(voicesChanged);

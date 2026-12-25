@@ -56,6 +56,13 @@ export function buildModel(imported, jaSpans = [], { corrections = CORRECTIONS }
     const { translation, span } = fix, key = exampleFixKey(fix);
     if (span && JA_SPANS.has(key) && EXAMPLES.get(key)?.translation === translation) JA_SPANS.set(key, { key, span, occurrence: 1 });
   }
+  // A new example (D124) does not move its word forward: it is still introduced last (D89).
+  for (const x of corrections?.newExamples || []) {
+    const key = exampleFixKey(x);
+    if (!EXAMPLES.has(key)) continue;
+    EXAMPLES.get(key).late = true;
+    JA_SPANS.set(key, { key, span: x.span, occurrence: 1 });
+  }
   const RULES = kb.rules;
   const NONE_RULE = { jong: 0, vi: [''] };
 
