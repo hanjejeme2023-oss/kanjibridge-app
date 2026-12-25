@@ -48,7 +48,7 @@ async function start() {
     return; // No card reads, grading, undo, handlers or daily writes before commit.
   }
   const [, jaSpans] = await Promise.all([loadData(), loadJaSpans()]);
-  setModel(buildModel(window.KB_DATA, jaSpans));
+  setModel(buildModel(window.KB_DATA, jaSpans, import.meta.env.MODE === 'parity-test' ? { corrections: null } : {}));
   initSpeech();
   initAutoplay();
   initNav();

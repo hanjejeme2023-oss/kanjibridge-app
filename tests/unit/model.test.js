@@ -15,7 +15,8 @@ function loadData() {
 describe('data model', () => {
   it('adapts the pinned dataset with app v2 counts and valid tone hints', () => {
     const data = loadData();
-    const model = buildModel(data);
+    const model = buildModel(data, [], { corrections: null }); // app v2 counts: the data as imported
+    expect(buildModel(data).FF).toHaveLength(1364); // D115: 122 more words carry a warning
     expect(model.GLYPHS).toHaveLength(2164);
     expect(model.FF).toHaveLength(1242);
     expect(model.PASSAGES).toHaveLength(80);

@@ -1,5 +1,9 @@
 # HANDOFF
 
+## データのまちがい直し（D115）— 2026-12-24 (Claude Code, builder)
+
+- `src/app/data/corrections.json`（作成は別のセッションの AI の判定。人は確認していません）。自動チェック：`tests/unit/corrections.test.js`。例文の直し（2番）は、まだデータがありません。
+
 ## 役に立つ順番（D113）— 2026-12-24 (Claude Code, builder)
 
 - **内容：** 同じレベルの中で、よく使う言葉を先に出します。`src/app/data/word-freq.json`（作り方：`scripts/word_freq.py`）。勉強したカードは変わりません。
