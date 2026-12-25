@@ -17,6 +17,7 @@ import { state } from './state.js';
 import { initSyncUI } from './ui/sync.js';
 import { initSync } from '../sync/index.js';
 import { refreshSyncedState, watchOtherTabs } from './sync-state.js';
+import { initUnsaved } from './ui/unsaved.js';
 import { initOwner } from './owner/panel.js';
 
 import { applyStatic } from '../i18n/static.js';
@@ -61,6 +62,7 @@ async function start() {
   initGlyph();
   initKeyboard();
   initAbout();
+  initUnsaved();
   restoreListening(Date.now());
   render();
   watchOtherTabs();

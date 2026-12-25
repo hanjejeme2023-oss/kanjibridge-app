@@ -101,8 +101,8 @@ export function resetStoreCache() { cache = null; }
 
 // Reads and writes of a cached key remember the stored text, so a write by another tab is noticed (D121).
 function load(key, fallback) { c().raw.set(key, S.raw(key)); return S.get(key, fallback); }
-function store(key, value) {
-  const ok = S.set(key, value);
+function store(key, value, options) {
+  const ok = S.set(key, value, options);
   if (ok) c().raw.set(key, S.raw(key));
   return ok;
 }
@@ -260,11 +260,14 @@ export function appendLogEntry(key, grade, atMs, durationSec = 0, result) {
   }
   const entry = revRow(id, keyIndex(key), grade, durationSec, result);
   chunk.entries.push(entry);
-  let ok = store(chunkKey(month), chunk.entries);
+  // The log names cards by their place in kb_revkeys, so it is never stored before that list.
+  const save = () => store(chunkKey(month), chunk.entries, { after: KEYS.revkeys });
+  let ok = save();
   if (!ok) {
     guard(atMs);
-    ok = store(chunkKey(month), chunk.entries);
+    ok = save();
   }
+  if (!ok && chunkKey(month) in S.unsaved()) return { month, entry }; // kept, and written again later (D125)
   if (!ok) {
     chunk.entries.pop();
     bumpUi('logDropped');

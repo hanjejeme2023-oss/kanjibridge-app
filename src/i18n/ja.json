@@ -1,4 +1,8 @@
 {
+  "storage.unsaved": "記録を保存できませんでした。端末の空きを増やして「もう一度保存」を押すまで、このページを閉じないでください。",
+  "storage.still_unsaved": "まだ保存できません。端末の空きを増やして、もう一度押してください。このページは閉じないでください。",
+  "storage.save_again": "もう一度保存",
+  "storage.saved": "記録を保存しました。",
   "storage.update_failed": "データの更新に失敗しました。ページを読みこみ直してください。",
   "deck.open": "復習の設定",
   "deck.title": "復習の設定（Anki と同じ）",
