@@ -1,4 +1,4 @@
-// D118: the profile panel, and study screens that fit without scrolling.
+// D119: the profile panel, and study screens that fit without scrolling.
 import { test, expect } from '@playwright/test';
 import { fakeServer } from '../unit/sync/helpers.js';
 import { openSyncApp, grade } from './lib/sync.js';

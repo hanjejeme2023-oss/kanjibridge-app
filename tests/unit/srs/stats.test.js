@@ -10,7 +10,7 @@ beforeEach(() => {
   configure({ order: { vi: ['a', 'b', 'c'], zh: [] }, has: (id, lang) => lang === 'vi' && 'abc'.includes(id), custom: () => [] });
 });
 
-describe('profile numbers (D118)', () => {
+describe('profile numbers (D119)', () => {
   it('is all zero without records', () => {
     const stats = studyStats(NOW);
     expect(stats).toMatchObject({ today: 0, streak: 0 });

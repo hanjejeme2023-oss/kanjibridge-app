@@ -441,7 +441,7 @@ const toolbar=$('#v-cards .toolbar');
 const link=document.createElement('button');link.type='button';link.id='srslink';link.style.cssText=ST.link;link.style.display='none';link.onclick=openLists;toolbar.appendChild(link);
 const settings=document.createElement('div');settings.id='srssettings';settings.style.cssText=ST.settings;toolbar.appendChild(settings);
 const goal=document.createElement('div');goal.id='daysleft';goal.style.cssText=ST.goal;toolbar.appendChild(goal);
-// D118: on a phone the settings wait behind one button (app-ui.css), so the card fits the screen.
+// D119: on a phone the settings wait behind one button (app-ui.css), so the card fits the screen.
 if(import.meta.env.MODE!=='parity-test'){const more=document.createElement('button');more.type='button';more.id='toolbar-more';more.className='pill';more.textContent=t('cards.settings');
   more.setAttribute('aria-expanded','false');more.onclick=()=>more.setAttribute('aria-expanded',String($('#v-cards').classList.toggle('more')));$('#target').after(more)}
 $$('#target button').forEach(b=>{b.onclick=()=>{debugLog('render-reset','target');state.target=state.targetRaw=b.dataset.t;S.set('kb_target',state.target);state.flipped=false;state.cur=null;if(state.screen==='practice'){state.screen='cards';state.practice=null}refreshCards()}});

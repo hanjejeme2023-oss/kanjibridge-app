@@ -1,4 +1,4 @@
-// The learner's own numbers for the profile panel (D118). Reads the stored records only; no DOM access, no writes.
+// The learner's own numbers for the profile panel (D119). Reads the stored records only; no DOM access, no writes.
 import { cardsOf, logMonths, readChunk } from './store.js';
 import { ctx, fullOrder } from './context.js';
 import { isMastered } from './scheduler.js';

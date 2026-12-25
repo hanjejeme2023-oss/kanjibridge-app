@@ -10,7 +10,7 @@ test('SM-2 buttons, undo, custom steps, validation, persistence and reset on mob
   const save = () => page.locator('#deck-options [type=submit]').click();
   const labels = page.locator('#cardbox .rate small');
   try {
-    await page.locator('#toolbar-more').click(); // D118: the settings are folded on a phone
+    await page.locator('#toolbar-more').click(); // D119: the settings are folded on a phone
     await expect(page.locator('#open-deck')).toHaveAccessibleName('復習の設定（Anki と同じ）');
     await page.locator('#target [data-t="both"]').click();
     const button = page.locator('#open-deck');

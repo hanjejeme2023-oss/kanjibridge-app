@@ -1,4 +1,4 @@
-// D118: the top of the account panel. Who is signed in, and how the study is going.
+// D119: the top of the account panel. Who is signed in, and how the study is going.
 import { localeMeta, t } from '../../i18n/index.js';
 import { esc } from '../dom.js';
 import { studyStats, wordStats } from '../srs/stats.js';

@@ -460,7 +460,7 @@ for (const [code, locale] of [['en', 'en-US'], ['ja', 'ja-JP'], ['ko', 'ko-KR']]
     test.skip(code !== 'ja', 'D71: Japanese-only UI');
     const app = await openApp(browser, { code, locale, viewport: { width, height: 844 }, storage: onlyListening() });
     try {
-      // D118: a phone has no keys, so it shows no key names.
+      // D119: a phone has no keys, so it shows no key names.
       if (width === 390) { await expect(app.page.locator('#lagain')).toBeVisible(); await expect(app.page.locator('#lagain .key')).toBeHidden(); return; }
       await expect(app.page.locator('#lagain .key')).toBeVisible();
       const gaps = await app.page.evaluate(() => ['#lagain', '#flip'].map((selector) => {
