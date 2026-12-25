@@ -111,6 +111,22 @@
   #pairsbox .stage>.giant+div{margin-top:4px !important}
 }
 
+/* D127: reading, the explanation of the tapped word stays in view above the tabs, wherever the text is scrolled to */
+#tokclose{display:none}
+@media(max-width:760px){
+  #tokdetail:has(.sheet){position:sticky;bottom:calc(57px + env(safe-area-inset-bottom));z-index:3;margin-top:20px}
+  #tokdetail .sheet{position:relative;margin-top:0;padding:14px 16px;border:1px solid var(--line);box-shadow:0 6px 24px #0002;max-height:calc(60dvh - 57px);overflow:auto}
+  #tokdetail .top{padding-right:40px}
+  #tokdetail .top .han{font-size:32px !important}
+  #tokdetail .grid{gap:6px 12px;margin-top:8px}
+  #tokdetail .sheet>p{margin-top:8px !important}
+  #tokdetail .grid+div,#tokdetail p+div{margin-top:8px !important}
+  #tokdetail #addcard{padding:6px 14px;font-size:13px}
+  #tokdetail .cell div .zh{display:inline;font-size:inherit;color:inherit}
+  #tokdetail .cell .spk{width:28px;height:28px;margin:-3px 0 -3px 6px}
+  #tokclose{display:block;background:var(--paper)}
+}
+
 /* phone, answer side: the word gets smaller, so the example sentence fits above the buttons */
 @media(max-width:760px){
   .stage:has(.reveal) .giant{font-size:min(54px,16vw)}

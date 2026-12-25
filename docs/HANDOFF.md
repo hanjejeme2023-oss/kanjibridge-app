@@ -1,5 +1,11 @@
 # HANDOFF
 
+## 読解の説明をスマホで見えるところに（D127）— 2026-12-25 (Claude Code, builder)
+
+- スマホで言葉をタップすると、説明がタブのすぐ上に出ます。× で閉じます（`src/app/views/read.js` の `phoneSheet`、`src/app/app-ui.css`）。パソコンの画面は変わりません。
+- **テスト：** `tests/browser/reading-phone.spec.js`。
+- **次：** 自動テストのあと、オーナーが画像を見て、公開するか決める。
+
 ## 「広義」のベトナム語の読み（D126）— 2026-12-25 (Claude Code, builder)
 
 - quảng ngãi（省の名前）を quảng nghĩa に直しました。言葉の ID、順番、学習の記録は変わりません。
