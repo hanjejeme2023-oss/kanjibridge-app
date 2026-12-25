@@ -2,6 +2,11 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-25 — Claude Code (builder) — Profile panel and phone layout (D119)
+
+- The account button shows who is signed in and opens a profile: days in a row, answers, cards left, the last 7 days, words per language, and a button to go on studying. A failed login says so.
+- On phones the tabs are at the bottom, the card settings are behind one button, and a card needs no scrolling to answer and grade. The computer layout of the study screens is unchanged.
+
 ## 2026-12-25 — Claude Code (builder) — Example fixes (D118)
 
 - 125 more example sentences or translations on Vietnamese cards are corrected, with 9 word meanings. 6 more words carry the Vietnamese warning. The choices are AI judgements.
