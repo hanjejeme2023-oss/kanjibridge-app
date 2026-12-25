@@ -80,6 +80,8 @@ export const S = {
       return fallback;
     }
   },
+  // The stored text itself (null when absent or unavailable), to notice a change made by another tab.
+  raw(key) { try { return read(key); } catch { return null; } },
   // Returns true when the value was stored. Callers from app v2 ignore the result.
   set(key, value, options = {}) {
     if (S.stale()) return false;

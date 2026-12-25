@@ -30,7 +30,7 @@ export function telexSyllable(raw) {
 }
 
 export const pyKey = (value) => String(value).toLocaleLowerCase().replace(/u:|v/g, 'ü').normalize('NFD')
-  .replace(PY_TONE_MARKS, '').replace(/[ '’-]/g, '');
+  .replace(PY_TONE_MARKS, '').replace(/[\s'’-]/g, '');
 
 export const viKey = (value, typed = false) => {
   let normalized = String(value).toLocaleLowerCase('vi').normalize('NFC');
@@ -38,14 +38,21 @@ export const viKey = (value, typed = false) => {
   return normalized.normalize('NFD').replace(VI_TONE_MARKS, '').normalize('NFC').replace(/\s+/g, '');
 };
 
+// A Japanese keyboard can type full-width letters and spaces.
+export const plainWidth = (input) => String(input ?? '').normalize('NFKC');
+
 export const splitAnswerParts = (input) => input.split(/[,/，／、]/).map((value) => value.trim()).filter(Boolean);
 
 export function judge(input, lang, accepted, viAlt = [], several = false) {
   if (!input || !input.trim()) return null;
   const answers = (Array.isArray(accepted) ? accepted : [accepted]).filter(Boolean);
   const alternates = lang === 'vi' ? (Array.isArray(viAlt) ? viAlt : [viAlt]).filter(Boolean) : [];
-  const parts = several ? splitAnswerParts(input) : [input];
+  const typed = plainWidth(input);
+  const parts = several ? splitAnswerParts(typed) : [typed];
   if (!parts.length) return null;
   const expected = lang === 'zh' ? answers.map(pyKey) : answers.concat(alternates).map((value) => viKey(value, false));
-  return parts.every((part) => expected.includes(lang === 'zh' ? pyKey(part) : viKey(part, true))) ? 'ok' : 'ng';
+  // Tone numbers are optional like tone marks. Vietnamese counts as typed or as Telex: in "hocsinh" the s is a letter.
+  const right = (part) => (lang === 'zh' ? expected.includes(pyKey(part).replace(/(\p{L})[0-5]/gu, '$1'))
+    : expected.includes(viKey(part, true)) || expected.includes(viKey(part)));
+  return parts.every(right) ? 'ok' : 'ng';
 }

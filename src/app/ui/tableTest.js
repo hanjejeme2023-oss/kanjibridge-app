@@ -31,7 +31,7 @@ function bindTableTests(root){
   const inputs=[...root.querySelectorAll('input[data-test-cell]')];
   inputs.forEach(input=>{input.oninput=()=>{delete input.dataset.judged;const out=input.parentElement.querySelector('.test-result');out.className='test-result';out.textContent=''};
     input.onblur=()=>{if(!input.dataset.judged)answerTableCell(input)};
-    input.onkeydown=e=>{if(e.key==='Enter'||(e.key===' '&&input.dataset.judged)){e.preventDefault();if(input.dataset.judged)focusNextTest(input);else answerTableCell(input)}};
+    input.onkeydown=e=>{if(e.isComposing)return;if(e.key==='Enter'||(e.key===' '&&input.dataset.judged)){e.preventDefault();if(input.dataset.judged)focusNextTest(input);else answerTableCell(input)}};
   });
 }
 

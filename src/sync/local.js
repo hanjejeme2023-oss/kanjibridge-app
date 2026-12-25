@@ -106,9 +106,15 @@ export function createLocal(storage = S, now = Date.now) {
       log.local = { key, row };
     }
     if (prepareOnly) return;
+    // Rows that cannot be read are not in the sync history; they stay on this device as they are (D100).
+    for (const key of storage.keys().filter(logKey)) {
+      const rows = storage.get(key, []), readable = new Set(readLogs(key).map(log => JSON.stringify(log.payload)));
+      const odd = (Array.isArray(rows) ? rows : []).filter(row => !readable.has(JSON.stringify(row)));
+      if (odd.length) months.set(key, [...(months.get(key) ?? []), ...odd]);
+    }
     must(storage.set('kb_revkeys', indices));
     for (const key of storage.keys().filter(logKey)) if (!months.has(key)) must(storage.remove(key));
-    for (const [key, rows] of months) must(storage.set(key, rows.sort((a,b) => a[0]-b[0])));
+    for (const [key, rows] of months) must(storage.set(key, rows.sort((a,b) => (Number(a?.[0]) || 0) - (Number(b?.[0]) || 0))));
     for (const log of Object.values(logs)) if (!log.deleted && !log.pruned) log.pendingLocal = false;
   }
   return {
