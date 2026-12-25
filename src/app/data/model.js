@@ -2,7 +2,7 @@ import { splitVals } from '../lib/text.js';
 import { buildOrders } from '../srs/order.js';
 import WORD_FREQ from './word-freq.json' with { type: 'json' };
 import CORRECTIONS from './corrections.json' with { type: 'json' };
-import { applyCorrections } from './corrections.js';
+import { applyCorrections, exampleFixKey } from './corrections.js';
 
 // `corrections: null` builds the data exactly as imported (the parity build, which is compared with app v2).
 export function buildModel(imported, jaSpans = [], { corrections = CORRECTIONS } = {}) {
@@ -52,8 +52,8 @@ export function buildModel(imported, jaSpans = [], { corrections = CORRECTIONS }
   }]));
   const JA_SPANS = new Map(jaSpans.map((entry) => [entry.key, entry]));
   // A corrected translation (D118) can name its own highlight.
-  for (const { word_id: id, lang, translation, span } of corrections?.examples || []) {
-    const key = `${id}:${lang}:card`;
+  for (const fix of corrections?.examples || []) {
+    const { translation, span } = fix, key = exampleFixKey(fix);
     if (span && JA_SPANS.has(key) && EXAMPLES.get(key)?.translation === translation) JA_SPANS.set(key, { key, span, occurrence: 1 });
   }
   const RULES = kb.rules;
