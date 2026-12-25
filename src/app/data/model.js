@@ -51,6 +51,11 @@ export function buildModel(imported, jaSpans = [], { corrections = CORRECTIONS }
     translation: row[5], start: row[6], len: row[7],
   }]));
   const JA_SPANS = new Map(jaSpans.map((entry) => [entry.key, entry]));
+  // A corrected translation (D118) can name its own highlight.
+  for (const { word_id: id, lang, translation, span } of corrections?.examples || []) {
+    const key = `${id}:${lang}:card`;
+    if (span && JA_SPANS.has(key) && EXAMPLES.get(key)?.translation === translation) JA_SPANS.set(key, { key, span, occurrence: 1 });
+  }
   const RULES = kb.rules;
   const NONE_RULE = { jong: 0, vi: [''] };
 

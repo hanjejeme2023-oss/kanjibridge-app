@@ -4,7 +4,7 @@ One entry per session, newest first. Each entry gives the date, the author and w
 
 ## 2026-12-25 — Claude Code (builder) — Example fixes (D118)
 
-- Eight more example sentences or translations on Vietnamese cards read more naturally. The choices are AI judgements.
+- 121 more example sentences or translations on Vietnamese cards are corrected. The choices are AI judgements.
 
 ## 2026-12-24 — Claude Code (builder) — Sound-only words (D117)
 
