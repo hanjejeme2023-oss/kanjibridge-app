@@ -44,7 +44,7 @@ describe('D: full-width input of a Japanese IME', () => {
 });
 describe('E: i / y spelling (D122)', () => {
   it('accepts both spellings, with and without spaces and tone marks', () => {
-    for (const [typed, stored] of [['hành lý', 'hành lí'], ['quản lí', 'quản lý'], ['quanli', 'quản lý'], ['ki', 'kỳ'], ['cong ti', 'công ty'], ['mi thuat', 'mỹ thuật']])
+    for (const [typed, stored] of [['hành lý', 'hành lí'], ['quản lí', 'quản lý'], ['ly ức', 'lí ức'], ['quanli', 'quản lý'], ['ki', 'kỳ'], ['công ti', 'công ty'], ['mi thuât', 'mỹ thuật']])
       expect(judge(typed, 'vi', [stored]), typed).toBe('ok');
   });
   it('does not mix words where i and y are different sounds', () => {
