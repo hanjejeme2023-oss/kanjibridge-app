@@ -10,7 +10,7 @@ const context = { window: {} };
 vm.runInNewContext(readFileSync('public/app/data.js', 'utf8'), context);
 const data = context.window.KB_DATA;
 const entries = JSON.parse(readFileSync('src/app/data/example-ja-spans.json', 'utf8'));
-const examples = buildModel(data).EXAMPLES;
+const { EXAMPLES: examples, JA_SPANS: spans } = buildModel(data, entries);
 
 describe('splitJa', () => {
   it('finds the requested occurrence', () => {
@@ -35,7 +35,7 @@ describe('example highlight data', () => {
   });
 
   it('has a valid span, or a listed reason, for every entry', () => {
-    const bad = entries.filter((entry) => {
+    const bad = [...spans.values()].filter((entry) => {
       const x = examples.get(entry.key);
       if (entry.none !== undefined) {
         return !NONE_REASONS.includes(entry.none) || entry.span !== undefined || (entry.none === 'other' && !entry.note);

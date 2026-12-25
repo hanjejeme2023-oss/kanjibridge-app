@@ -23,6 +23,11 @@ describe('data corrections (D115)', () => {
     }
   });
 
+  it('applies every corrected meaning', () => {
+    const find = (kb, c) => kb.ff_meanings.find((row) => row.word_id === c.word_id && row.lang === c.lang)?.meaning_ja;
+    for (const c of CORRECTIONS.meanings) expect([find(raw, c), find(fixed, c)], c.word_id).toEqual([c.old, c.new]);
+  });
+
   it('applies every example fix, with the word highlighted and the Japanese highlight still found', () => {
     const model = buildModel(window.KB_DATA, SPANS);
     for (const fix of CORRECTIONS.examples) {
