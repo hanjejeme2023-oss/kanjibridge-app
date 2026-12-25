@@ -250,7 +250,7 @@ function renderFront(item,w){const lang=item.lang;
         <div class="sub small">${esc(t('cards.no_tone_ok'))}</div>
         ${frontLinks()}
       </div></div>`;
-  const input=$('#gvi')||$('#gzh');if(input){input.value=state.guess||'';input.focus()}
+  const input=$('#gvi')||$('#gzh');if(input){input.value=state.guess||'';if(import.meta.env.MODE!=='parity-test')input.enterKeyHint='go';input.focus()}
   $$('#cardbox input').forEach(i=>{i.oninput=()=>{i.dataset.typed='1'};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doFlip()}}});
   $('#flip').onclick=doFlip;bindActions()}
 
@@ -443,7 +443,7 @@ const settings=document.createElement('div');settings.id='srssettings';settings.
 const goal=document.createElement('div');goal.id='daysleft';goal.style.cssText=ST.goal;toolbar.appendChild(goal);
 // D119: on a phone the settings wait behind one button (app-ui.css), so the card fits the screen.
 if(import.meta.env.MODE!=='parity-test'){const more=document.createElement('button');more.type='button';more.id='toolbar-more';more.className='pill';more.textContent=t('cards.settings');
-  more.setAttribute('aria-expanded','false');more.onclick=()=>more.setAttribute('aria-expanded',String($('#v-cards').classList.toggle('more')));$('#target').after(more)}
+  more.setAttribute('aria-expanded','false');more.setAttribute('aria-controls','srssettings');more.onclick=()=>more.setAttribute('aria-expanded',String($('#v-cards').classList.toggle('more')));$('#target').after(more)}
 $$('#target button').forEach(b=>{b.onclick=()=>{debugLog('render-reset','target');state.target=state.targetRaw=b.dataset.t;S.set('kb_target',state.target);state.flipped=false;state.cur=null;if(state.screen==='practice'){state.screen='cards';state.practice=null}refreshCards()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.view==='cards'&&dayKey(now())!==state.day){if(state.cur)refreshSyncedCards();else refreshCards()}});
 }

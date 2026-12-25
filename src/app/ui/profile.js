@@ -3,6 +3,7 @@ import { localeMeta, t } from '../../i18n/index.js';
 import { esc } from '../dom.js';
 import { studyStats, wordStats } from '../srs/stats.js';
 import { todayQueue } from '../srs/index.js';
+import { YOUNG_DAYS } from '../../srs/sm2.js';
 
 const num = n => Number(n).toLocaleString(localeMeta().numberLocale);
 const weekday = at => new Intl.DateTimeFormat(localeMeta().htmlLang, { weekday: 'short' }).format(new Date(at));
@@ -31,10 +32,24 @@ function weekChart(recent) {
     `<div class="pf-day${i === recent.length - 1 ? ' now' : ''}"><small>${day.n ? esc(num(day.n)) : ''}</small><i style="height:${day.n ? Math.max(4, Math.round(day.n / top * 40)) : 2}px"${day.n ? '' : ' class="none"'}></i><span>${esc(weekday(day.at))}</span></div>`).join('')}</div>`;
 }
 
-export function dashboardHtml(now = Date.now()) {
+// What to study next: the chosen language first, then the other one if the learner has started it.
+function nextStep(target, left) {
+  const here = target === 'both' ? ['vi', 'zh'] : [target], open = here.find(lang => left[lang] > 0);
+  if (open) return target === 'both' ? { target, n: left.vi + left.zh } : { target, n: left[target] };
+  const other = ['vi', 'zh'].find(lang => !here.includes(lang) && left[lang] > 0 && (stats => stats.mastered + stats.started > 0)(wordStats(lang)));
+  return other ? { target: other, n: left[other] } : null;
+}
+function nextHtml(step) {
+  if (!step) return `<p class="pf-done">${esc(t('profile.all_done'))}</p>`;
+  const lang = t(step.target === 'both' ? 'lang.both' : step.target === 'zh' ? 'lang.zh' : 'lang.vi');
+  return `<button type="button" class="pill dark" id="profile-next" data-target="${step.target}">${esc(t('profile.next', { lang, n: num(step.n) }))}</button>`;
+}
+
+// `target` is the language chosen on the Cards tab ('vi', 'zh' or 'both'): "left today" counts the same cards as the header.
+export function dashboardHtml(target, now = Date.now()) {
   const { today, streak, recent } = studyStats(now);
-  const left = ['vi', 'zh'].reduce((sum, lang) => sum + todayQueue(lang, { now }).length, 0);
-  return `<div class="pf-tiles">${tile(t('profile.days', { n: num(streak) }), t('profile.streak'))}${tile(t('profile.answers', { n: num(today) }), t('profile.today'))}${tile(t('profile.cards', { n: num(left) }), t('profile.left'))}</div>
+  const left = { vi: todayQueue('vi', { now }).length, zh: todayQueue('zh', { now }).length };
+  return `<div class="pf-tiles">${tile(t('profile.days', { n: num(streak) }), t('profile.streak'))}${tile(t('profile.answers', { n: num(today) }), t('profile.today'))}${tile(t('profile.cards', { n: num(target === 'both' ? left.vi + left.zh : left[target]) }), t('profile.left'))}</div>${nextHtml(nextStep(target, left))}
     <div class="pf-head">${esc(t('profile.week'))}</div>${weekChart(recent)}
-    <div class="pf-head">${esc(t('profile.progress'))}</div>${languageRow('vi')}${languageRow('zh')}`;
+    <div class="pf-head">${esc(t('profile.progress'))}</div>${languageRow('vi')}${languageRow('zh')}<p class="pf-note">${esc(t('profile.learned_note', { n: num(YOUNG_DAYS) }))}</p>`;
 }

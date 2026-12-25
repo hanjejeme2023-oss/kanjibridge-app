@@ -73,6 +73,7 @@ for (const code of Object.keys(LOCALES)) for (const width of [1280, 390]) {
       await page.locator('[data-srs-act="skip"]').click();
       await page.locator('[data-srs-act="skip"]').click();
       await page.locator('[data-srs-act="known"]').click();
+      if (await page.locator('#toolbar-more').isVisible()) await page.locator('#toolbar-more').click(); // D119: folded on a phone
       await page.locator('#srslink').click();
       await capture('already-known-and-skipped');
     });

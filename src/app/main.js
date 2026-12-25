@@ -1,6 +1,7 @@
 import './styles.css';
 import './i18n.css';
 import './selectors.css';
+import './app-ui.css';
 import { buildModel } from './data/model.js';
 import { setModel } from './data/instance.js';
 import { initSpeech, initAutoplay } from './ui/speech.js';
@@ -31,8 +32,6 @@ window.addEventListener('error', () => debugLog('error','runtime'));
 window.addEventListener('unhandledrejection', () => debugLog('error','runtime'));
 
 async function start() {
-  // D119: the parity build keeps the look of app v2, so it can still be compared pixel by pixel.
-  if (import.meta.env.MODE !== 'parity-test') await import('./app-ui.css');
   applyStatic(document.body);
   // D98/D99: finish or undo an interrupted replacement before anything reads the records,
   // and reload this tab when another tab replaces them.
