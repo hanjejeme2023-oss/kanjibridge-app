@@ -31,7 +31,7 @@ describe('example highlight data', () => {
     const keys = entries.map((entry) => entry.key);
     expect(data.examples).toHaveLength(10367);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys.slice().sort()).toEqual([...examples.keys()].sort());
+    expect(keys.slice().sort()).toEqual([...examples].filter(([, x]) => !x.late).map(([key]) => key).sort());
   });
 
   it('has a valid span, or a listed reason, for every entry', () => {

@@ -67,11 +67,11 @@ describe('new-card order (D89)', () => {
     expect(device()).toEqual(first);
   });
 
-  it('with the pinned data moves exactly the vi 142 and zh 986 words without an example', () => {
+  it('with the pinned data moves exactly the vi 142 and zh 986 words without an imported example', () => {
     const window = {};
     vm.runInNewContext(readFileSync('public/app/data.js', 'utf8'), { window });
     const model = buildModel(window.KB_DATA);
-    const real = (id, lang) => model.EXAMPLES.has(`${id}:${lang}:card`);
+    const real = (id, lang) => { const x = model.EXAMPLES.get(`${id}:${lang}:card`); return !!x && !x.late; };
     configure({ order: model.SRS_ORDER, custom: () => [], hasExample: real });
     for (const [lang, count] of [['vi', 142], ['zh', 986]]) {
       const base = model.SRS_ORDER[lang];

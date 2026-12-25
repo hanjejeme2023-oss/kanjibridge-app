@@ -55,6 +55,15 @@ export function applyCorrections(kb, corrections) {
     return [row[0], row[1], row[2], sentence, fix.pinyin || row[4], fix.translation || row[5], start, target.length];
   });
 
+  // New card examples (D124) for words that had none.
+  const taken = new Set(examples.map((row) => `${row[0]}:${row[1]}:${row[2]}`));
+  const added = (corrections.newExamples || []).flatMap((x) => {
+    const word = words.get(x.word_id), target = x.lang === 'vi' ? word?.vi : null;
+    const start = target ? x.sentence.toLowerCase().indexOf(target.toLowerCase()) : -1;
+    if (start < 0 || taken.has(exampleFixKey(x))) return [];
+    return [[x.word_id, x.lang, 'card', x.sentence, null, x.translation, start, target.length]];
+  });
+
   const notes = new Map((corrections.notes || []).map((fix) => [fix.char_id, fix]));
   const char_notes = kb.char_notes.map((row) => (notes.get(row[0])?.old === row[1] ? [row[0], notes.get(row[0]).new] : row));
 
@@ -71,7 +80,7 @@ export function applyCorrections(kb, corrections) {
   });
 
   return {
-    ...kb, examples, char_notes, passages,
+    ...kb, examples: examples.concat(added), char_notes, passages,
     words: kb.words.map((row) => words.get(row.word_id)), ff_meanings: [...meanings.values()],
   };
 }
