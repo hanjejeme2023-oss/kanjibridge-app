@@ -42,6 +42,17 @@ function renderRead(){
       <div class="cell"><span>${esc(t('lang.zh'))}</span><div><span class="zh">${esc(w.z)}</span> ${esc(w.p)}${w.p?spk(w.z,'zh'):''}</div></div><div class="cell"><span>${esc(t('lang.vi'))}</span><div>${esc(w.v)}${w.v?spk(w.v,'vi'):''}</div></div></div>
     ${w.note?`<p class="sub small" style="margin:16px 0 0">${esc(w.note)}</p>`:''}<div style="margin-top:14px">${ruleTags(w)}</div></div>`;
   if(!inDeck)$('#addcard').onclick=()=>{state.custom.push(w.id);S.set('kb_custom',state.custom);updateCounts();renderRead();topStat()};
+  if(import.meta.env.MODE!=='parity-test')phoneSheet(d.firstElementChild);
+}
+
+// D127: on a phone the explanation stays above the tabs (app-ui.css), so it can be closed and never covers its word.
+function phoneSheet(sheet){
+  const close=document.createElement('button');close.type='button';close.id='tokclose';close.className='pf-close';close.textContent='×';close.setAttribute('aria-label',t('deck.close'));
+  close.onclick=()=>{const word=state.selTok;state.selTok=null;renderRead();$(`.tok[data-i="${word}"] .s`).focus({preventScroll:true})};
+  sheet.append(close);
+  if(getComputedStyle($('#tokdetail')).position!=='sticky')return;
+  const word=$('.tok.sel').getBoundingClientRect(),head=$('header').getBoundingClientRect().bottom+8,over=word.bottom+8-sheet.getBoundingClientRect().top;
+  if(over>0||word.top<head)window.scrollBy(0,Math.min(Math.max(over,0)||word.top-head,word.top-head));
 }
 
 function initRead(){
