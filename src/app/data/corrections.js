@@ -79,8 +79,15 @@ export function applyCorrections(kb, corrections) {
     return { ...row, tokens, translation_ja: fix.old === row.translation_ja ? fix.new : row.translation_ja };
   });
 
+  // Vietnamese syllables of a corrected reading (D126), shown under each character.
+  const syllables = new Map((corrections.syllables || []).map((fix) => [`${fix.word_id}:${fix.position}`, fix]));
+  const word_chars = kb.word_chars.map((row) => {
+    const fix = syllables.get(`${row.word_id}:${row.position}`);
+    return fix && fix.old === row.vi_syllable ? { ...row, vi_syllable: fix.new } : row;
+  });
+
   return {
-    ...kb, examples: examples.concat(added), char_notes, passages,
+    ...kb, word_chars, examples: examples.concat(added), char_notes, passages,
     words: kb.words.map((row) => words.get(row.word_id)), ff_meanings: [...meanings.values()],
   };
 }

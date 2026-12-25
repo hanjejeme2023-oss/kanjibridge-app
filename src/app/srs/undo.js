@@ -198,7 +198,7 @@ export function undo(now) {
     if (!validStep(step)) continue;
     let done = null;
     if (step.t === 'g') {
-      const result = undoGrade(step);
+      const result = S.strict(() => undoGrade(step));
       if (result && result.failed) return null; // storage refused a write: the history stays as it was
       if (!result) { S.remove(KEYS.undo); return null; }
       done = { type: 'grade', key: step.k, step, stats: result.stats, batch: step.ff ? step.ff.b : null };

@@ -147,7 +147,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     for (const log of remote) if (!held(all.get(log.log_id))) all.set(log.log_id, log);
     return [...all.values()].filter(log => !log.deleted && !held(log));
   };
-  const completeCopy = remote => completeRecords(records(storage), missingLogs(remote));
+  const completeCopy = remote => completeRecords({ ...records(storage), ...storage.unsaved?.() }, missingLogs(remote));
   // H1: a safety copy belongs to the signed-in account, or to signed-out use. Records
   // another account left on this device stay that account's when they are copied.
   const viewer = () => user?.id ?? SIGNED_OUT;
@@ -467,6 +467,8 @@ export function createEngine({ backend, local, options = () => ({}), listening =
   // in (D97), and hand `change` a complete copy of what is about to be erased.
   async function withRecordsHeld(change) {
     if (preparing || importing || stopped || storage.stale?.()) throw new BackupError('busy');
+    // D125: records this device could not store yet would be missing from the copy made before the change.
+    if (storage.saveAgain?.() === false) throw new BackupError('storage');
     preparing = true;
     const broken = interrupted(storage);
     try {

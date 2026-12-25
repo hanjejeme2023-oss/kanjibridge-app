@@ -40,6 +40,16 @@ describe('data corrections (D115)', () => {
     }
   });
 
+  it('applies every corrected syllable, and the syllables of the word then spell its reading (D126)', () => {
+    const find = (kb, id) => kb.word_chars.filter((row) => row.word_id === id).sort((left, right) => left.position - right.position);
+    for (const c of CORRECTIONS.syllables) {
+      expect(find(raw, c.word_id).find((row) => row.position === c.position).vi_syllable, c.word_id).toBe(c.old);
+      expect(find(fixed, c.word_id).map((row) => row.vi_syllable).join(' '), c.word_id).toBe(byId(fixed).get(c.word_id).vi);
+    }
+    expect(byId(fixed).get('w06892').vi).toBe('quảng nghĩa');
+    expect(buildModel(raw, SPANS).SRS_ORDER).toEqual(buildModel(raw, SPANS, { corrections: { ...CORRECTIONS, fields: CORRECTIONS.fields.filter((c) => c.field !== 'vi'), syllables: [] } }).SRS_ORDER);
+  });
+
   it('applies every corrected character note', () => {
     const before = new Map(raw.char_notes), after = new Map(fixed.char_notes);
     for (const c of CORRECTIONS.notes) expect([before.get(c.char_id), after.get(c.char_id)], c.char_id).toEqual([c.old, c.new]);

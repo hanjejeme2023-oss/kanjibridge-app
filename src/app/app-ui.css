@@ -45,6 +45,11 @@
 
 #toolbar-more{display:none}
 
+/* D125: records that could not be saved; in the sticky header, so it stays in view */
+#unsaved{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--wrong-soft);color:var(--wrong);font-size:13px;line-height:1.5}
+#unsaved p{margin:0;flex:1}
+#unsaved button{flex:none;border:1px solid var(--wrong);border-radius:999px;background:var(--paper);color:var(--wrong);font:inherit;font-weight:600;padding:7px 12px;cursor:pointer}
+
 /* The computer layout stays as it was: scrolling is fine there (owner, 2026-12-25). */
 
 /* phone: tabs at the bottom, card settings behind one button, less empty space */
