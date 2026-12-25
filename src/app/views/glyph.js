@@ -54,7 +54,11 @@ function bindUsagePanels(root=$('#glyphbox')){
 function clearGlyphWords(g,lang,input){const parts=splitAnswerParts(input);g[8].forEach(id=>{const w=model.WORD_BY_ID.get(id);if(!w)return;const accepted=lang==='zh'?[w.p]:[w.v],alts=lang==='vi'?(w.va||[]):[];if(parts.some(part=>judge(part,lang,accepted,alts)==='ok'))clearUnknown(id)})}
 
 function saveGlyphResult(g,lang,value,input){const row=state.gresults[g[7]]||{};row[lang]=value;state.gresults[g[7]]=row;S.set('kb_glyphquiz',state.gresults);if(value===1)clearGlyphWords(g,lang,input);state.glyphOpened.add(g[7]);
-  const d=$(`#glyphbox details[data-usage="${g[7]}"]`);if(d){d.open=true;const body=d.querySelector('.usage-body');if(!body.innerHTML)body.innerHTML=usageBody(g)}updateGlyphScore();if(state.gfil==='wrong'&&value===1){renderGlyph();updateCounts()}}
+  const d=$(`#glyphbox details[data-usage="${g[7]}"]`);if(d){d.open=true;const body=d.querySelector('.usage-body');if(!body.innerHTML)body.innerHTML=usageBody(g)}updateGlyphScore();if(state.gfil==='wrong'&&value===1)setTimeout(redrawWrong)}
+
+// The answered row leaves the list. Wait for the focus to reach the next input and keep it there, with what is typed.
+function redrawWrong(){const now=document.activeElement,id=now&&now.dataset.testCell,typed=id?now.value:'';if(id)now.onblur=null;
+  renderGlyph();updateCounts();const next=id&&[...$$('#glyphbox input[data-test-cell]')].find(x=>x.dataset.testCell===id);if(next){next.value=typed;next.focus()}}
 
 function glyphListRow(g){return `<div class="grow">
   <div><div class="g han">${g[0]}</div><div class="lbl">${g[4]}</div></div>

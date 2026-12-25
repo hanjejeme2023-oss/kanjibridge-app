@@ -16,13 +16,14 @@ import { initAbout, requestReset } from './footer.js';
 import { state } from './state.js';
 import { initSyncUI } from './ui/sync.js';
 import { initSync } from '../sync/index.js';
-import { refreshSyncedState } from './sync-state.js';
+import { refreshSyncedState, watchOtherTabs } from './sync-state.js';
 import { initOwner } from './owner/panel.js';
 
 import { applyStatic } from '../i18n/static.js';
 import { loadData, loadJaSpans } from './data/load.js';
 import { t } from '../i18n/index.js';
 import { debugLog } from './debug.js';
+import { restoreListening } from './srs/scheduler.js';
 import { upgrade } from './srs/upgrade.js';
 import { S, EPOCH_KEY } from './storage.js';
 import { recoverRecords, interrupted } from '../backup/commit.js';
@@ -60,7 +61,9 @@ async function start() {
   initGlyph();
   initKeyboard();
   initAbout();
+  restoreListening(Date.now());
   render();
+  watchOtherTabs();
   initOwner();
   const url = new URL(location.href), view = url.searchParams.get('sync_view');
   if (['cards','rules','ff','read','glyph'].includes(view)) {

@@ -128,7 +128,7 @@ export function renderPairs() {
   $$('#pairsdir button').forEach((b) => { b.onclick = () => setDirection(b.dataset.d); });
   const flip = $('#pflip'), input = $('#pguess');
   if (flip) flip.onclick = showBack;
-  if (input) { input.value = memory.guess; input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); showBack(); } }; if (state.view === 'rules') input.focus({ preventScroll: true }); }
+  if (input) { input.value = memory.guess; input.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); showBack(); } }; if (state.view === 'rules') input.focus({ preventScroll: true }); }
   $$('#pairsbox [data-pr]').forEach((b) => { b.onclick = () => (b.dataset.pr === 'again' ? rate(false) : rate(true)); });
   const next = $('#pnext');
   if (next) next.onclick = () => { newRound(); showFront(); };
@@ -144,7 +144,7 @@ function playSide(side) {
   speak(sayOf(word, side === 'front' ? given : other(given)), side === 'front' ? given : other(given), null, true);
 }
 
-function showFront() { memory.phase = 'front'; memory.guess = ''; renderPairs(); playSide('front'); }
+function showFront() { memory.phase = 'front'; memory.guess = ''; if ($('#pguess')) $('#pguess').value = ''; renderPairs(); playSide('front'); }
 
 function showBack() {
   if (!memory.round || isDone(memory.round) || memory.phase !== 'front') return;

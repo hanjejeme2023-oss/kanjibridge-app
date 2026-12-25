@@ -1,10 +1,10 @@
 // Typed-answer difference (docs/STAGE3_SPEC.md §6.4): the typed answer and the correct one, syllable by syllable,
 // compared with the existing keys (viKey, pyKey; tone marks optional as today). Pure, no DOM.
-import { pyKey, viKey } from './judge.js';
+import { plainWidth, pyKey, viKey } from './judge.js';
 
 const PY_VOWEL = 'aeiouüvāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ';
-// One pinyin syllable: optional initial, vowels, then n/ng/r only when no vowel follows (so "bànnián" -> bàn, nián).
-const PY_SYLLABLE = new RegExp(`[^${PY_VOWEL}\\s'’\\-\\d]*[${PY_VOWEL}]+(?:ng(?![${PY_VOWEL}])|n(?![${PY_VOWEL}g])|r(?![${PY_VOWEL}]))?\\d?`, 'giu');
+// One pinyin syllable: optional initial, vowels, then n/ng/r only when no vowel follows (so "bànnián" -> bàn, nián; "réngōng" -> rén, gōng).
+const PY_SYLLABLE = new RegExp(`[^${PY_VOWEL}\\s'’\\-\\d]*[${PY_VOWEL}]+(?:ng(?![${PY_VOWEL}])|n(?![${PY_VOWEL}])|r(?![${PY_VOWEL}]))?\\d?`, 'giu');
 
 // D67 (Open note 34): a pinyin syllable has one tone mark. Where the data has no apostrophe, a chunk can hold two syllables
 // ("běiōu", "tíàn"); a second tone mark starts a new syllable, at the vowel that carries it.
@@ -34,8 +34,9 @@ const key = (syllable, lang, typed) => (lang === 'zh' ? pyKey(syllable.replace(/
 
 // Returns { typed: [{text, ok, sep}], answer: [{text, ok, sep}] } where sep is the text before the syllable.
 export function answerDiff(typed, answer, lang) {
+  typed = plainWidth(typed);
   const t = syllables(typed, lang), a = syllables(answer, lang);
-  const typedText = String(typed ?? '').normalize(lang === 'zh' ? 'NFC' : 'NFC');
+  const typedText = typed;
   const answerText = String(answer ?? '');
   const withSep = (parts, text) => parts.map((part, i) => ({
     text: part.text,

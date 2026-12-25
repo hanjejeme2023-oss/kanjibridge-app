@@ -2,6 +2,10 @@
 
 One entry per session, newest first. Each entry gives the date, the author and what changed. User-visible changes refer to their decision in `docs/DECISIONS.md`.
 
+## 2026-12-25 — Claude Code (builder) — Example fixes (D118)
+
+- 125 more example sentences or translations on Vietnamese cards are corrected, with 9 word meanings. 6 more words carry the Vietnamese warning. The choices are AI judgements.
+
 ## 2026-12-24 — Claude Code (builder) — Sound-only words (D117)
 
 - For words Japanese does not have, the answer side shows how each character's sound carries over.

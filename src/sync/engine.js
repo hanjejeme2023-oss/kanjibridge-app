@@ -46,7 +46,15 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       .map(r => [itemKey(r), { source:local.sourceKey(r), value:JSON.stringify(r.value) }]));
     return saved;
   }
-  let state = load();
+  // Another tab of this browser shares the sync history. `adopt` takes over what it saved, so neither tab overwrites the
+  // other or sends the same review twice (D121). It runs before each change and after each wait for the network.
+  const stored = () => storage.raw?.(STATE_KEY) ?? null;
+  let state = load(), savedText = stored();
+  function adopt() {
+    const text = stored();
+    if (text === savedText) return;
+    savedText = text; state = load();
+  }
   // A half-replaced or outdated copy of the records must never reach the server.
   const unsafe = () => interrupted(storage) || !!storage.stale?.();
   const observeLocal = () => { state.observed = Object.fromEntries(local.items().map(r =>
@@ -67,6 +75,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     if (!storage.silence(() => storage.set(STATE_KEY, pack(state)))) {
       emit({ state: 'error' }); throw new Error('sync metadata storage unavailable');
     }
+    savedText = stored();
   }
   const queueItem = row => { state.items[itemKey(row)] = row; state.outbox[itemSlot(row)] = { seq: ++state.seq, row: clone(row) }; };
   const queueLog = row => { state.logs[row.log_id] = row; state.outbox[logSlot(row.log_id)] = { seq: ++state.seq, row: clone(row) }; };
@@ -77,6 +86,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
   }
   function capture(key, flags = {}) {
     if (!active || stopped || unsafe()) return;
+    adopt();
     if (flags.reset) {
       // Reset also invalidates retained server history that the local capacity guard had pruned.
       for (const row of Object.values(state.logs)) if (!row.deleted) queueLog({ ...row, deleted:true });
@@ -163,7 +173,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     ]);
     guard(version);
     if (generation !== await backend.generation(user.id)) throw new Error('dataset changed during pull');
-    guard(version);
+    guard(version); adopt();
     if (!all && generation !== state.generation) throw new Error('dataset changed');
     return { items, logs, generation };
   }
@@ -187,7 +197,20 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     applyLocal(Object.values(state.items),null);
     completeApply(); onData();
   }
+  // A listening card starts without reviews, so its reviews cannot rebuild it. It exists as long as its reading card has
+  // one; undoing that reading grade takes the mark away, and then the card goes.
+  function unreviewedListening(key) {
+    if (!key.endsWith(':l')) return null;
+    const reading = `${key.slice(0, -1)}r`, row = state.items[itemKey({ kind:'card', item_id:reading })];
+    if (!row || row.deleted) return null;
+    let at = rebuildCardResult(reading, state.logs, options()).birthAt;
+    if (at === null && row.value?.[8]) at = Math.max(...Object.values(state.logs)
+      .filter(log => log.card_key === reading && !log.deleted).map(log => Date.parse(log.reviewed_at)));
+    return Number.isFinite(at) && at !== null ? toArray(newCard(nextDayStart(at, options().dayStart))) : null;
+  }
   function ingest(remote, { replace = false } = {}) {
+    adopt();
+    if (remote.generation !== state.generation) throw new Error('dataset changed');
     const apply = new Map(), changedLogs = new Set(), conflicted = new Set();
     for (const incoming of remote.logs) {
       const old = state.logs[incoming.log_id], next = mergeLog(old, incoming);
@@ -218,9 +241,15 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       applyLocal(settings,null);
     }
     const heads = headsIndex(state.logs);
+    // The other device's reviews can arrive before its cards: rebuild such a card from them instead of showing it as new.
+    if (!replace) for (const key of changedLogs) {
+      const id = itemKey({ kind:'card', item_id:key });
+      if (heads.has(key) && !state.items[id]) state.items[id] = { kind:'card', item_id:key, value:null, heads:[], deleted:false, updated_at:null };
+    }
     if (!replace) for (const row of Object.values(state.items)) if (row.kind === 'card' &&
       (conflicted.has(row.item_id) || !equal(row.heads ?? [], heads.get(row.item_id) ?? []))) {
-      const { value, birthAt } = rebuildCardResult(row.item_id, state.logs, options(), !!row.value?.[8], listening(row.item_id.split(':')[1]));
+      const rebuilt = rebuildCardResult(row.item_id, state.logs, options(), !!row.value?.[8], listening(row.item_id.split(':')[1]));
+      const { birthAt } = rebuilt, value = rebuilt.value ?? unreviewedListening(row.item_id);
       const next = { ...row, value: value ?? row.value, deleted: value === null, heads: logHeads(state.logs, row.item_id) };
       queueItem(next); apply.set(itemKey(next), next);
       // A merged history can cross D83's birth threshold even if neither offline branch did.
@@ -262,6 +291,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     if (changed) onData();
   }
   async function push(type, urgent = false) {
+    adopt();
     const version = epoch, prefix = type === 'logs' ? 'l:' : 'i:';
     let batch = Object.entries(state.outbox).filter(([key]) => key.startsWith(prefix)).slice(0, 500);
     if (urgent) {
@@ -270,7 +300,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     if (!batch.length) return false;
     const sent = batch.map(([, entry]) => clone(entry.row));
     const accepted = type === 'logs' ? await backend.pushLogs(user.id, sent, state.generation) : await backend.pushItems(user.id, sent, state.generation);
-    guard(version);
+    guard(version); adopt();
     // Only acknowledge the precise revision that was sent. New local edits remain queued.
     for (const [key, entry] of batch) {
       const ack = accepted.find(r => type === 'logs' ? r.log_id === entry.row.log_id : itemKey(r) === itemKey(entry.row));
@@ -284,7 +314,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     save(); return true;
   }
   async function checkGeneration() {
-    const version = epoch, generation = await backend.generation(user.id); guard(version);
+    const version = epoch, generation = await backend.generation(user.id); guard(version); adopt();
     // Existing Stage 4 baselines belong to the initial generation, before any import.
     if (!state.generation) state.generation = INITIAL_GENERATION;
     if (state.generation === generation) return;
@@ -303,7 +333,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     next.observed = Object.fromEntries(createLocal(staged,now).items().map(r =>
       [itemKey(r),{source:local.sourceKey(r),value:JSON.stringify(r.value)}]));
     await commitRecords(staged.snapshot(), [[STATE_KEY,JSON.stringify(pack(next))]], { storage, vault, expected:current, uuid });
-    state = next;
+    state = next; savedText = stored();
     await prune();
     emit({}); onData({replace:true});
   }
@@ -314,7 +344,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     emit({ state: 'syncing' });
     debug('sync-start',urgent?'urgent':'sync');
     try {
-      const allowed = urgent ? member : await backend.member(user.id); guard(version);
+      const allowed = urgent ? member : await backend.member(user.id); guard(version); adopt();
       if (!allowed) { active = false; member = false; emit({ state: 'not-member' }); return; }
       if (state.importJob) {
         const job = state.importJob;
@@ -322,7 +352,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
         if (current === job.expected || current === job.token) {
           // The rows are not stored twice: the sync history already holds the whole dataset.
           const generation = await backend.replaceDataset(user.id,job.expected,job.token,
-            Object.values(state.items),Object.values(state.logs)); guard(version);
+            Object.values(state.items),Object.values(state.logs)); guard(version); adopt();
           if (generation !== job.token) throw new Error('replacement not acknowledged');
           state.generation = generation; state.importJob = null; save();
         } else {
@@ -507,7 +537,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       if (!unchanged()) throw new BackupError('busy');
       // Data + ownership + durable replace intent are journaled as one replacement.
       await commitRecords(values, extra, { storage, vault, expected:current, uuid });
-      state = next; active = signed; status = { ...status, interrupted:false };
+      state = next; savedText = stored(); active = signed; status = { ...status, interrupted:false };
       emit({state:signed?'syncing':user?status.state:'signed-out',choice:null}); onData({replace:true});
     });
     if (active) await syncNow();
@@ -528,7 +558,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       const before = clone(state), shown = status.state;
       let entries, after;
       try { entries = storage.stage(write); }
-      finally { after = state; state = before; resetStoreCache(); }
+      finally { after = state; state = before; savedText = stored(); resetStoreCache(); }
       const values = { ...current }, extra = [];
       for (const [key, text] of entries) {
         if (!backupKey(key)) extra.push([key, text]);
@@ -536,7 +566,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       }
       try { await commitRecords(values, extra, { storage, vault, expected:current, uuid }); }
       catch (error) { emit({ state:shown }); throw error; }
-      state = after; status = { ...status, interrupted:false };
+      state = after; savedText = stored(); status = { ...status, interrupted:false };
       done();
     });
     if (active) await syncNow();
@@ -547,7 +577,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     if (user?.id === nextUser?.id && (active || status.state === 'choice' || status.state === 'not-member')) {
       user = nextUser; emit({}); return;
     }
-    const version = ++epoch; cancelTimer(); active = false; member = false; user = nextUser;
+    const version = ++epoch; cancelTimer(); active = false; member = false; user = nextUser; adopt();
     if (interrupted(storage)) { emit({ state: user ? 'error' : 'signed-out', interrupted: true }); return; }
     if (!user) {
       if (state.owner) { state.previousOwner = state.owner; state.owner = null; save(); }
@@ -569,7 +599,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
         if (!state.replacement) {
           if (state.pendingApply) local.prepareLogs(state.logs);
           scan(); repairLocal();
-        }
+        } else if (state.replacement.direction === 'local') scan(); // reviews made before this load reached the sync
         await syncNow(); return;
       }
       const allowed = await backend.member(user.id); guard(version); member = allowed;
@@ -577,7 +607,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       await backend.ensureProfile(user.id); guard(version);
       if (state.owner === user.id && (state.initialized || state.replacement)) {
         active = true;
-        if (!state.replacement) scan();
+        if (state.replacement?.direction !== 'server') scan();
         await syncNow();
       } else await prepareChoice();
     } catch { if (version === epoch) emit({ state: online() ? 'error' : 'offline' }); }
@@ -587,11 +617,13 @@ export function createEngine({ backend, local, options = () => ({}), listening =
     if (interrupted(storage)) {
       const result = await recoverRecords({ storage, vault });
       if (result === 'blocked') status = { ...status, interrupted: true };
-      else { state = load(); onData({ replace: true }); }
+      else { state = load(); savedText = stored(); onData({ replace: true }); }
     }
     pruneOff = local.protectPruning?.(key => {
-      if (!active) return true;
+      // Also when signed out: otherwise the next sign-in would take the missing month for a deletion.
+      adopt();
       const affected = Object.values(state.logs).filter(r => r.local?.key === key);
+      if (!affected.length) return true;
       const previous = affected.map(r => [r, r.local, r.pruned]);
       for (const row of affected) { row.pruned = true; row.local = null; }
       try { save(); return true; } catch {
@@ -618,7 +650,7 @@ export function createEngine({ backend, local, options = () => ({}), listening =
       catch { emit({ state: 'error' }); }
     },
     async signOut() {
-      ++epoch; active = false; member = false; cancelTimer();
+      ++epoch; active = false; member = false; cancelTimer(); adopt();
       state.previousOwner = state.owner || state.previousOwner; state.owner = null;
       save(); user = null; emit({ state: 'signed-out', choice: null });
       try { await backend?.signOut(); } catch { emit({ state: 'error' }); }
