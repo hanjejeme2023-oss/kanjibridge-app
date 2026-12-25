@@ -32,10 +32,13 @@ export function telexSyllable(raw) {
 export const pyKey = (value) => String(value).toLocaleLowerCase().replace(/u:|v/g, 'ü').normalize('NFD')
   .replace(PY_TONE_MARKS, '').replace(/[\s'’-]/g, '');
 
+// Final i and y after these consonants are two spellings of one sound (hành lí, hành lý): both are right (D122).
+const I_OR_Y = /([hklmst])y(?![aăâeêioôơuưy])/g;
+
 export const viKey = (value, typed = false) => {
   let normalized = String(value).toLocaleLowerCase('vi').normalize('NFC');
   if (typed) normalized = normalized.replace(/\p{L}+/gu, telexSyllable);
-  return normalized.normalize('NFD').replace(VI_TONE_MARKS, '').normalize('NFC').replace(/\s+/g, '');
+  return normalized.normalize('NFD').replace(VI_TONE_MARKS, '').normalize('NFC').replace(I_OR_Y, '$1i').replace(/\s+/g, '');
 };
 
 // A Japanese keyboard can type full-width letters and spaces.
