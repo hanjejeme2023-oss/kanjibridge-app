@@ -1,5 +1,6 @@
 // Refresh the current screen after remote data is materialized, without reloading the page.
-import { resetStoreCache } from './srs/store.js';
+import { refreshStore, resetStoreCache } from './srs/store.js';
+import { logKey, syncedKey } from '../sync/local.js';
 import { dropPairsRound } from './views/pairs.js';
 import { S } from './storage.js';
 import { state } from './state.js';
@@ -13,6 +14,16 @@ import { render, updateCounts } from './nav.js';
 import { $$ } from './dom.js';
 import { refreshSyncedCards, topStat } from './views/cards.js';
 import { debugLog } from './debug.js';
+
+// D121: another tab of this browser has studied. Take its records over before this tab writes anything.
+export function watchOtherTabs() {
+  let timer = null;
+  window.addEventListener('storage', ({ key }) => {
+    if (key !== null && !syncedKey(key) && !logKey(key)) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => { refreshStore(); refreshSyncedState(); }, 50);
+  });
+}
 
 export function refreshSyncedState({replace = false} = {}) {
   if (replace) {
@@ -46,5 +57,7 @@ export function refreshSyncedState({replace = false} = {}) {
   if (replace) render();
   else if (state.view === 'cards') refreshSyncedCards();
   else if (state.view === 'ff' && state.ffcur) { topStat(); updateCounts(); }
+  // Redrawing would judge and save a half-typed answer, because the input loses the focus.
+  else if (document.activeElement?.matches?.('input[data-test-cell]')) updateCounts();
   else render();
 }

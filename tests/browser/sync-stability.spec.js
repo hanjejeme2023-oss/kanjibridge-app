@@ -86,6 +86,8 @@ test('debounce, five-minute, focus, visibility and pagehide pulls preserve a rev
   await a.page.locator('#flip').click();await remember(a.page);
   let remoteValue=false;
   const incoming=async()=>{
+    // A trigger that comes while a sync is still finishing joins that sync, so let it end first.
+    await a.sync();
     remoteValue=!remoteValue;
     await remote.pushItems('a',[{kind:'setting',item_id:'ex_open',value:remoteValue,deleted:false}]);
   };

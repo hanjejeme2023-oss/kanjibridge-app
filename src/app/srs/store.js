@@ -90,7 +90,7 @@ export function toArray(c, born = c.born) {
 let wordFilter = () => true;
 let cache = null;
 
-function freshCache() { return { cards: {}, skipped: {}, revkeys: null, revIndex: null, chunk: null }; }
+function freshCache() { return { cards: {}, skipped: {}, kept: {}, revkeys: null, revIndex: null, chunk: null, raw: new Map() }; }
 function c() { if (!cache) cache = freshCache(); return cache; }
 
 // Records of word ids that are not in the data are skipped (§3.8), as app v2 does for kb_srs.
@@ -99,17 +99,33 @@ export function setWordFilter(fn) { wordFilter = typeof fn === 'function' ? fn :
 // Drop the cache so the next read comes from storage (Reset, migration, tests).
 export function resetStoreCache() { cache = null; }
 
+// Reads and writes of a cached key remember the stored text, so a write by another tab is noticed (D121).
+function load(key, fallback) { c().raw.set(key, S.raw(key)); return S.get(key, fallback); }
+function store(key, value) {
+  const ok = S.set(key, value);
+  if (ok) c().raw.set(key, S.raw(key));
+  return ok;
+}
+
+// Drops the cache when another tab has written one of the cached keys. A write that storage refused leaves the stored
+// text unchanged, so what is only in memory is kept and goes out with the next accepted write.
+export function refreshStore() {
+  if (cache && [...cache.raw].some(([key, text]) => S.raw(key) !== text)) cache = null;
+}
+
 function readCardObject(lang) {
-  const raw = S.get(KEYS.cards(lang), {});
-  const out = {};
+  const raw = load(KEYS.cards(lang), {});
+  const out = {}, kept = {};
   let skipped = 0;
   for (const [id, value] of Object.entries(isPlainObject(raw) ? raw : {})) {
     const sep = id.lastIndexOf(':');
     const wordId = id.slice(0, sep), type = id.slice(sep + 1);
     const arr = sep > 0 && TYPES.includes(type) ? readCardArray(value) : null;
     if (!arr) skipped++;
-    else if (wordFilter(wordId)) out[id] = arr;
+    if (arr && wordFilter(wordId)) out[id] = arr;
+    else kept[id] = value; // not used, but written back as it was: skipping is not deleting
   }
+  c().kept[lang] = kept;
   c().skipped[lang] = skipped;
   return out;
 }
@@ -119,9 +135,9 @@ export function skippedRecords(lang) { cardsOf(lang); return c().skipped[lang] |
 
 // All valid records of one language: { "<wordId>:<type>": CardArray }. Do not mutate.
 export function cardsOf(lang) {
-  const store = c().cards;
-  if (!store[lang]) store[lang] = readCardObject(lang);
-  return store[lang];
+  const mem = c().cards;
+  if (!mem[lang]) mem[lang] = readCardObject(lang);
+  return mem[lang];
 }
 
 export function getCard(key) {
@@ -130,35 +146,40 @@ export function getCard(key) {
   return cardsOf(k.lang)[`${k.wordId}:${k.type}`] || null;
 }
 
+const writeCards = (lang, obj) => store(KEYS.cards(lang), { ...c().kept[lang], ...obj });
+
 // Writes one card record (the whole language object, §3.6). Returns whether storage accepted it.
 export function putCard(key, arr) {
   const k = parseKey(key);
   if (!k || !isCardArray(arr)) throw new Error(`invalid card ${key}`);
+  refreshStore();
   const obj = cardsOf(k.lang);
   obj[`${k.wordId}:${k.type}`] = arr;
-  return S.set(KEYS.cards(k.lang), obj);
+  return writeCards(k.lang, obj);
 }
 
 // Removes one card record (Stage 3.1 undo: a card that had no record before the grade). Returns whether storage accepted it.
 export function deleteCard(key) {
   const k = parseKey(key);
   if (!k) return false;
+  refreshStore();
   const obj = cardsOf(k.lang);
   if (!(`${k.wordId}:${k.type}` in obj)) return true;
   delete obj[`${k.wordId}:${k.type}`];
-  return S.set(KEYS.cards(k.lang), obj);
+  return writeCards(k.lang, obj);
 }
 
 // Writes many records of one language at once (migration). A bad record is left out, never an error (§3.8).
 // Returns whether storage accepted it.
 export function putCards(lang, entries) {
+  refreshStore();
   const obj = cardsOf(lang);
   for (const [key, arr] of entries) {
     const k = parseKey(key);
     if (!k || k.lang !== lang || !isCardArray(arr)) continue;
     obj[`${k.wordId}:${k.type}`] = arr;
   }
-  return S.set(KEYS.cards(lang), obj);
+  return writeCards(lang, obj);
 }
 
 // ---------- review log (§3.4) ----------
@@ -171,26 +192,28 @@ export function monthStart(ms) { const d = new Date(ms); return Date.UTC(d.getUT
 export function chunkKey(month) { return `${KEYS.revlogPrefix}${month}`; }
 
 function revkeys() {
-  const store = c();
-  if (!store.revkeys) {
-    const raw = S.get(KEYS.revkeys, []);
-    store.revkeys = Array.isArray(raw) ? raw.slice() : [];
-    store.revIndex = new Map();
-    store.revkeys.forEach((key, i) => { if (typeof key === 'string' && !store.revIndex.has(key)) store.revIndex.set(key, i); });
+  const mem = c();
+  if (!mem.revkeys) {
+    const raw = load(KEYS.revkeys, []);
+    mem.revkeys = Array.isArray(raw) ? raw.slice() : [];
+    mem.revIndex = new Map();
+    mem.revkeys.forEach((key, i) => { if (typeof key === 'string' && !mem.revIndex.has(key)) mem.revIndex.set(key, i); });
   }
-  return store;
+  return mem;
 }
+
+const storeKeys = (keys) => store(KEYS.revkeys, keys);
 
 export function revkeyList() { return revkeys().revkeys.slice(); }
 
 // Position of `key` in kb_revkeys, appending it when first logged. Positions never change.
 export function keyIndex(key) {
-  const store = revkeys();
-  if (store.revIndex.has(key)) return store.revIndex.get(key);
-  store.revkeys.push(key);
-  const i = store.revkeys.length - 1;
-  store.revIndex.set(key, i);
-  S.set(KEYS.revkeys, store.revkeys);
+  const mem = revkeys();
+  if (mem.revIndex.has(key)) return mem.revIndex.get(key);
+  mem.revkeys.push(key);
+  const i = mem.revkeys.length - 1;
+  mem.revIndex.set(key, i);
+  storeKeys(mem.revkeys);
   return i;
 }
 
@@ -211,9 +234,12 @@ export function readChunk(month) {
 }
 
 function chunkFor(month) {
-  const store = c();
-  if (!store.chunk || store.chunk.month !== month) store.chunk = { month, entries: readChunk(month) };
-  return store.chunk;
+  const mem = c();
+  if (!mem.chunk || mem.chunk.month !== month) {
+    mem.chunk = { month, entries: readChunk(month) };
+    mem.raw.set(chunkKey(month), S.raw(chunkKey(month)));
+  }
+  return mem.chunk;
 }
 
 export function logMonths() {
@@ -222,6 +248,7 @@ export function logMonths() {
 
 // Appends one log entry. Returns { month, entry } when written, null when dropped (counted in kb_srs_ui.logDropped).
 export function appendLogEntry(key, grade, atMs, durationSec = 0, result) {
+  refreshStore();
   const month = monthOf(atMs);
   const chunk = chunkFor(month);
   const used = new Set(chunk.entries.map(row => row[0]));
@@ -233,10 +260,10 @@ export function appendLogEntry(key, grade, atMs, durationSec = 0, result) {
   }
   const entry = revRow(id, keyIndex(key), grade, durationSec, result);
   chunk.entries.push(entry);
-  let ok = S.set(chunkKey(month), chunk.entries);
+  let ok = store(chunkKey(month), chunk.entries);
   if (!ok) {
     guard(atMs);
-    ok = S.set(chunkKey(month), chunk.entries);
+    ok = store(chunkKey(month), chunk.entries);
   }
   if (!ok) {
     chunk.entries.pop();
@@ -254,13 +281,14 @@ export function appendLog(key, grade, atMs, durationSec = 0) { return appendLogE
 // when it is empty (Stage 3.1 undo, §4.4). Returns whether an entry was removed. The cached chunk stays right.
 export function removeLogEntry(month, entry) {
   if (!REVLOG_RE.test(chunkKey(month)) || !Array.isArray(entry)) return false;
+  refreshStore();
   const chunk = chunkFor(month);
   for (let i = chunk.entries.length - 1; i >= 0; i--) {
     const e = chunk.entries[i];
     if (e.length === entry.length && e.every((v, j) => v === entry[j])) {
       chunk.entries.splice(i, 1);
-      if (chunk.entries.length) S.set(chunkKey(month), chunk.entries);
-      else S.remove(chunkKey(month));
+      if (chunk.entries.length) store(chunkKey(month), chunk.entries);
+      else { S.remove(chunkKey(month)); c().raw.set(chunkKey(month), S.raw(chunkKey(month))); }
       return true;
     }
   }
@@ -269,6 +297,7 @@ export function removeLogEntry(month, entry) {
 
 // Appends many entries of one month at once (migration). Same drop rule as appendLog.
 export function appendLogBatch(items, atMs) {
+  refreshStore();
   const month = monthOf(atMs);
   const chunk = chunkFor(month);
   const before = chunk.entries.length;
@@ -281,8 +310,8 @@ export function appendLogBatch(items, atMs) {
     chunk.entries.push(revRow(id, keyIndex(key), grade, 0));
     id += direction;
   }
-  let ok = S.set(chunkKey(month), chunk.entries);
-  if (!ok) { guard(atMs); ok = S.set(chunkKey(month), chunk.entries); }
+  let ok = store(chunkKey(month), chunk.entries);
+  if (!ok) { guard(atMs); ok = store(chunkKey(month), chunk.entries); }
   if (!ok) {
     chunk.entries.length = before;
     bumpUi('logDropped', items.length);

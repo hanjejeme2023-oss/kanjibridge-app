@@ -251,7 +251,7 @@ function renderFront(item,w){const lang=item.lang;
         ${frontLinks()}
       </div></div>`;
   const input=$('#gvi')||$('#gzh');if(input){input.value=state.guess||'';input.focus()}
-  $$('#cardbox input').forEach(i=>{i.oninput=()=>{i.dataset.typed='1'};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doFlip()}}});
+  $$('#cardbox input').forEach(i=>{i.oninput=()=>{i.dataset.typed='1'};i.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();doFlip()}}});
   $('#flip').onclick=doFlip;bindActions()}
 
 // D117: for a word Japanese does not have, the answer side shows how each character's sound carries over.

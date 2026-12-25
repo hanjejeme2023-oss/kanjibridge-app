@@ -70,21 +70,27 @@ describe('typed-answer difference: words without an apostrophe (D67)', () => {
     expect(marks(answerDiff('yi shi er niao', 'yīshíèrniǎo', 'zh').answer)).toBe('yīshíèrniǎo');
   });
 
-  it('changes the split of exactly the 18 pinyin of data.js that hold two tone marks in one chunk; no other word changes', () => {
+  it('D67 and D121 change only the pinyin with two tone marks in one chunk and those with n before g', () => {
     const context = { window: {} };
     vm.runInNewContext(readFileSync('public/app/data.js', 'utf8'), context);
     const PY_VOWEL = 'aeiouüvāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ';
     const before = new RegExp(`[^${PY_VOWEL}\\s'’\\-\\d]*[${PY_VOWEL}]+(?:ng(?![${PY_VOWEL}])|n(?![${PY_VOWEL}g])|r(?![${PY_VOWEL}]))?\\d?`, 'giu');
     const changed = [];
+    let nBeforeG = 0;
     for (const row of context.window.KB_DATA.words.filter((word) => word.pinyin)) {
       const old = [...row.pinyin.normalize('NFC').matchAll(before)].map((match) => match[0]);
       const now = words(row.pinyin, 'zh');
       if (old.join('|') !== now.join('|')) {
-        changed.push(row.word_id);
-        expect(now.length, row.pinyin).toBeGreaterThan(old.length);
+        // D121: "réngōng" was split as ré, ngōng.
+        const beforeG = old.some((part) => /^ng/i.test(part));
+        if (beforeG) nBeforeG++;
+        else changed.push(row.word_id);
+        expect(now.some((part) => /^ng/i.test(part)), row.pinyin).toBe(false);
+        expect(now.length, row.pinyin).toBeGreaterThanOrEqual(old.length + (beforeG ? 0 : 1));
         expect(now.join(''), row.pinyin).toBe(old.join(''));
       }
     }
+    expect(nBeforeG).toBe(95);
     expect(changed.sort()).toEqual(['w05411', 'w08847', 'w09320', 'w09830', 'w09913', 'w11289', 'w11291', 'w11309', 'w11314', 'w11359',
       'w12373', 'w12420', 'w12675', 'w12717', 'w12751', 'w12755', 'w13216', 'w13266']);
   });
