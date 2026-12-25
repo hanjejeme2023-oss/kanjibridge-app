@@ -26,6 +26,11 @@ export function applyCorrections(kb, corrections) {
     }
   }
 
+  for (const { word_id: id, lang, old, new: value } of corrections.meanings || []) {
+    const key = `${id}:${lang}`;
+    if (meanings.get(key)?.meaning_ja === old) meanings.set(key, { ...meanings.get(key), meaning_ja: value });
+  }
+
   // Card example sentences. A row is [wordId, lang, use, sentence, pinyin, translation, start, len]; the highlight is found
   // again in the new sentence. These are Vietnamese rows only.
   const fixes = new Map((corrections.examples || []).map((fix) => [`${fix.word_id}:${fix.lang}`, fix]));

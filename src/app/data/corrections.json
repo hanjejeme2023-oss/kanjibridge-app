@@ -131,7 +131,13 @@
 {"word_id":"w06718","vi":"cách thức","rows":[{"lang":"ja","is_trap":false,"reading":"かくしき","reading_display":"かくしき","meaning_ja":"身分や家柄に応じた決まり、品格"},{"lang":"vi","is_trap":true,"reading":"cách thức","meaning_ja":"やり方、方法"}]},
 {"word_id":"w08834","vi":"nhân thân","rows":[{"lang":"ja","is_trap":false,"reading":"じんしん","reading_display":"じんしん","meaning_ja":"人の体、個人の身の上"},{"lang":"vi","is_trap":true,"reading":"nhân thân","meaning_ja":"身の上、経歴"}]},
 {"word_id":"w09518","vi":"thông tục","rows":[{"lang":"ja","is_trap":false,"reading":"つうぞく","reading_display":"つうぞく","meaning_ja":"一般の人にわかりやすいこと"},{"lang":"vi","is_trap":true,"reading":"thông tục","meaning_ja":"俗っぽい、卑俗な"}]},
-{"word_id":"w10729","vi":"chính tông","rows":[{"lang":"ja","is_trap":false,"reading":"まさむね","reading_display":"まさむね","meaning_ja":"鎌倉時代の名刀工、名刀"},{"lang":"vi","is_trap":true,"reading":"chính tông","meaning_ja":"本家本元の"}]}
+{"word_id":"w10729","vi":"chính tông","rows":[{"lang":"ja","is_trap":false,"reading":"まさむね","reading_display":"まさむね","meaning_ja":"鎌倉時代の名刀工、名刀"},{"lang":"vi","is_trap":true,"reading":"chính tông","meaning_ja":"本家本元の"}]},
+{"word_id":"w04716","vi":"tiếp thu","rows":[{"lang":"vi","is_trap":true,"reading":"tiếp thu","meaning_ja":"受け入れる・吸収する・接収する"}]},
+{"word_id":"w10783","vi":"chất vấn","rows":[{"lang":"vi","is_trap":true,"reading":"chất vấn","meaning_ja":"問いただす、質疑する"}]},
+{"word_id":"w13061","vi":"giảng nghĩa","rows":[{"lang":"vi","is_trap":true,"reading":"giảng nghĩa","meaning_ja":"語句や文章の意味を解説すること"}]},
+{"word_id":"w12593","vi":"ký sự","rows":[{"lang":"vi","is_trap":true,"reading":"ký sự","meaning_ja":"ルポルタージュ、記録文、紀事"}]},
+{"word_id":"w05324","vi":"chỉnh đốn","rows":[{"lang":"vi","is_trap":true,"reading":"chỉnh đốn","meaning_ja":"整理する、再編する、整頓する"}]},
+{"word_id":"w02631","vi":"kinh điển","rows":[{"lang":"vi","is_trap":true,"reading":"kinh điển","meaning_ja":"古典、規範となる書物"}]}
 ],
 "fields":[
 {"word_id":"w00040","field":"jp","old":"常常","new":"常々"},
@@ -303,7 +309,22 @@
 {"word_id":"w06142","lang":"vi","old":"Mỗi công dân đều phải có nghĩa vụ đảm phụ việc nước.","sentence":"Mỗi công dân đều có nghĩa vụ đảm phụ việc nước.","translation":"国民は皆、国の務めを負担する義務がある。"},
 {"word_id":"w07738","lang":"vi","old":"Suốt buổi họp, ông ấy ngồi yên lặng và không hề khai khẩu nói một lời nào.","sentence":"Suốt buổi họp, ông ấy ngồi yên lặng và không hề khai khẩu.","translation":"会議の間中、彼は黙って座ったまま、一度も口を開かなかった。","span":"口を開かなかった"},
 {"word_id":"w09328","lang":"vi","old":"Các học giả đã dày công sưu tra nhiều nguồn tài liệu cổ để biên soạn bộ sử này.","translation":"学者たちはこの歴史書を編纂するため、多くの古文献を丹念に調査した。","span":"調査した"},
-{"word_id":"w03022","lang":"vi","old":"Ăn nhiều rau xanh và trái cây rất tốt cho việc tiêu hóa.","translation":"青菜や果物をたくさん食べることは消化にとても良い。"}
+{"word_id":"w03022","lang":"vi","old":"Ăn nhiều rau xanh và trái cây rất tốt cho việc tiêu hóa.","translation":"青菜や果物をたくさん食べることは消化にとても良い。"},
+{"word_id":"w04805","lang":"vi","old":"Mọi người tập trung đông đủ trong lễ đường để tham dự buổi lễ.","translation":"皆が式典に出席するため講堂に集まった。","span":"講堂"},
+{"word_id":"w09750","lang":"vi","old":"Việc bắt nhân viên làm thêm giờ mà không trả lương là vô tỷ.","sentence":"Số pi là một số vô tỷ.","translation":"円周率は無理数である。","span":"無理数"},
+{"word_id":"w10104","lang":"vi","old":"Anh ta thường dùng những lời lẽ huyên hoa để khoe khoang sự giàu có của mình.","sentence":"Tiếng cười nói huyên hoa vang lên từ khu chợ.","translation":"市場から騒がしい話し声や笑い声が聞こえてきた。","span":"騒がしい"},
+{"word_id":"w12369","lang":"vi","old":"Tuyến đường sắt này sẽ sớm được điện hóa hoàn toàn.","sentence":"Điện hóa là một nhánh của hóa học.","translation":"電気化学は化学の一分野である。","span":"電気化学"}
+],
+"meanings":[
+{"word_id":"w00980","lang":"vi","old":"十等分、十割","new":"十進法の、小数の"},
+{"word_id":"w01515","lang":"vi","old":"労苦、骨折り、日課","new":"日々の課題、（寺などの）日課の勤行"},
+{"word_id":"w04805","lang":"vi","old":"祭祀堂、礼拝堂","new":"式場、講堂、礼拝堂"},
+{"word_id":"w09750","lang":"vi","old":"不合理な、無理数（無比）の","new":"（数学）無理数の"},
+{"word_id":"w10104","lang":"vi","old":"大げさに自慢する、ほらを吹く","new":"騒がしい、やかましい"},
+{"word_id":"w06746","lang":"vi","old":"人の守るべき正しい道、公道","new":"公正な道理、正義"},
+{"word_id":"w11348","lang":"vi","old":"麒麟（伝説上の霊獣）","new":"麒麟（伝説上の霊獣）、ユニコーン"},
+{"word_id":"w11379","lang":"vi","old":"新婚夫婦の寝室","new":"新婚夫婦の寝室、新婚初夜を過ごすこと"},
+{"word_id":"w12668","lang":"vi","old":"心が澄み切った状態、漢方薬の白芷","new":"漢方薬の白芷（びゃくし）"}
 ],
 "skipNew":{"vi": ["w00985", "w01650", "w02402", "w03250", "w05371", "w06124", "w06235", "w07488", "w12731"]}
 }
