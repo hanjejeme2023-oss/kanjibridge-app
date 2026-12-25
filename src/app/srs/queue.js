@@ -1,6 +1,6 @@
 // Today's queue per language and Together (docs/STAGE3_SPEC.md §5). Pure: no DOM access, the time is passed in.
 import { cardsOf, MINUTE } from './store.js';
-import { dayStart, nextDayStart } from './day.js';
+import { dayNumber, dayStart, nextDayStart } from './day.js';
 import { listeningOn, deck } from './config.js';
 import { seededUnit } from '../../srs/sm2.js';
 import { ctx, fullOrder, newCardOrder } from './context.js';
@@ -47,6 +47,8 @@ export function buildQueue(lang, { now, mode = 'main' } = {}) {
     if (type === 'f' && state <= 1) continue;
     const due = arr[0] * MINUTE;
     if (due >= end) continue;
+    // D123: `due` is a moment. After a trip west, or with a later start hour, that moment belongs to the study day before.
+    if (state === 2 && dayNumber(t) === dayNumber(arr[7] * MINUTE) + arr[1] - 1) continue;
     if (type === 'l' && (!listenOn || !voice)) { hidden[listenOn ? 'noVoice' : 'listeningOff']++; continue; }
     const item = { key, wordId, lang, type, state, due, started };
     if (state === 1 || state === 3) (due <= t ? learningNow : learningLater).push({ ...item, kind: 'learning' });
